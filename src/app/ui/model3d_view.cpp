@@ -471,6 +471,64 @@ bool Model3dView::askTextDialog(const std::string& title, const std::string& lab
   return askText(title, label, value);
 }
 
+namespace {
+
+// one editable property of the floating primitive panel (Blender's operator panel)
+struct PrimField {
+  std::string id, label;
+  double value;
+  bool integer = false;
+};
+
+std::vector<PrimField> primFields(model3d::Primitive kind, const model3d::PrimitiveParams& pr)
+{
+  using P = model3d::Primitive;
+  const double depth = pr.depth >= 0 ? pr.depth : pr.size;
+  const int rings = pr.rings > 0 ? pr.rings : std::max(3, pr.sides / 2 + 1);
+  switch (kind) {
+    case P::Cylinder:
+      return {{"sides", "Vertices", double(pr.sides), true},
+              {"radius", "Radius", pr.size / 2},
+              {"depth", "Depth", depth}};
+    case P::Cone:
+      return {{"sides", "Vertices", double(pr.sides), true},
+              {"radius", "Radius 1", pr.size / 2},
+              {"radius2", "Radius 2", pr.radius2 >= 0 ? pr.radius2 : 0},
+              {"depth", "Depth", depth}};
+    case P::Prism:
+      return {{"sides", "Vertices", double(pr.sides), true},
+              {"radius", "Radius", pr.size / 2},
+              {"depth", "Depth", depth}};
+    case P::Sphere:
+      return {{"sides", "Segments", double(pr.sides), true},
+              {"rings", "Ring Count", double(rings), true},
+              {"radius", "Radius", pr.size / 2}};
+    default:
+      return {{"size", "Size", pr.size}};
+  }
+}
+
+void applyPrimField(const std::string& id, double v, model3d::PrimitiveParams& pr)
+{
+  auto clampd = [](double x, double lo, double hi) { return std::max(lo, std::min(hi, x)); };
+  if (id == "size") pr.size = clampd(v, 0.01, 1000);
+  else if (id == "radius") pr.size = 2 * clampd(v, 0.005, 500);
+  else if (id == "radius2") pr.radius2 = clampd(v, 0, 500);
+  else if (id == "depth") pr.depth = clampd(v, 0.01, 1000);
+  else if (id == "sides") pr.sides = int(std::max(3.0, std::min(64.0, std::round(v))));
+  else if (id == "rings") pr.rings = int(std::max(3.0, std::min(64.0, std::round(v))));
+}
+
+std::string primValueText(double v, bool integer)
+{
+  if (integer) return std::to_string(int(std::round(v)));
+  char buf[64];
+  std::snprintf(buf, sizeof(buf), "%g", v);
+  return buf;
+}
+
+} // namespace
+
 void Model3dView::toggleOutlinerView()
 {
   if (m_olView) {
@@ -2000,6 +2058,13 @@ bool Model3dView::onProcessMessage(Message* msg)
         if (win->getWorkspace()->activeView() != this) win->getWorkspace()->setActiveView(this);
       updateTool();
       const gfx::Point p = mm->position() - bounds().origin();
+      if (m_ed.primAdjustActive() && mm->left()) {
+        if (primPanelMouseDown(p)) {
+          viewsChanged();
+          return true;
+        }
+        m_ed.deactivatePrimAdjust();   // a click elsewhere ends the adjust panel
+      }
       if (!m_ed.dragging() && mm->left() && m_ed.sideContains(p.x, p.y)) {
         if (sideMouseDown(p)) captureMouse();
         viewsChanged();
@@ -2148,6 +2213,11 @@ bool Model3dView::onProcessMessage(Message* msg)
         invalidate();
         return true;
       }
+      if (e.key == "escape" && m_ed.primAdjustActive() && !m_ed.dragging()) {
+        m_ed.deactivatePrimAdjust();
+        invalidate();
+        return true;
+      }
       if (!e.key.empty() && m_ed.keyDown(e)) {
         viewsChanged();
         openPendingMenu();
@@ -2197,6 +2267,7 @@ void Model3dView::onPaint(PaintEvent& ev)
                   gfx::Point(rc.x + 6, ny + 14));
   drawHeader(g, rc);
   drawSidebar(g, rc);
+  drawPrimPanel(g, rc);
   drawTip(g, rc);
   // what the 3D view shows changed: so may what the camera sees
   if (m_camView) m_camView->invalidate();
@@ -3066,6 +3137,78 @@ int Model3dView::sideLabelW(const model3d::SideItem& it) const
   // as the reference: a column of 78 for the names, 16 for a single letter (X / Y / Z)
   if (it.kind == model3d::SideItem::Number && it.label.size() <= 1) return m_ed.ui(10);
   return std::min(m_ed.ui(52), it.w * 45 / 100);
+}
+
+void Model3dView::drawPrimPanel(Graphics* g, const gfx::Rect& rc)
+{
+  m_primRows.clear();
+  m_primPanelRc = gfx::Rect();
+  m_primCloseRc = gfx::Rect();
+  if (!m_ed.primAdjustActive()) return;
+  const model3d::Primitive kind = m_ed.primKind();
+  const model3d::PrimitiveParams pr = m_ed.primParams();
+  const std::vector<PrimField> fields = primFields(kind, pr);
+  const int scale = std::max(1, m_ed.uiScale);
+  const int pad = 6 * scale, rowH = 19 * scale, titleH = 21 * scale;
+  const int pw = 176 * scale;
+  const int ph = titleH + int(fields.size()) * rowH + pad;
+  const int x = rc.x + m_ed.ui(40);
+  const int bottom = rc.y + m_ed.height() - m_ed.timelineH() - m_ed.ui(8);
+  const int y = bottom - ph;
+  m_primPanelRc = gfx::Rect(x, y, pw, ph);
+  const gfx::Color bg = gfx::rgba(40, 40, 46, 240), border = gfx::rgba(130, 130, 145),
+                   text = gfx::rgba(232, 232, 238), dim = gfx::rgba(165, 165, 175);
+  g->fillRect(border, m_primPanelRc);
+  g->fillRect(bg, gfx::Rect(x + scale, y + scale, pw - 2 * scale, ph - 2 * scale));
+  const int fh = font() ? font()->height() : 10;
+  auto drawStr = [&](const std::string& t, const gfx::Color c, int tx, int ty, int th) {
+    g->drawString(t, c, gfx::ColorNone, gfx::Point(tx, ty + (th - fh) / 2));
+  };
+  const std::string title = app::m3d::tr("Add") + " " + app::m3d::tr(model3d::primitiveName(kind));
+  drawStr(title, text, x + pad, y, titleH);
+  m_primCloseRc = gfx::Rect(x + pw - titleH, y, titleH, titleH);
+  drawStr("x", dim, m_primCloseRc.x + (titleH - 8 * scale) / 2, y, titleH);
+  int ry = y + titleH;
+  for (const PrimField& f : fields) {
+    const gfx::Rect row(x + pad / 2, ry, pw - pad, rowH);
+    drawStr(app::m3d::tr(f.label), dim, row.x + pad / 2, ry, rowH);
+    const std::string val = primValueText(f.value, f.integer);
+    const int vw = font() ? font()->textLength(val) : int(val.size()) * 6;
+    drawStr(val, text, row.x + row.w - pad / 2 - vw, ry, rowH);
+    m_primRows.push_back({f.id, row});
+    ry += rowH;
+  }
+}
+
+bool Model3dView::primPanelMouseDown(const gfx::Point& p)
+{
+  if (!m_primPanelRc.contains(p)) return false;
+  if (m_primCloseRc.contains(p)) {
+    m_ed.deactivatePrimAdjust();
+    invalidate();
+    return true;
+  }
+  for (const PrimRow& row : m_primRows) {
+    if (!row.rc.contains(p)) continue;
+    const model3d::PrimitiveParams pr = m_ed.primParams();
+    const std::vector<PrimField> fields = primFields(m_ed.primKind(), pr);
+    const PrimField* field = nullptr;
+    for (const PrimField& f : fields)
+      if (f.id == row.id) field = &f;
+    if (!field) return true;
+    std::string value = primValueText(field->value, field->integer);
+    const std::string title = app::m3d::tr("Add") + " " +
+                              app::m3d::tr(model3d::primitiveName(m_ed.primKind()));
+    if (askTextDialog(title, app::m3d::tr(field->label), value)) {
+      model3d::PrimitiveParams next = pr;
+      applyPrimField(field->id, std::atof(value.c_str()), next);
+      m_ed.adjustPrimitive(next);
+    }
+    requestFocus();
+    invalidate();
+    return true;
+  }
+  return true;   // clicks on the panel body do not fall through to the canvas
 }
 
 void Model3dView::drawSidebar(Graphics* g, const gfx::Rect& rc)

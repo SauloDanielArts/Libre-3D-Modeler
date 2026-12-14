@@ -469,7 +469,14 @@ void Editor::sideSet(const std::string& id, int i, double x)
   else if (id == "dist") m_view.dist = std::max(0.05, std::min(1000.0, x));
   else if (id == "cur") cursor3d[k] = cleanNum(x);
   else if (id == "curRot") cursorRot[i >= 0 && i < 3 ? i : 0] = cleanNum(x);
-  else if (id == "sides") sides = std::max(3, std::min(64, int(std::round(x))));
+  else if (id == "sides") {
+    sides = std::max(3, std::min(64, int(std::round(x))));
+    for (int i = 0; i < 8; ++i) {
+      const Primitive k = Primitive(i);
+      if (k == Primitive::Cylinder || k == Primitive::Cone || k == Primitive::Sphere || k == Primitive::Prism)
+        m_primParams[i].sides = sides;
+    }
+  }
   m_dirty = true;
 }
 

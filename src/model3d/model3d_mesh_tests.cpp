@@ -150,3 +150,69 @@ TEST(Model3dMesh, UniqueNames)
   EXPECT_EQ("Box.001", uniqueName(m, "Box.004"));
   EXPECT_EQ("Other", uniqueName(m, "Other"));
 }
+
+// per-kind properties (the floating panel's): cylinder/cone depth and radii,
+// sphere ring count, prism segments
+TEST(Model3dMesh, PrimitiveParams)
+{
+  // cylinder: 6 vertices around, radius 1, depth 3
+  {
+    Mesh m;
+    PrimitiveParams pr;
+    pr.size = 2;
+    pr.sides = 6;
+    pr.depth = 3;
+    const auto faces = addPrimitiveP(m, Primitive::Cylinder, pr);
+    EXPECT_EQ(8u, faces.size());       // 6 sides + 2 caps
+    EXPECT_EQ(12u, m.verts.size());
+    Vec3 lo, hi;
+    ASSERT_TRUE(bounds(m, lo, hi));
+    EXPECT_NEAR(3, hi[1] - lo[1], 1e-9);                    // depth
+    EXPECT_NEAR(2, hi[0] - lo[0], 0.5);                     // diameter (hexagon)
+  }
+  // cone with a top radius: a truncated cone keeps both rings
+  {
+    Mesh m;
+    PrimitiveParams pr;
+    pr.size = 2;
+    pr.sides = 6;
+    pr.radius2 = 0.5;
+    const auto faces = addPrimitiveP(m, Primitive::Cone, pr);
+    EXPECT_EQ(8u, faces.size());       // 6 sides + 2 caps
+    EXPECT_EQ(12u, m.verts.size());
+    int onTop = 0;
+    for (const Vertex& v : m.verts)
+      if (v.p[1] > 0.99) {
+        ++onTop;
+        EXPECT_NEAR(0.5, std::hypot(v.p[0], v.p[2]), 1e-4);   // coords are cleaned to 1e-5
+      }
+    EXPECT_EQ(6, onTop);
+    // pointed cone (radius2 = -1): one apex
+    Mesh p;
+    pr.radius2 = -1;
+    addPrimitiveP(p, Primitive::Cone, pr);
+    EXPECT_EQ(7u, p.verts.size());
+  }
+  // sphere: explicit segments and ring count
+  {
+    Mesh m;
+    PrimitiveParams pr;
+    pr.size = 2;
+    pr.sides = 5;
+    pr.rings = 3;
+    const auto faces = addPrimitiveP(m, Primitive::Sphere, pr);
+    EXPECT_EQ(15u, faces.size());      // 5 top + 5 middle + 5 bottom
+    EXPECT_EQ(12u, m.verts.size());    // 2 rows of 5 + 2 poles
+  }
+  // prism: segments honored by the params version (the classic call forces 3)
+  {
+    Mesh m;
+    PrimitiveParams pr;
+    pr.sides = 5;
+    addPrimitiveP(m, Primitive::Prism, pr);
+    EXPECT_EQ(10u, m.verts.size());    // 2 rings of 5
+    Mesh t;
+    addPrimitive(t, Primitive::Prism, 1, 8);
+    EXPECT_EQ(6u, t.verts.size());     // classic call: triangular
+  }
+}

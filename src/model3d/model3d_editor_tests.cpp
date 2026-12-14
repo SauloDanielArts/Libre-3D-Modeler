@@ -4911,6 +4911,52 @@ TEST(Model3dEditor, NewMaterialAsksTextureSize)
   EXPECT_EQ(0, t.ed.model().materials[1].texH);
 }
 
+// the floating adjust panel: after adding a primitive, its properties can be
+// re-set (rebuilding it) until the model changes some other way
+TEST(Model3dEditor, AdjustLastPrimitive)
+{
+  Fixture t;
+  EXPECT_FALSE(t.ed.primAdjustActive());
+  t.ed.addPrimitive("Cube");
+  ASSERT_TRUE(t.ed.primAdjustActive());
+  EXPECT_EQ(Primitive::Cube, t.ed.primKind());
+  auto boundsOf = [&] {
+    Vec3 lo, hi;
+    bounds(t.ed.mesh(), lo, hi);
+    return std::array<double, 3>{{hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]}};
+  };
+  EXPECT_NEAR(1, boundsOf()[0], 1e-9);
+  // adjust the size: the cube is rebuilt twice the size
+  PrimitiveParams pr = t.ed.primParams();
+  pr.size = 2;
+  ASSERT_TRUE(t.ed.adjustPrimitive(pr));
+  EXPECT_TRUE(t.ed.primAdjustActive());
+  EXPECT_NEAR(2, boundsOf()[0], 1e-9);
+  EXPECT_EQ(1u, t.ed.selectedObjects().size());
+  // and again (the panel stays alive across adjusts)
+  pr.size = 3;
+  ASSERT_TRUE(t.ed.adjustPrimitive(pr));
+  EXPECT_NEAR(3, boundsOf()[0], 1e-9);
+  // any other change expires the panel
+  t.ed.opSelectAll();
+  t.ed.opDelete();
+  EXPECT_FALSE(t.ed.adjustPrimitive(pr));
+  EXPECT_FALSE(t.ed.primAdjustActive());
+  // a cylinder remembers its panel values for the next add of the same kind
+  Fixture u;
+  u.ed.addPrimitive("Cylinder");
+  PrimitiveParams cp = u.ed.primParams();
+  EXPECT_EQ(8, cp.sides);
+  cp.sides = 6;
+  cp.depth = 2.5;
+  ASSERT_TRUE(u.ed.adjustPrimitive(cp));
+  EXPECT_EQ(6, u.ed.primParams().sides);
+  EXPECT_DOUBLE_EQ(2.5, u.ed.primParams().depth);
+  Vec3 lo, hi;
+  ASSERT_TRUE(bounds(u.ed.mesh(), lo, hi));
+  EXPECT_NEAR(2.5, hi[1] - lo[1], 1e-9);
+}
+
 TEST(Model3dEditor, MaterialOwnSprite)
 {
   Fixture t(480, 1600);

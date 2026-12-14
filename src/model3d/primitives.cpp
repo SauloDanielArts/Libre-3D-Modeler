@@ -51,7 +51,18 @@ const char* primitiveName(Primitive kind)
 
 std::vector<int> addPrimitive(Mesh& m, Primitive kind, double size, int sides, const Vec3& at)
 {
+  PrimitiveParams params;
+  params.size = size;
+  params.sides = sides;
+  if (kind == Primitive::Prism) params.sides = 3;   // the classic call: a triangular prism
+  return addPrimitiveP(m, kind, params, at);
+}
+
+std::vector<int> addPrimitiveP(Mesh& m, Primitive kind, const PrimitiveParams& params, const Vec3& at)
+{
+  const double size = params.size;
   const double h = size / 2;
+  int sides = params.sides;
   const std::size_t first = m.faces.size();
   auto V = [&](double x, double y, double z) { return addVert(m, at, x, y, z); };
   sides = std::max(3, sides);
@@ -91,28 +102,29 @@ std::vector<int> addPrimitive(Mesh& m, Primitive kind, double size, int sides, c
     case Primitive::Cylinder:
     case Primitive::Cone:
     case Primitive::Prism: {
-      if (kind == Primitive::Prism) sides = 3;
       const bool cone = kind == Primitive::Cone;
+      const double hd = (params.depth >= 0 ? params.depth : size) / 2;
+      const double topR = cone ? (params.radius2 >= 0 ? params.radius2 : 0) : h;
       std::vector<int> bot, top;
       for (int i = 0; i < sides; ++i) {
         const double ang = (i + 0.5) / sides * kPi * 2;
-        const double x = clean(std::sin(ang) * h), z = clean(std::cos(ang) * h);
-        bot.push_back(V(x, -h, z));
-        if (!cone) top.push_back(V(x, h, z));
+        const double sn = std::sin(ang), cs = std::cos(ang);
+        bot.push_back(V(clean(sn * h), -hd, clean(cs * h)));
+        if (!cone || topR > 0) top.push_back(V(clean(sn * topR), hd, clean(cs * topR)));
       }
-      const int apex = cone ? V(0, h, 0) : -1;
+      const int apex = cone && topR <= 0 ? V(0, hd, 0) : -1;
       for (int i = 0; i < sides; ++i) {
         const int j = (i + 1) % sides;
-        if (cone) addPoly(m, {bot[i], bot[j], apex});
+        if (apex >= 0) addPoly(m, {bot[i], bot[j], apex});
         else addPoly(m, {bot[i], bot[j], top[j], top[i]});
       }
       std::vector<int> capB(bot.rbegin(), bot.rend());
       addPoly(m, capB);
-      if (!cone) addPoly(m, top);
+      if (apex < 0) addPoly(m, top);
       break;
     }
     case Primitive::Sphere: {
-      const int rings = std::max(3, sides / 2 + 1);
+      const int rings = params.rings > 0 ? std::max(3, params.rings) : std::max(3, sides / 2 + 1);
       std::vector<std::vector<int>> rows;
       for (int r = 1; r <= rings - 1; ++r) {
         const double phi = double(r) / rings * kPi;

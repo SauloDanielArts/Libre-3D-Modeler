@@ -14,7 +14,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 
 namespace model3d {
 
@@ -154,6 +153,10 @@ ViewParams OrbitView::params() const
 
 Editor::Editor()
 {
+  for (int i = 0; i < 8; ++i) {
+    m_primParams[i].sides = sides;
+    if (Primitive(i) == Primitive::Prism) m_primParams[i].sides = 3;
+  }
   ensureObjects(m_mesh);
 }
 
@@ -1549,19 +1552,48 @@ void Editor::addPrimitive(const std::string& kind)
 {
   Primitive p;
   if (!primitiveFromName(kind, p)) return;
-  const std::vector<int> faces = model3d::addPrimitive(m_mesh, p, 1, sides, cursor3d);
+  addPrimitiveWith(p, m_primParams[int(p)]);
+}
+
+void Editor::addPrimitiveWith(Primitive kind, const PrimitiveParams& params)
+{
+  const Mesh snap = m_mesh;
+  const std::vector<int> faces = model3d::addPrimitiveP(m_mesh, kind, params, cursor3d);
   autoUV(m_mesh, faces, density(), std::max(1, m_tw), std::max(1, m_th));
+  const std::string name = primitiveName(kind);
   if (!m_objMode && !m_editObjs.empty()) {
     const int id = m_editObjs.count(m_activeObj) ? m_activeObj : *m_editObjs.begin();
     for (int fi : faces) m_mesh.faces[fi].obj = id;
   }
   else {
-    const int id = newObject(m_mesh, faces, kind);
+    const int id = newObject(m_mesh, faces, name);
     if (m_objMode) m_activeObj = id;
   }
   selectFaces(std::set<int>(faces.begin(), faces.end()));
-  say("Added " + kind);
-  changed("Add " + kind);
+  say("Added " + name);
+  changed("Add " + name);
+  m_primParams[int(kind)] = params;
+  if (kind == Primitive::Cylinder || kind == Primitive::Cone || kind == Primitive::Sphere ||
+      kind == Primitive::Prism)
+    sides = params.sides;
+  m_lastPrim.active = true;
+  m_lastPrim.kind = kind;
+  m_lastPrim.params = params;
+  m_lastPrim.snap = snap;
+  m_lastPrim.text = serialize(model());
+}
+
+bool Editor::adjustPrimitive(const PrimitiveParams& params)
+{
+  if (!m_lastPrim.active) return false;
+  if (serialize(model()) != m_lastPrim.text) {
+    // something else changed the model since the add: the panel expires (as in Blender)
+    m_lastPrim.active = false;
+    return false;
+  }
+  m_mesh = m_lastPrim.snap;
+  addPrimitiveWith(m_lastPrim.kind, params);
+  return true;
 }
 
 void Editor::opSelectAll()

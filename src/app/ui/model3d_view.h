@@ -138,6 +138,8 @@ namespace app {
     void drawHeader(ui::Graphics* g, const gfx::Rect& rc);
     int sideLabelW(const model3d::SideItem& it) const;
   void drawSidebar(ui::Graphics* g, const gfx::Rect& rc);
+    void drawPrimPanel(ui::Graphics* g, const gfx::Rect& rc);
+    bool primPanelMouseDown(const gfx::Point& p);   // a click on the floating primitive panel
     bool sideMouseDown(const gfx::Point& p);
     void loadSettings();
     void saveSettings();
@@ -196,6 +198,9 @@ namespace app {
     int m_ticks = 0;
     int m_playMs = 0;                      // time on the current frame while playing
     std::string m_hotButton;    // the bar button under the mouse
+    struct PrimRow { std::string id; gfx::Rect rc; };
+    std::vector<PrimRow> m_primRows;
+    gfx::Rect m_primPanelRc, m_primCloseRc;
     int m_hotSince = 0;
     int m_msgSerial = 0;        // the last editor message sent to the program's status bar
     std::string m_lastStatus;   // the state of the view last shown in the status bar

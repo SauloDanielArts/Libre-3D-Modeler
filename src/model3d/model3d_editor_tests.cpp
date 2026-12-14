@@ -22,7 +22,6 @@
 #include <cmath>
 #include <map>
 #include <optional>
-#include <cstdio>
 #include <cstdlib>
 #include <set>
 #include <string>
@@ -4875,6 +4874,41 @@ TEST(Model3dEditor, MaterialsFollowMultiMeshSelection)
   t.ed.runAction("side:mat.del");
   EXPECT_TRUE(t.ed.model().materials.empty());
   EXPECT_EQ(0, t.ed.activeMaterial());
+}
+
+// a new material asks its texture size: the callback's size lands on the material,
+// and cancelling creates nothing
+TEST(Model3dEditor, NewMaterialAsksTextureSize)
+{
+  Fixture t(480, 1600);
+  t.ed.addPrimitive("Cube");
+  t.ed.newSpriteKey = [](const std::string& n) { return n; };
+  t.ed.onMaterialSize = [](int& w, int& h) {
+    w = 256;
+    h = 64;
+    return true;
+  };
+  t.ed.runAction("side:mat.new");
+  ASSERT_EQ(1u, t.ed.model().materials.size());
+  EXPECT_EQ(256, t.ed.model().materials[0].texW);
+  EXPECT_EQ(64, t.ed.model().materials[0].texH);
+  EXPECT_FALSE(t.ed.model().materials[0].sprite.empty());
+  // the size is in the committed text (the host makes the sprite at that size)
+  Mesh back;
+  ASSERT_TRUE(deserialize(t.commits.back().text, back));
+  ASSERT_EQ(1u, back.materials.size());
+  EXPECT_EQ(256, back.materials[0].texW);
+  EXPECT_EQ(64, back.materials[0].texH);
+  // cancelling creates nothing
+  t.ed.onMaterialSize = [](int&, int&) { return false; };
+  t.ed.runAction("side:mat.new");
+  EXPECT_EQ(1u, t.ed.model().materials.size());
+  // no callback (headless/tests): the model's size (0 = unspecified)
+  t.ed.onMaterialSize = nullptr;
+  t.ed.runAction("side:mat.new");
+  ASSERT_EQ(2u, t.ed.model().materials.size());
+  EXPECT_EQ(0, t.ed.model().materials[1].texW);
+  EXPECT_EQ(0, t.ed.model().materials[1].texH);
 }
 
 TEST(Model3dEditor, MaterialOwnSprite)

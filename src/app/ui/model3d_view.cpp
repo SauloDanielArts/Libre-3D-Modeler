@@ -66,6 +66,7 @@
 #include "she/system.h"
 #include "ui/box.h"
 #include "ui/button.h"
+#include "ui/combobox.h"
 #include "ui/entry.h"
 #include "ui/graphics.h"
 #include "ui/label.h"
@@ -237,6 +238,69 @@ bool askText(const std::string& title, const std::string& label, std::string& va
   return true;
 }
 
+// the texture size for a new material: presets, the model's own size, or custom
+// (0x0 = the model's size); false = cancelled
+bool askMaterialSize(int modelW, int modelH, int& w, int& h)
+{
+  w = h = 0;
+  Window win(Window::WithTitleBar, app::m3d::tr("New Material Texture"));
+  auto* box = new Box(VERTICAL);
+  auto* combo = new ComboBox();
+  const std::vector<std::pair<int, int>> presets{{16, 16}, {32, 32}, {64, 64}, {128, 128},
+                                                 {256, 256}, {512, 512}, {1024, 1024}, {2048, 2048}};
+  int modelIdx = -1;
+  for (const auto& pr : presets) {
+    if (pr.first == modelW && pr.second == modelH) modelIdx = combo->getItemCount();
+    combo->addItem(std::to_string(pr.first) + " x " + std::to_string(pr.second));
+  }
+  if (modelIdx < 0) {
+    modelIdx = combo->getItemCount();
+    combo->addItem(app::m3d::tr("Model size") + " (" + std::to_string(modelW) + " x " +
+                   std::to_string(modelH) + ")");
+  }
+  const int customIdx = combo->getItemCount();
+  combo->addItem(app::m3d::tr("Custom..."));
+  combo->setSelectedItemIndex(modelIdx);
+  auto* grid = new Grid(2, false);
+  auto* wEntry = new Entry(16, "%s", std::to_string(modelW).c_str());
+  auto* hEntry = new Entry(16, "%s", std::to_string(modelH).c_str());
+  grid->addChildInCell(new Label(app::m3d::tr("Width")), 1, 1, 0);
+  grid->addChildInCell(wEntry, 1, 1, 0);
+  grid->addChildInCell(new Label(app::m3d::tr("Height")), 1, 1, 0);
+  grid->addChildInCell(hEntry, 1, 1, 0);
+  auto* row = new Box(HORIZONTAL);
+  auto* ok = new Button("&OK");
+  auto* cancel = new Button("&Cancel");
+  ok->Click.connect([&win, ok] { win.closeWindow(ok); });
+  cancel->Click.connect([&win, cancel] { win.closeWindow(cancel); });
+  box->addChild(new Label(app::m3d::tr("Texture size for the new material:")));
+  box->addChild(combo);
+  box->addChild(grid);
+  row->addChild(ok);
+  row->addChild(cancel);
+  box->addChild(row);
+  win.addChild(box);
+  win.remapWindow();
+  win.centerWindow();
+  win.openWindowInForeground();
+  if (win.closer() != ok) return false;
+  const int idx = combo->getSelectedItemIndex();
+  if (idx == customIdx) {
+    auto clampDim = [](const std::string& t) {
+      int v = std::atoi(t.c_str());
+      return std::max(1, std::min(8192, v));
+    };
+    w = clampDim(wEntry->text());
+    h = clampDim(hEntry->text());
+  }
+  else if (idx != modelIdx && idx >= 0 && idx < int(presets.size())) {
+    w = presets[size_t(idx)].first;
+    h = presets[size_t(idx)].second;
+  }
+  // the model size item (or no selection): 0x0, the model's own size
+  return true;
+}
+
 // how much a pixel of drag changes each number of the sidebar
 double scrubStep(const std::string& id)
 {
@@ -315,6 +379,12 @@ Model3dView::Model3dView(Document* document)
   m_ed.onMaterialSprite = [this](int mat, const std::string& what) { return materialSprite(mat, what); };
   // every new material gets its own texture sprite (made with its commit)
   m_ed.newSpriteKey = [this](const std::string& name) { return m3dtex::newKey(m_doc, name); };
+  // a new material asks its texture size (presets or custom); headless keeps the model's
+  m_ed.onMaterialSize = [this](int& w, int& h) {
+    w = h = 0;
+    if (!App::instance() || !App::instance()->isGui()) return true;
+    return askMaterialSize(m_doc->sprite()->width(), m_doc->sprite()->height(), w, h);
+  };
   m_ed.onDilate = [this](int mat, bool whole, int radius, int crop) { dilateTexture(mat, whole, radius, crop); };
   m_ed.materialSpriteFrames = [this](int mat) {
     const auto& mats = m_ed.model().materials;
@@ -1872,14 +1942,17 @@ void Model3dView::onCommit(const model3d::Editor::Commit& c)
         if (bytes.empty()) {
           std::array<double, 4> color{{1, 1, 1, 1}};
           std::string name = "Texture";
+          int w = spr->width(), h = spr->height();
           for (const model3d::Material& mt : mesh.materials)
             if (mt.sprite == kv.first) {
               color = mt.color;
               name = mt.name;
+              if (mt.texW > 0) w = mt.texW;
+              if (mt.texH > 0) h = mt.texH;
             }
           auto ch = [](double v) { return uint32_t(std::clamp(int(std::lround(v * 255)), 0, 255)); };
           const uint32_t rgba = ch(color[0]) | (ch(color[1]) << 8) | (ch(color[2]) << 16) | (ch(color[3]) << 24);
-          std::unique_ptr<app::Document> td = m3dtex::make(spr->width(), spr->height(), 1, rgba, name);
+          std::unique_ptr<app::Document> td = m3dtex::make(w, h, 1, rgba, name);
           bytes = m3dtex::encode(td.get());
         }
         if (!bytes.empty()) {

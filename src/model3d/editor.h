@@ -17,6 +17,7 @@
 #include "model3d/tools.h"
 #include "model3d/ops.h"
 #include "model3d/orientation.h"
+#include "model3d/primitives.h"
 #include "model3d/render.h"
 
 #include <cstdint>
@@ -517,6 +518,8 @@ std::vector<int> renderKeyFrames() const;
   std::function<int(int)> materialSpriteFrames;
   // a key for a new material's own texture sprite (none: new materials have no texture)
   std::function<std::string(const std::string& name)> newSpriteKey;
+// asks the texture size for a new material (0x0 = the model's size); false = cancelled
+std::function<bool(int& w, int& h)> onMaterialSize;
   // Texture Dilation of a material's texture sprite: its selected layer, or the whole texture on
   // a new layer at the bottom
   std::function<void(int mat, bool whole, int radius, int crop)> onDilate;
@@ -622,6 +625,13 @@ std::vector<int> renderKeyFrames() const;
 
   // --- operations (as the keys run them) ---
   void addPrimitive(const std::string& kind);
+  // the floating adjust panel after adding a primitive (Blender's operator panel):
+  // active from the add until the model changes some other way
+  bool primAdjustActive() const { return m_lastPrim.active; }
+  Primitive primKind() const { return m_lastPrim.kind; }
+  PrimitiveParams primParams() const { return m_lastPrim.params; }
+  bool adjustPrimitive(const PrimitiveParams& params);
+  void deactivatePrimAdjust() { m_lastPrim.active = false; }
   void opSelectAll();
   void opDeselect();
   void opDelete();
@@ -885,6 +895,15 @@ private:
   int m_activeObj = 0;
   Drag m_drag;
   LoopCutState m_loop;
+  PrimitiveParams m_primParams[8];   // last properties used per primitive kind
+  struct LastPrimitive {
+    bool active = false;
+    Primitive kind = Primitive::Cube;
+    PrimitiveParams params;
+    Mesh snap;            // the mesh before the add (adjusting restores it and re-adds)
+    std::string text;     // the model text right after the add (expiry check)
+  } m_lastPrim;
+  void addPrimitiveWith(Primitive kind, const PrimitiveParams& params);
   std::string m_msg;
   int m_msgSerial = 0;
 

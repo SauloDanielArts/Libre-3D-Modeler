@@ -461,6 +461,11 @@ bool Editor::materialActionImpl(const std::string& id)
     return true;
   }
   if (id == "new" || id == "dup") {
+    int customW = 0, customH = 0;
+    if (id == "new" && onMaterialSize && !onMaterialSize(customW, customH)) {
+      say("New material cancelled");
+      return true;
+    }
     Material mt = id == "dup" && act ? m.materials[size_t(act - 1)] : Material();
     mt.name = uniqueMaterialName(m, id == "dup" && act ? mt.name : "Material");
     // a new material shows the transparency of its texture (erased pixels are holes)
@@ -472,8 +477,13 @@ bool Editor::materialActionImpl(const std::string& id)
       if (!mt.sprite.empty()) {
         m_newSprites[mt.sprite] = id == "dup" ? from : std::string();
         mt.texture.clear();
-        mt.texW = mt.texH = 0;
+        mt.texW = customW;
+        mt.texH = customH;
       }
+    }
+    if (id == "new") {
+      mt.texW = customW;
+      mt.texH = customH;
     }
     m.materials.push_back(mt);
     m_activeMat = int(m.materials.size());

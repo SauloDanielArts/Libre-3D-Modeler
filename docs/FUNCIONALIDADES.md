@@ -8,8 +8,7 @@ guardar um modelo 3D que usa o próprio sprite como textura. Assim você modela,
 modelo com as ferramentas de pixel art, monta ossos, anima e renderiza o resultado de volta em
 quadros do sprite, sem sair do programa.
 
-Este catálogo lista o que a **versão 1.0** faz. Os itens marcados como **(planejado)** ainda não
-estão disponíveis. O andamento detalhado está em
+Este catálogo lista o que a **versão 1.0** faz. O andamento detalhado está em
 [model3d/PLANO-MIGRACAO.md](model3d/PLANO-MIGRACAO.md).
 
 ## Sumário
@@ -52,7 +51,8 @@ Documentation**).
 - **Arquivo > New 3D Model** cria um sprite com textura de 128 x 128 e um cubo.
 - **Ver > 3D View** (Ctrl+Shift+M) abre a visão 3D de qualquer sprite. Um sprite sem modelo
   ganha um cubo.
-- O modelo fica dentro do sprite e é salvo no arquivo `.ase`.
+- O modelo fica dentro do sprite e é salvo no arquivo `.ase3d` (o mesmo formato, com a extensão
+  própria dos modelos 3D, para não confundir com sprites comuns de outros editores da família).
 - Cada mudança no modelo é um passo de desfazer e refazer do sprite.
 - A textura acompanha o desenho do sprite no quadro atual.
 - Arquivos feitos com a versão antiga por script (extensão Model Maker 3D) são importados.
@@ -113,7 +113,8 @@ A visão 3D abre numa aba ao lado do editor do sprite.
 - **Pivô**: centro da seleção, origem ou cursor 3D.
 - **Snap** na grade (Ctrl inverte), inclusive ao longo de eixos e planos inclinados.
 - **Espelho X / Y e Z** com deslocamento: mover, girar, escalar, extrudar, apagar, duplicar,
-  preencher, juntar, inverter e empurrar valem para os dois lados.
+  preencher, juntar, inverter, empurrar e o **loop cut** (o anel espelhado é cortado junto e
+  desliza no sentido espelhado) valem para os dois lados.
 - **Setas do teclado** empurram a seleção um passo da grade.
 
 ## 6. Modelagem
@@ -459,10 +460,12 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
 - **Render** para um sprite novo: a imagem do quadro atual, a animação inteira ou só os quadros
   com keyframes, na resolução da saída, com a posição e a lente da câmera em cada quadro e a
   duração dos quadros do sprite.
+- **Render Turntable** (aba View > Output): uma órbita completa de 24 quadros em volta do modelo
+  (15° por quadro), com o enquadramento da vista atual, num sprite novo — a pose do quadro atual.
 
 ## 12. Importação e exportação
 
-- O modelo é salvo no `.ase` junto com o sprite.
+- O modelo é salvo no `.ase3d` junto com o sprite.
 - Renders viram sprites comuns, que podem ser exportados em qualquer formato do editor (PNG,
   GIF, folha de sprites...).
 - **File > Import 3D Model...**: glTF 2.0 (`.gltf`, `.glb`), FBX (binário e texto), COLLADA

@@ -59,7 +59,7 @@ No macOS, use **Cmd** onde este manual diz **Ctrl**.
 - **Ver > 3D View** (Ctrl+Shift+M) abre a visão 3D de qualquer sprite; um sprite sem modelo
   ganha um cubo.
 
-O modelo 3D fica guardado dentro do sprite: a imagem do sprite é a textura, e o arquivo `.ase`
+O modelo 3D fica guardado dentro do sprite: a imagem do sprite é a textura, e o arquivo `.ase3d`
 salva os dois. Cada mudança no modelo pode ser desfeita (Ctrl+Z) e refeita como qualquer
 mudança no desenho.
 
@@ -696,7 +696,7 @@ losangos.
 **Um arquivo de modelo não é importado.**
 A mensagem diz o motivo (por exemplo "the file is cut" ou "a face uses a missing vertex"): o
 arquivo está danificado ou usa algo que o importador não lê. Exporte-o de novo no programa que o
-criou, de preferência como glTF / GLB. Um `.ase` com o modelo 3D danificado abre com os valores
+criou, de preferência como glTF / GLB. Um `.ase3d` com o modelo 3D danificado abre com os valores
 sem sentido trazidos de volta aos seus limites.
 
 **O programa não abre no Windows.**

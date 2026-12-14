@@ -58,7 +58,7 @@ On macOS, use **Cmd** where this manual says **Ctrl**.
 - **View > 3D View** (Ctrl+Shift+M) opens the 3D view of any sprite; a sprite with no model gets
   a cube.
 
-The 3D model lives inside the sprite: the sprite's image is the texture, and the `.ase` file
+The 3D model lives inside the sprite: the sprite's image is the texture, and the `.ase3d` file
 saves both. Every change to the model can be undone (Ctrl+Z) and redone like any drawing change.
 
 ---
@@ -681,7 +681,7 @@ diamonds.
 **A model file does not import.**
 The message says why (for example "the file is cut" or "a face uses a missing vertex"): the file
 is damaged or uses something the importer does not read. Export it again from the program that
-made it, preferably as glTF / GLB. A `.ase` file with a damaged 3D model opens with the values
+made it, preferably as glTF / GLB. A `.ase3d` file with a damaged 3D model opens with the values
 that do not make sense put back in their limits.
 
 **The program does not start on Windows.**

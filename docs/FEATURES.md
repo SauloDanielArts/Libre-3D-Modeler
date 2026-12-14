@@ -50,7 +50,8 @@ These tools are documented by the original project (**Help > 2D Editor Documenta
 - **File > New 3D Model** creates a sprite with a 128 x 128 texture and a cube.
 - **View > 3D View** (Ctrl+Shift+M) opens the 3D view of any sprite. A sprite without a model gets
   a cube.
-- The model lives in the sprite and is saved in the `.ase` file.
+- The model lives in the sprite and is saved in the `.ase3d` file (the same format, with the
+  3D models' own extension, so it is not confused with plain sprites from other family editors).
 - Every change to the model is an undo / redo step of the sprite.
 - The texture follows what is drawn in the sprite at the current frame.
 - Files made with the older script version (the Model Maker 3D extension) are imported.
@@ -109,7 +110,8 @@ The 3D view opens in a tab next to the sprite editor.
 - **Pivot**: selection center, origin or 3D cursor.
 - **Grid snapping** (Ctrl inverts it), also along tilted axes and planes.
 - **Mirror X / Y and Z** with an offset: moving, rotating, scaling, extruding, deleting,
-  duplicating, filling, joining, flipping and nudging apply to both sides.
+  duplicating, filling, joining, flipping, nudging and **loop cut** (the mirrored ring is cut
+  too and slides in the mirrored direction) apply to both sides.
 - **Arrow keys** nudge the selection one grid step.
 
 ## 6. Modeling
@@ -447,12 +449,14 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
 - **View > Duplicate View** opens a second 3D view of the same model, with the same camera
   view; both follow every edit.
 - **Rendering** into a new sprite: the current frame, the whole animation or only the keyed frames,
+- **Render Turntable** (View tab > Output): a full orbit of 24 frames around the model
+  (15 degrees per frame), framed as the current view, into a new sprite at the current pose.
   at the output resolution, with the camera's location and lens at each frame and the sprite's
   frame durations.
 
 ## 12. Import and export
 
-- The model is saved in the `.ase` file with the sprite.
+- The model is saved in the `.ase3d` file with the sprite.
 - Renders become regular sprites, which can be exported in any format of the editor (PNG, GIF,
   sprite sheets...).
 - **File > Import 3D Model...**: glTF 2.0 (`.gltf`, `.glb`), FBX (binary and text), COLLADA

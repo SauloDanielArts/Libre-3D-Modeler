@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Runs the 3D view inside the program without a screen.
+#   tests/model3d/run-app-tests.sh <build>/bin/libre3dmodeler [shots folder]
+set -u
+BIN=${1:?path to the libre3dmodeler binary}
+SHOTS=${2:-}
+HERE=$(cd "$(dirname "$0")" && pwd)
+ARGS=(--batch)
+[ -n "$SHOTS" ] && ARGS+=(--set "shots=$SHOTS")   # before --script
+ARGS+=(--script "$HERE/app_view.js")
+OUT=$(cd "$(dirname "$BIN")" && timeout 120 "./$(basename "$BIN")" "${ARGS[@]}" 2>&1)
+echo "$OUT" | grep -E '^(ok|FAILED) |^done'
+# UV Editing in Paint mode: the mouse paints with the program's 2D editor
+OUT2=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_uv_paint.js" 2>&1)
+echo "$OUT2" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT2" | grep -q '^done' && ! echo "$OUT2" | grep -q '^FAILED' || OUT="$OUT
+FAILED uv paint"
+# the same on a New 3D Model, painting a material's hidden texture layer
+OUT3=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_uv_paint_material.js" 2>&1)
+echo "$OUT3" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT3" | grep -q '^done' && ! echo "$OUT3" | grep -q '^FAILED' || OUT="$OUT
+FAILED uv paint material"
+# a material's own texture sprite: its tab, its frames, kept in the saved file
+TMPD=$(mktemp -d)
+OUT4=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --set "out=$TMPD" --script "$HERE/app_material_sprite.js" 2>&1)
+rm -rf "$TMPD"
+echo "$OUT4" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT4" | grep -q '^done' && ! echo "$OUT4" | grep -q '^FAILED' || OUT="$OUT
+FAILED material sprite"
+# ... its own layers, made and painted in UV Editing's Paint mode
+OUT5=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_material_sprite_layers.js" 2>&1)
+echo "$OUT5" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT5" | grep -q '^done' && ! echo "$OUT5" | grep -q '^FAILED' || OUT="$OUT
+FAILED material sprite layers"
+# ... Texture Dilation of its sprite
+OUT6=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_dilation.js" 2>&1)
+echo "$OUT6" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT6" | grep -q '^done' && ! echo "$OUT6" | grep -q '^FAILED' || OUT="$OUT
+FAILED dilation"
+OUT7=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_texture_palette.js" 2>&1)
+echo "$OUT7" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT7" | grep -q '^done' && ! echo "$OUT7" | grep -q '^FAILED' || OUT="$OUT
+FAILED texture palette"
+OUT8=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_uv_tools.js" 2>&1)
+echo "$OUT8" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT8" | grep -q '^done' && ! echo "$OUT8" | grep -q '^FAILED' || OUT="$OUT
+FAILED uv tools"
+OUT9=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_model_layers.js" 2>&1)
+echo "$OUT9" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT9" | grep -q '^done' && ! echo "$OUT9" | grep -q '^FAILED' || OUT="$OUT
+FAILED model layers"
+# closing a model with no 2D tab (Exit calls Close All Files)
+TMPD2=$(mktemp -d)
+OUT10=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --set "out=$TMPD2" --script "$HERE/app_close.js" 2>&1)
+rm -rf "$TMPD2"
+echo "$OUT10" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT10" | grep -q '^done' && ! echo "$OUT10" | grep -q '^FAILED' || OUT="$OUT
+FAILED close model"
+echo "$OUT" | grep -q '^done' && ! echo "$OUT" | grep -q '^FAILED' && echo "PASSED" && exit 0
+echo "FAILED"; exit 1

@@ -1,0 +1,40 @@
+name: libre3dmodeler
+version: '1.8.0'
+summary: Animated sprite editor & pixel art tool
+description: |
+  Libre3DModeler is a free and open source program to create animated sprites.
+  It is a fork of the last GPLv2 commit of Aseprite.
+icon: prime/share/aseprite/data/icons/ase48.png
+
+grade: stable
+confinement: strict
+
+apps:
+  libre3dmodeler:
+    command: bin/aseprite
+    desktop: src/desktop/libre3dmodeler.desktop
+    plugs:
+      - home
+      - unity7
+      - x11
+
+parts:
+  libre3dmodeler:
+    source: https://github.com/SauloDanielArts/Libre-3D-Modeler.git
+    plugin: cmake
+    build-packages:
+      - build-essential
+      - libx11-dev
+      - libxcursor-dev
+      - ninja-build
+    stage-packages:
+      - libx11-6
+      - libxrender1
+      - libxfixes3
+      - libxcursor1
+    override-stage: |
+      snapcraftctl stage
+      # Copy the .desktop over.
+      mkdir -p "${SNAPCRAFT_PRIME}/src/desktop/"
+      cp "${SNAPCRAFT_PART_SRC}/desktop/libre3dmodeler.desktop" "${SNAPCRAFT_PRIME}/src/desktop/"
+      sed -i 's|Icon=libre3dmodeler|Icon=icon|' "${SNAPCRAFT_PRIME}/src/desktop/libre3dmodeler.desktop"

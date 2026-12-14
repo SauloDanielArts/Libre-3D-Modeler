@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Encoding=UTF-8
+Name=Libre 3D Modeler
+GenericName=3D Modeler for Pixel Art
+Comment=Low-poly 3D modeling, texture painting and animation for pixel art
+Icon=libre3dmodeler
+Categories=Graphics;3DGraphics;2DGraphics;RasterGraphics;
+Exec=libre3dmodeler %U
+TryExec=libre3dmodeler
+Terminal=false
+StartupNotify=false
+StartupWMClass=libre3dmodeler
+MimeType=image/bmp;image/gif;image/jpeg;image/png;image/x-pcx;image/x-tga;image/vnd.microsoft.icon;video/x-flic;image/webp;image/x-aseprite;

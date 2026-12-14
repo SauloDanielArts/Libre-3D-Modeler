@@ -1,0 +1,36 @@
+# Libre 3D Modeler
+# Copyright (C) 2026  Libre 3D Modeler contributors
+#
+# The 3D model library: mesh, primitives, text format (no UI, no dependencies).
+
+add_library(model3d-lib
+  mesh.cpp
+  primitives.cpp
+  serialize.cpp
+  anim.cpp
+  uv.cpp
+  ops.cpp
+  tools.cpp
+  obj_export.cpp
+  import.cpp
+  export.cpp
+  render.cpp
+  canvas.cpp
+  orientation.cpp
+  editor.cpp
+  editor_ui.cpp
+  editor_paint.cpp
+  editor_uv.cpp
+  editor_side.cpp
+  editor_density.cpp
+  editor_uvgroups.cpp
+  texture_ops.cpp
+  editor_material.cpp
+  editor_objects.cpp
+  editor_anim.cpp
+  editor_camera.cpp
+  editor_tools.cpp
+  camera.cpp
+  outliner.cpp)
+
+target_link_libraries(model3d-lib ${TINYXML2_LIBRARY} ${ZLIB_LIBRARIES})

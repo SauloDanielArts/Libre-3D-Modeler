@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Service
+Name=Libre3DModeler Pixel Art
+MimeType=image/bmp;image/gif;image/jpeg;image/png;image/x-pcx;image/x-tga;image/vnd.microsoft.icon;video/x-flic;image/webp;image/x-aseprite;
+X-KDE-ServiceTypes=ThumbCreator
+X-KDE-Library=libre3dmodelerthumbnail
+CacheThumbnail=true
+ThumbnailerVersion=1

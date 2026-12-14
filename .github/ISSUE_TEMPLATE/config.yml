@@ -1,0 +1,6 @@
+blank_issues_enabled: false
+
+contact_links:
+  - name: Feature request
+    url: https://github.com/SauloDanielArts/Libre-3D-Modeler-proposals/issues/
+    about: Please submit feature proposals and discussions (meta and not) on the Libre3DModeler proposals repository

@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=libre3dmodeler-thumbnailer
+Exec=libre3dmodeler-thumbnailer %i %o %s
+MimeType=image/x-aseprite;

@@ -1,0 +1,424 @@
+// Libre 3D Modeler
+// Copyright (C) 2026  Libre 3D Modeler contributors
+//
+// This program is free software; you can redistribute it and/or modify
+// it under the terms of the GNU General Public License version 2 as
+// published by the Free Software Foundation.
+
+#include "model3d/serialize.h"
+
+#include "model3d/anim.h"
+
+#include <algorithm>
+#include <clocale>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <set>
+#include <utility>
+
+namespace model3d {
+
+namespace {
+
+const char kHeader[] = "polyprite";
+
+char localeDecimalPoint()
+{
+  const std::lconv* lc = std::localeconv();
+  return (lc && lc->decimal_point && lc->decimal_point[0]) ? lc->decimal_point[0] : '.';
+}
+
+std::string oneLine(std::string s)
+{
+  std::replace(s.begin(), s.end(), '\r', ' ');
+  std::replace(s.begin(), s.end(), '\n', ' ');
+  return s;
+}
+
+// A number token as the format reads them: a run of [0-9.eE+-]. Returns false if
+// the token is not a whole number ("e", "-", "1-2"...).
+bool parseNumber(const std::string& tok, double& out)
+{
+  if (tok.empty()) return false;
+  std::string t = tok;
+  const char dp = localeDecimalPoint();
+  if (dp != '.') std::replace(t.begin(), t.end(), '.', dp);
+  char* end = nullptr;
+  out = std::strtod(t.c_str(), &end);
+  return end == t.c_str() + t.size() && std::isfinite(out);   // "1e999": not a number
+}
+
+bool isNumChar(char c)
+{
+  return (c >= '0' && c <= '9') || c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-';
+}
+
+std::vector<double> numbersOf(const std::string& line)
+{
+  std::vector<double> nums;
+  std::size_t i = 0;
+  while (i < line.size()) {
+    if (!isNumChar(line[i])) { ++i; continue; }
+    std::size_t j = i;
+    while (j < line.size() && isNumChar(line[j])) ++j;
+    double x;
+    if (parseNumber(line.substr(i, j - i), x)) nums.push_back(x);
+    i = j;
+  }
+  return nums;
+}
+
+// the value as an integer, if it is one
+bool toInteger(double x, int& out)
+{
+  if (!std::isfinite(x) || std::floor(x) != x || std::fabs(x) > 2147483647.0) return false;
+  out = int(x);
+  return true;
+}
+
+bool isSpace(char c)
+{
+  return c == ' ' || c == '\t' || c == '\r' || c == '\f' || c == '\v';
+}
+
+// the text after `skip` whitespace-separated words (and the spaces after them);
+// false if there is no text there
+bool restAfterWords(const std::string& line, int skip, std::string& rest)
+{
+  std::size_t i = 0;
+  for (int w = 0; w < skip; ++w) {
+    while (i < line.size() && isSpace(line[i])) ++i;
+    if (i >= line.size()) return false;
+    while (i < line.size() && !isSpace(line[i])) ++i;
+  }
+  if (i >= line.size() || !isSpace(line[i])) return false;
+  while (i < line.size() && isSpace(line[i])) ++i;
+  rest = line.substr(i);
+  return true;
+}
+
+std::string str(int x) { return std::to_string(x); }
+
+} // anonymous namespace
+
+std::string formatNumber(double x)
+{
+  char buf[64];
+  std::snprintf(buf, sizeof(buf), "%.6g", x);
+  std::string s(buf);
+  const char dp = localeDecimalPoint();
+  if (dp != '.') std::replace(s.begin(), s.end(), dp, '.');
+  return s;
+}
+
+std::string serialize(const Mesh& m)
+{
+  const auto F = formatNumber;
+  std::vector<std::string> out;
+  out.push_back(std::string(kHeader) + " 1");
+
+  std::set<int> ids;
+  for (const Face& f : m.faces)
+    if (f.obj) ids.insert(f.obj);
+  for (int id : ids) out.push_back("o " + str(id) + " " + oneLine(objName(m, id)));
+  for (int id : ids) {
+    auto it = m.objFlags.find(id);
+    const int bits = it != m.objFlags.end() ? (it->second & kObjFlagBits) : 0;
+    if (bits > 0) out.push_back("oh " + str(id) + " " + str(bits));
+  }
+  for (int id : ids) {
+    auto it = m.objAxes.find(id);
+    if (it == m.objAxes.end()) continue;
+    std::string s = "ox " + str(id);
+    for (const Vec3& a : it->second)
+      for (int i = 0; i < 3; ++i) s += " " + F(a[i]);
+    out.push_back(s);
+  }
+  for (const Material& mt : m.materials) {
+    const int flags = (mt.backfaceCulling ? 1 : 0) | (mt.unlit ? 2 : 0) | (mt.linear ? 4 : 0) |
+                      (mt.wrap == kWrapClamp ? 8 : mt.wrap == kWrapMirror ? 16 : 0);
+    out.push_back("m " + F(mt.color[0]) + " " + F(mt.color[1]) + " " + F(mt.color[2]) + " " + F(mt.color[3]) + " " +
+                  str(mt.alphaMode) + " " + F(mt.alphaCutoff) + " " + str(flags) + " " + F(mt.metallic) + " " +
+                  F(mt.roughness) + " " + F(mt.emission[0]) + " " + F(mt.emission[1]) + " " + F(mt.emission[2]) +
+                  " " + F(mt.emissionStrength) + " " + str(mt.texW) + " " + str(mt.texH) + " " +
+                  F(mt.normalScale) + " " + oneLine(mt.name));
+  }
+  for (std::size_t i = 0; i < m.materials.size(); ++i) {
+    const Material& mt = m.materials[i];
+    const std::string n = str(int(i) + 1);
+    if (!mt.texture.empty()) out.push_back("mt " + n + " " + oneLine(mt.texture));
+    if (!mt.normalTex.empty()) out.push_back("mn " + n + " " + oneLine(mt.normalTex));
+    if (!mt.emissionTex.empty()) out.push_back("me " + n + " " + oneLine(mt.emissionTex));
+    if (!mt.sprite.empty()) out.push_back("ms " + n + " " + oneLine(mt.sprite));
+    for (const StepKey& k : mt.artKeys) out.push_back("mk " + n + " " + str(k.f) + " " + F(k.v));
+    for (const auto& lk : mt.layerKeys)
+      for (const StepKey& k : lk.second)
+        out.push_back("ml " + n + " " + str(k.f) + " " + F(k.v) + " " + oneLine(lk.first));
+  }
+  for (const Vertex& v : m.verts)
+    out.push_back("v " + F(v.p[0]) + " " + F(v.p[1]) + " " + F(v.p[2]));
+  for (const Face& f : m.faces) {
+    std::string s = std::string("f ") + str((f.doubleSided ? 1 : 0) | (f.hide ? 2 : 0)) + " " + str(int(f.v.size()));
+    for (std::size_t k = 0; k < f.v.size(); ++k) {
+      const UV uv = k < f.uv.size() ? f.uv[k] : UV();
+      s += " " + str(f.v[k] + 1) + " " + F(uv.u) + " " + F(uv.v);
+    }
+    if (f.obj || f.mat) s += " " + str(f.obj);
+    if (f.mat) s += " " + str(f.mat);
+    out.push_back(s);
+  }
+  for (const Edge& e : m.edges) out.push_back("e " + str(e.a + 1) + " " + str(e.b + 1));
+  // stacked and joined UV groups: one line per group with its faces
+  for (int kind = 0; kind < 2; ++kind) {
+    std::map<int, std::string> groups;
+    for (std::size_t fi = 0; fi < m.faces.size(); ++fi) {
+      const int g = kind ? m.faces[fi].join : m.faces[fi].stack;
+      if (g > 0) groups[g] += " " + str(int(fi) + 1);
+    }
+    for (const auto& kv : groups) out.push_back((kind ? "uj" : "us") + kv.second);
+  }
+
+  for (const Camera& c : m.cameras) {
+    out.push_back("cm " + F(c.yaw) + " " + F(c.pitch) + " " + F(c.dist) + " " + F(c.lens) + " " +
+                  (c.ortho ? "1" : "0") + " " + F(c.clipStart >= 0 ? c.clipStart : -1) + " " +
+                  F(c.clipEnd >= 0 ? c.clipEnd : -1) + " " + F(c.shiftX) + " " + F(c.shiftY) + " " +
+                  F(c.size) + " " + F(c.target[0]) + " " + F(c.target[1]) + " " + F(c.target[2]) + " " +
+                  oneLine(c.name));
+    if (c.roll != 0) out.push_back("cx " + F(c.roll));
+    for (const CameraKey& k : c.keys)
+      out.push_back("ck " + str(k.frame) + " " + F(k.yaw) + " " + F(k.pitch) + " " + F(k.roll) + " " +
+                    F(k.dist) + " " + F(k.lens) + " " + F(k.shiftX) + " " + F(k.shiftY) + " " +
+                    F(k.pos[0]) + " " + F(k.pos[1]) + " " + F(k.pos[2]));
+  }
+  if (m.hasRender || !m.cameras.empty()) {
+    const RenderOutput& r = m.render;
+    std::string s = "cr " + str(r.w) + " " + str(r.h) + " " + str(m.activeCam) + " " +
+                    str((r.useRegion ? 0 : 1) + (r.crop ? 2 : 0));
+    if (r.hasRegion)
+      s += " " + F(r.region[0]) + " " + F(r.region[1]) + " " + F(r.region[2]) + " " + F(r.region[3]);
+    out.push_back(s);
+  }
+  if (m.density > 0) out.push_back("pd " + F(m.density));
+  serializeAnim(m, out);
+
+  std::string text;
+  for (std::size_t i = 0; i < out.size(); ++i) {
+    if (i) text += '\n';
+    text += out[i];
+  }
+  return text;
+}
+
+bool deserialize(const std::string& text, Mesh& out)
+{
+  if (text.compare(0, sizeof(kHeader) - 1, kHeader) != 0) return false;
+  Mesh m;
+  bool badFace = false;
+  std::vector<std::string> animLines;   // read after the faces and vertices they refer to
+  std::vector<std::pair<int, std::vector<double>>> groupLines;   // us / uj: read after the faces
+
+  std::size_t pos = 0;
+  while (pos < text.size()) {
+    std::size_t nl = text.find('\n', pos);
+    if (nl == std::string::npos) nl = text.size();
+    const std::string line = text.substr(pos, nl - pos);
+    pos = nl + 1;
+    if (line.empty()) continue;
+    if (line[0] == 'a' || line.compare(0, 2, "bk") == 0) {
+      animLines.push_back(line);
+      continue;
+    }
+    const std::vector<double> nums = numbersOf(line);
+    const std::string tag = line.substr(0, 2);
+    const std::size_t nn = nums.size();
+    int ia = 0, ib = 0;
+
+    if (tag == "o ") {
+      // o <digits> <name>   (as the pattern "^o%s+(%d+)%s*(.*)$")
+      std::size_t i = 1;
+      while (i < line.size() && isSpace(line[i])) ++i;
+      const std::size_t d0 = i;
+      while (i < line.size() && line[i] >= '0' && line[i] <= '9') ++i;
+      if (i == d0) continue;
+      const int id = std::atoi(line.substr(d0, i - d0).c_str());
+      while (i < line.size() && isSpace(line[i])) ++i;
+      const std::string name = line.substr(i);
+      m.objNames[id] = name.empty() ? std::string("Object") : name;
+    }
+    else if (tag == "oh") {
+      if (nn >= 1 && toInteger(nums[0], ia)) {
+        int bits = 0;
+        if (nn >= 2 && toInteger(nums[1], ib)) bits = ib;
+        if (bits > 0 && (bits & kObjFlagBits)) m.objFlags[ia] = bits & kObjFlagBits;
+      }
+    }
+    else if (tag == "ox" && nn >= 10) {
+      if (toInteger(nums[0], ia)) {
+        std::array<Vec3, 3> ax;
+        for (int k = 0; k < 3; ++k) ax[k] = Vec3{{nums[1 + k * 3], nums[2 + k * 3], nums[3 + k * 3]}};
+        m.objAxes[ia] = ax;
+      }
+    }
+    else if (tag == "cm" && nn >= 13) {
+      Camera c;
+      c.yaw = nums[0]; c.pitch = nums[1]; c.dist = nums[2]; c.lens = std::max(1.0, std::min(500.0, nums[3]));
+      c.ortho = nums[4] == 1;
+      c.clipStart = nums[5] >= 0 ? nums[5] : -1;
+      c.clipEnd = nums[6] >= 0 ? nums[6] : -1;
+      c.shiftX = nums[7]; c.shiftY = nums[8]; c.size = nums[9];
+      c.target = Vec3{{nums[10], nums[11], nums[12]}};
+      std::string name;
+      if (restAfterWords(line, 14, name) && !name.empty()) c.name = name;
+      m.cameras.push_back(c);
+    }
+    else if (tag == "cx" && nn >= 1 && !m.cameras.empty()) {
+      m.cameras.back().roll = nums[0];
+    }
+    else if (tag == "ck" && nn >= 11 && !m.cameras.empty()) {
+      CameraKey k;
+      k.frame = toInteger(nums[0], ia) ? ia : 1;
+      k.yaw = nums[1]; k.pitch = nums[2]; k.roll = nums[3]; k.dist = nums[4]; k.lens = std::max(1.0, std::min(500.0, nums[5]));
+      k.shiftX = nums[6]; k.shiftY = nums[7];
+      k.pos = Vec3{{nums[8], nums[9], nums[10]}};
+      m.cameras.back().keys.push_back(k);
+    }
+    else if (tag == "pd" && nn >= 1) {
+      if (std::isfinite(nums[0]) && nums[0] > 0) m.density = std::min(4096.0, std::max(0.01, nums[0]));
+    }
+    else if (tag == "cr" && nn >= 4) {
+      const int fl = toInteger(nums[3], ia) ? ia : 0;
+      m.hasRender = true;
+      // the same limits as the sidebar (a damaged file must not ask for a giant image)
+      m.render.w = toInteger(nums[0], ib) ? std::max(4, std::min(4096, ib)) : 128;
+      m.render.h = toInteger(nums[1], ib) ? std::max(4, std::min(4096, ib)) : 128;
+      m.render.useRegion = (fl & 1) == 0;
+      m.render.crop = (fl & 2) != 0;
+      if (nn >= 8) {
+        m.render.hasRegion = true;
+        m.render.region = {{nums[4], nums[5], nums[6], nums[7]}};
+      }
+      if (toInteger(nums[2], ib) && ib > 0) m.activeCam = ib;
+    }
+    else if (tag == "m " && nn >= 16) {
+      Material mt;
+      auto unit = [](double x) { return std::max(0.0, std::min(1.0, x)); };
+      for (int k = 0; k < 4; ++k) mt.color[size_t(k)] = unit(nums[size_t(k)]);
+      mt.alphaMode = toInteger(nums[4], ia) && ia >= 0 && ia <= 2 ? ia : kAlphaOpaque;
+      mt.alphaCutoff = unit(nums[5]);
+      const int fl = toInteger(nums[6], ib) ? ib : 0;
+      mt.backfaceCulling = (fl & 1) != 0;
+      mt.unlit = (fl & 2) != 0;
+      mt.linear = (fl & 4) != 0;
+      mt.wrap = (fl & 8) ? kWrapClamp : (fl & 16) ? kWrapMirror : kWrapRepeat;
+      mt.metallic = unit(nums[7]);
+      mt.roughness = unit(nums[8]);
+      for (int k = 0; k < 3; ++k) mt.emission[size_t(k)] = unit(nums[size_t(9 + k)]);
+      mt.emissionStrength = std::max(0.0, std::min(1000.0, nums[12]));
+      // the same limit as the sprite's size (a damaged file must not ask for giant images)
+      mt.texW = toInteger(nums[13], ia) ? std::max(0, std::min(65535, ia)) : 0;
+      mt.texH = toInteger(nums[14], ia) ? std::max(0, std::min(65535, ia)) : 0;
+      mt.normalScale = std::max(-100.0, std::min(100.0, nums[15]));
+      std::string name;
+      if (restAfterWords(line, 17, name) && !name.empty()) mt.name = name;
+      if (m.materials.size() < 10000) m.materials.push_back(mt);
+    }
+    else if ((tag == "mt" || tag == "mn" || tag == "me" || tag == "ms") && nn >= 1) {
+      std::string name;
+      if (toInteger(nums[0], ia) && ia >= 1 && ia <= int(m.materials.size()) && restAfterWords(line, 2, name)) {
+        Material& mt = m.materials[size_t(ia - 1)];
+        (tag == "mt" ? mt.texture : tag == "mn" ? mt.normalTex : tag == "me" ? mt.emissionTex : mt.sprite) = name;
+      }
+    }
+    else if (tag == "ml" && nn >= 3) {
+      // a layer of a material's texture sprite shown or hidden from a frame on
+      std::string name;
+      int f = 0;
+      if (toInteger(nums[0], ia) && ia >= 1 && ia <= int(m.materials.size()) && toInteger(nums[1], f) &&
+          f >= 1 && f <= 1000000 && restAfterWords(line, 4, name) && !name.empty()) {
+        std::vector<StepKey>& keys = m.materials[size_t(ia - 1)].layerKeys[name];
+        if (keys.size() < 100000) setStep(keys, f, nums[2] != 0 ? 1 : 0);
+      }
+    }
+    else if (tag == "mk" && nn >= 3) {
+      // an art frame of a material: its own timeline (frame -> sprite frame)
+      int f = 0, v = 0;
+      if (toInteger(nums[0], ia) && ia >= 1 && ia <= int(m.materials.size()) && toInteger(nums[1], f) &&
+          toInteger(nums[2], v) && f >= 1 && f <= 1000000 && v >= 1 && v <= 1000000) {
+        std::vector<StepKey>& keys = m.materials[size_t(ia - 1)].artKeys;
+        if (keys.size() < 100000) {
+          auto it = std::lower_bound(keys.begin(), keys.end(), f, [](const StepKey& k, int x) { return k.f < x; });
+          if (it != keys.end() && it->f == f) it->v = v;
+          else keys.insert(it, StepKey{f, double(v)});
+        }
+      }
+    }
+    else if (tag == "v " && nn >= 3) {
+      Vertex v;
+      v.p = Vec3{{nums[0], nums[1], nums[2]}};
+      m.verts.push_back(v);
+    }
+    else if (tag == "f " && nn >= 2) {
+      Face f;
+      {   // 1: double sided, 2: hidden in Edit Mode
+        int bits = 0;
+        if (toInteger(nums[0], bits)) {
+          f.doubleSided = (bits & 1) != 0;
+          f.hide = (bits & 2) != 0;
+        }
+      }
+      int n = 0;
+      if (!toInteger(nums[1], n) || n < 0) n = 0;
+      for (int k = 0; k < n; ++k) {
+        const std::size_t b = 2 + std::size_t(k) * 3;
+        int vi = 0;
+        if (b >= nn || !toInteger(nums[b], vi)) { badFace = true; break; }
+        f.v.push_back(vi - 1);
+        UV uv;
+        uv.u = b + 1 < nn ? nums[b + 1] : 0;
+        uv.v = b + 2 < nn ? nums[b + 2] : 0;
+        f.uv.push_back(uv);
+      }
+      const std::size_t ob = 2 + 3 * std::size_t(n);
+      if (ob < nn && toInteger(nums[ob], ia)) f.obj = ia;
+      if (ob + 1 < nn && toInteger(nums[ob + 1], ia) && ia > 0) f.mat = ia;
+      if (f.v.size() >= 3) m.faces.push_back(std::move(f));
+    }
+    else if ((tag == "us" || tag == "uj") && nn >= 1) {
+      groupLines.push_back({tag == "uj" ? 1 : 0, std::vector<double>(nums.begin(), nums.begin() + nn)});
+    }
+    else if (tag == "e " && nn >= 2) {
+      if (toInteger(nums[0], ia) && toInteger(nums[1], ib)) m.edges.push_back(Edge{ia - 1, ib - 1});
+    }
+  }
+
+  if (badFace) return false;
+  {   // the UV groups, numbered from 1 in the order they were saved
+    int next[2] = {0, 0};
+    for (const auto& gl : groupLines) {
+      const int id = ++next[gl.first];
+      for (double x : gl.second) {
+        int fi = 0;
+        if (!toInteger(x, fi) || fi < 1 || fi > int(m.faces.size())) continue;
+        (gl.first ? m.faces[size_t(fi - 1)].join : m.faces[size_t(fi - 1)].stack) = id;
+      }
+    }
+  }
+  for (Face& f : m.faces)
+    if (f.mat > int(m.materials.size())) f.mat = 0;   // a material that is not there
+  if (m.activeCam > int(m.cameras.size())) m.activeCam = m.cameras.empty() ? 0 : 1;
+  const int nv = int(m.verts.size());
+  for (const Face& f : m.faces)
+    for (int vi : f.v)
+      if (vi < 0 || vi >= nv) return false;
+  cleanEdges(m);
+  if (!animLines.empty()) {
+    for (const std::string& line : animLines) parseAnimLine(m, line);
+    fixAnim(m);
+  }
+  out = std::move(m);
+  return true;
+}
+
+} // namespace model3d

@@ -1,0 +1,5 @@
+addEdge diag 1
+addEdge existing nil
+full roundtrip true
+bad index true
+bad header true

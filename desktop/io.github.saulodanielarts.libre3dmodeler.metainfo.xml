@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop">
+	<id>io.github.saulodanielarts.libre3dmodeler</id>
+	<metadata_license>CC0-1.0</metadata_license>
+	<project_license>GPL-2.0</project_license>
+	<name>Libre 3D Modeler</name>
+	<summary>Low-poly 3D modeling, texture painting and animation for pixel art</summary>
+	<description>
+		<p>Libre 3D Modeler is a pixel art editor with a built-in low-poly 3D modeler. A sprite holds a 3D model textured with the sprite itself: you model, unwrap, paint on the model, rig and animate it, and render it back into sprite frames.</p>
+		<p>It offers the following features:</p>
+		<ul>
+		<li>3D view with Object and Edit Mode, gizmos, snapping and transform orientations</li>
+		<li>Painting on the model with the program's tools, and UV Editing</li>
+		<li>Outliner, sidebar, bones, weights, IK and a timeline with a graph editor</li>
+		<li>Cameras, Camera View, Render Region and rendering into sprite frames</li>
+		<li>Every 2D sprite, layer, frame and palette tool of the editor it is based on</li>
+		</ul>
+	</description>
+	<url type="homepage">https://github.com/SauloDanielArts/Libre-3D-Modeler</url>
+	<url type="bugtracker">https://github.com/SauloDanielArts/Libre-3D-Modeler/issues/</url>
+	<url type="vcs-browser">https://github.com/SauloDanielArts/Libre-3D-Modeler/</url>
+	<url type="contribute">https://github.com/SauloDanielArts/Libre-3D-Modeler/blob/main/CONTRIBUTING.md</url>
+	<launchable type="desktop-id">libre3dmodeler.desktop</launchable>
+	<releases>
+		<release date="2026-12-14" version="1.7.1" />
+		<release date="2026-12-14" version="1.7.0" />
+		<release date="2026-12-14" version="1.6.0" />
+		<release date="2026-12-14" version="1.5.1" />
+		<release date="2026-12-13" version="1.5.0" />
+		<release date="2026-12-13" version="1.4.0" />
+		<release date="2026-12-13" version="1.3.3" />
+		<release date="2026-12-13" version="1.3.2" />
+		<release date="2026-12-13" version="1.3.1" />
+		<release date="2026-12-13" version="1.3.0" />
+		<release date="2026-12-13" version="1.2.0" />
+		<release date="2026-12-13" version="1.1.0" />
+		<release date="2026-12-13" version="1.0" />
+	</releases>
+	<provides>
+		<binary>libre3dmodeler</binary>
+	</provides>
+	<keywords>
+		<keyword>drawing</keyword>
+		<keyword translate="no">sprite</keyword>
+		<keyword translate="no">sprites</keyword>
+		<keyword translate="no">spriting</keyword>
+		<keyword>pixel-art</keyword>
+		<keyword>animation</keyword>
+		<keyword>graphics</keyword>
+		<keyword>pixel-editor</keyword>
+	</keywords>
+	<screenshots>
+		<screenshot type="default">
+			<image>https://raw.githubusercontent.com/Libre3DModeler/Libre3DModeler/master/desktop/screenshot.png</image>
+			<caption>The canvas</caption>
+		</screenshot>
+	</screenshots>
+	<content_rating type="oars-1.1" />
+</component>

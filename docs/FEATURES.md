@@ -109,15 +109,22 @@ The 3D view opens in a tab next to the sprite editor.
 - **Starting tool**: a 3D model panel opens with the selection tool and the Move gizmo active.
 - **Pivot**: selection center, origin or 3D cursor.
 - **Grid snapping** (Ctrl inverts it), also along tilted axes and planes.
-- **Mirror X / Y and Z** with an offset: moving, rotating, scaling, extruding, deleting,
-  duplicating, filling, joining, flipping, nudging and **loop cut** (the mirrored ring is cut
-  too and slides in the mirrored direction) apply to both sides.
+- **Mirror X / Y and Z** with an offset (like Blender's Mirror modifier): moving, rotating,
+  scaling, extruding, deleting, duplicating, filling, joining, flipping, nudging and **loop cut**
+  (the mirrored ring is cut too and slides in the mirrored direction) apply to both sides.
+  **Merge Distance** (Tool tab): mirrored vertices within it of the plane snap onto it.
+  **Clipping**: vertices stop on the plane instead of crossing it while moving. **Bisect Mirror
+  Plane** (Mesh/Object menus): cuts the faces at the mirror plane, removes the far side and
+  fills the opening.
 - **Arrow keys** nudge the selection one grid step.
 
 ## 6. Modeling
 
 - **Primitives** (Shift+A): cube, plane, wall, pyramid, cylinder, cone, prism and sphere, with an
-  adjustable number of sides.
+  adjustable number of sides. Adding one opens a **floating panel** (like Blender's operator
+  panel) to adjust its properties right away — Size; for cylinder/cone/prism, Vertices, Radius
+  and Depth (on the cone, Radius 2 truncates the tip); for the sphere, Segments, Ring Count and
+  Radius — until the next edit closes it.
 - **Extrude** (E), **Loop Cut** (Ctrl+R) with sliding, **Fill** (F), **Delete** (X),
   **Duplicate** (Shift+D or Ctrl+D), **Join** (Ctrl+J), **Separate** (P).
 - **Extrude variants** (Alt+E): Extrude Region, Region Along Normals, Individual Faces, Edges
@@ -242,8 +249,9 @@ not textures).
   there; the art goes into the materials' own sprites. That sprite is kept in memory as the 3D
   view's editor and **opens no 2D tab**: a new or imported model shows only its 3D tab until a
   material's texture sprite is edited.
-- **New Material** makes the material and its own texture sprite in one undo step (filled with
-  its base color, as big as the model's sprite); **Duplicate Material** copies the sprite too;
+- **New Material** asks for the **texture size** (preset sizes from 16x16 to 2048x2048, the
+  model's sprite size, or a custom one) and makes the material and its own texture sprite at
+  that size in one undo step, filled with its base color; **Duplicate Material** copies the sprite too;
   deleting a material (or **Remove Unused**) takes its sprite out of the file.
 - **Base Color**: the color (R G B and opacity A) multiplies the **texture sprite**; white keeps
   the texture as painted.

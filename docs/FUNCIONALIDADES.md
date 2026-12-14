@@ -112,15 +112,22 @@ A visão 3D abre numa aba ao lado do editor do sprite.
 - **Ferramenta inicial**: o painel de modelo 3D abre com a ferramenta de seleção e o gizmo Move ativos.
 - **Pivô**: centro da seleção, origem ou cursor 3D.
 - **Snap** na grade (Ctrl inverte), inclusive ao longo de eixos e planos inclinados.
-- **Espelho X / Y e Z** com deslocamento: mover, girar, escalar, extrudar, apagar, duplicar,
-  preencher, juntar, inverter, empurrar e o **loop cut** (o anel espelhado é cortado junto e
-  desliza no sentido espelhado) valem para os dois lados.
+- **Espelho X / Y e Z** com deslocamento (como o modificador Mirror do Blender): mover, girar,
+  escalar, extrudar, apagar, duplicar, preencher, juntar, inverter, empurrar e o **loop cut**
+  (o anel espelhado é cortado junto e desliza no sentido espelhado) valem para os dois lados.
+  **Merge Distance** (aba Tool): vértices espelhados a essa distância do plano são soldados
+  nele. **Clipping**: vértices param no plano em vez de atravessá-lo ao mover. **Bisect Mirror
+  Plane** (menus Mesh/Object): corta as faces no plano do espelho, remove o lado de lá e
+  preenche a abertura.
 - **Setas do teclado** empurram a seleção um passo da grade.
 
 ## 6. Modelagem
 
 - **Primitivas** (Shift+A): cubo, plano, parede, pirâmide, cilindro, cone, prisma e esfera, com
-  número de lados ajustável.
+  número de lados ajustável. Ao criar uma, um **painel flutuante** (como o painel do operador no
+  Blender) permite ajustar na hora as propriedades dela — Size; em cilindro/cone/prisma,
+  Vertices, Radius e Depth (no cone, Radius 2 trunca a ponta); na esfera, Segments, Ring Count e
+  Radius — até a próxima edição, que o fecha.
 - **Extrudar** (E), **Loop Cut** (Ctrl+R) com deslize, **Preencher** (F), **Apagar** (X),
   **Duplicar** (Shift+D ou Ctrl+D), **Juntar** (Ctrl+J), **Separar** (P).
 - **Variantes da extrusão** (Alt+E): Extrude Region, Region Along Normals (ao longo das normais),
@@ -250,8 +257,9 @@ sprite do modelo não são texturas).
   desligados ali; a arte vai para os sprites próprios dos materiais. Esse sprite fica na memória
   como o editor ligado à vista 3D e **não abre aba 2D**: um modelo novo ou importado mostra só a
   aba 3D, até que o sprite de textura de um material seja aberto.
-- **New Material** cria o material e o seu sprite de textura num passo de desfazer (preenchido
-  com a cor base, do tamanho do sprite do modelo); **Duplicate Material** copia o sprite também;
+- **New Material** pergunta o **tamanho da textura** (tamanhos prontos de 16×16 a 2048×2048, o
+  tamanho do sprite do modelo ou um personalizado) e cria o material e o seu sprite nesse
+  tamanho, preenchido com a cor base, num passo de desfazer; **Duplicate Material** copia o sprite também;
   apagar um material (ou **Remove Unused**) tira o sprite dele do arquivo.
 - **Base Color**: a cor (R G B e opacidade A) multiplica o **sprite de textura**; branco deixa a
   textura como foi pintada.

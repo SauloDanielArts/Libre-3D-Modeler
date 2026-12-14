@@ -225,11 +225,21 @@ Pose9 Editor::ownerValues(bool bone, int id) const
 
 void Editor::insertKeys()
 {
-  // the Material tab: the active material's art frame
-  if (sideTab == "mat" && activeMaterial()) {
-    materialAction("artKey");
+  // I guards both timelines at once: the pose of the selected objects/bones and,
+  // in the Material tab, the active material's art frame. (Assigning a material
+  // leaves the Material tab open; diverting I to only one of them would silently
+  // lose the other one's keyframes.)
+  const bool matTab = sideTab == "mat" && activeMaterial();
+  if (matTab) materialAction("artKey");
+  if (owners().empty()) {
+    if (!matTab) say("Insert Keyframe: select objects or bones");
     return;
   }
+  insertPoseKeys();
+}
+
+void Editor::insertPoseKeys()
+{
   const auto list = owners();
   if (list.empty()) {
     say("Insert Keyframe: select objects or bones");
@@ -470,7 +480,7 @@ void Editor::clearPose(int which)
   }
   say(which == 0 ? "Location cleared" : which == 1 ? "Rotation cleared" : "Scale cleared");
   if (autoKey)
-    insertKeys();
+    insertPoseKeys();
   else
     repose();
 }
@@ -1300,7 +1310,7 @@ void Editor::animDragEnd(bool cancel)
           m_ov.bone.erase(kv.first);
         }
       }
-      insertKeys();
+      insertPoseKeys();
     }
     else {
       say("Posed (I inserts a keyframe; changing the frame drops an unkeyed pose)");

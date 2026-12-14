@@ -270,7 +270,8 @@ public:
   int activeBone() const { return m_activeBone; }
   void selectBones(const std::set<int>& bones, int active);
   const AnimOverrides& overrides() const { return m_ov; }
-  void insertKeys();                             // I
+  void insertKeys();                             // I (in the Material tab with nothing selected: the art frame)
+  void insertPoseKeys();                         // keyframes of the pose, never diverted to art keys
   void keyPaintedObject(int obj);                // Auto Keying: a keyframe once a paint ends
   // expressions (PS1 style): shows cell c of the active one from this frame on (a step key),
   // in Pose Mode, where the animation is seen

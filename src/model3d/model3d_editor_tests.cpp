@@ -4775,6 +4775,79 @@ TEST(Model3dEditor, ActiveMaterialFollowsSelection)
   EXPECT_EQ(2, t.ed.selectionMaterial());
 }
 
+// I in the Material tab guards both timelines: the pose of the selected objects
+// and the active material's art frame; Auto Keying after a drag also keys the pose
+// there (assigning a material leaves the Material tab open)
+TEST(Model3dEditor, InsertKeysGuardsPoseAndArt)
+{
+  Fixture t(640, 360);
+  t.ed.addPrimitive("Cube");
+  const int obj = t.ed.activeObject();
+  ASSERT_GT(obj, 0);
+  t.ed.sideTab = "mat";
+  t.ed.sideOpen = true;
+  const auto& asked0 = t.ed.model();
+  (void)asked0;
+  t.ed.runAction("side:mat.new");
+  ASSERT_EQ(1, t.ed.activeMaterial());
+  // manual I: pose key + art key, both at frame 1
+  t.key("i");
+  ASSERT_EQ(1u, t.ed.model().anim.objs.count(obj));
+  EXPECT_EQ(1u, t.ed.model().anim.objs.at(obj).keys.size());
+  EXPECT_EQ(1u, t.ed.model().materials[0].artKeys.size());
+  // Auto Keying: a pose drag at frame 2 keys the pose there too, still in the Material tab
+  t.ed.spriteFrames = 4;
+  t.ed.setFrame(2);
+  t.ed.autoKey = true;
+  t.ed.runAction("animmode:pose");
+  double x, y;
+  t.at({{0, 0, 0}}, x, y);
+  t.click(x, y);
+  t.key("g");
+  t.drag(x, y, x + 40, y);
+  EXPECT_EQ(2u, t.ed.model().anim.objs.at(obj).keys.size());
+  EXPECT_EQ(2, t.ed.model().anim.objs.at(obj).keys.back().f);
+}
+
+// several meshes and materials: the active material follows the selection's
+// majority, face picks in Edit Mode, and deleting clamps the active index
+TEST(Model3dEditor, MaterialsFollowMultiMeshSelection)
+{
+  Fixture t(480, 1600);
+  t.ed.addPrimitive("Cube");
+  const int a = t.ed.activeObject();
+  t.ed.runAction("side:mat.new");
+  ASSERT_EQ(1, t.ed.activeMaterial());
+  t.ed.addPrimitive("Cube");
+  const int b = t.ed.activeObject();
+  ASSERT_NE(a, b);
+  t.ed.runAction("side:mat.new");
+  ASSERT_EQ(2u, t.ed.model().materials.size());
+  EXPECT_EQ(2, t.ed.activeMaterial());
+  // both selected, equal faces: the lower material index wins the majority vote
+  t.ed.selectObjects({a, b}, a);
+  EXPECT_EQ(1, t.ed.selectionMaterial());
+  EXPECT_TRUE(t.ed.followSelectionMaterial());
+  EXPECT_EQ(1, t.ed.activeMaterial());
+  // Edit Mode: a face of the second cube makes its material the selection's
+  t.ed.setObjectMode(false);
+  int fb = -1;
+  for (int fi = 0; fi < int(t.ed.model().faces.size()); ++fi)
+    if (t.ed.model().faces[size_t(fi)].obj == b) { fb = fi; break; }
+  ASSERT_GE(fb, 0);
+  t.ed.selectFaces({fb});
+  EXPECT_EQ(2, t.ed.selectionMaterial());
+  EXPECT_TRUE(t.ed.followSelectionMaterial());
+  EXPECT_EQ(2, t.ed.activeMaterial());
+  // deleting the active material clamps the active index to what remains
+  t.ed.runAction("side:mat.del");
+  ASSERT_EQ(1u, t.ed.model().materials.size());
+  EXPECT_EQ(1, t.ed.activeMaterial());
+  t.ed.runAction("side:mat.del");
+  EXPECT_TRUE(t.ed.model().materials.empty());
+  EXPECT_EQ(0, t.ed.activeMaterial());
+}
+
 TEST(Model3dEditor, MaterialOwnSprite)
 {
   Fixture t(480, 1600);

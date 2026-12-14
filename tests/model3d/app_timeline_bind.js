@@ -22,6 +22,8 @@ setTimeout(function () {
   step("the 3D view starts bound to the model sprite", !isMaterialBound(model) && probe()[5] == "0");
   // default gray: the 2D timeline commands are blocked in the 3D context
   step("New Frame is blocked on the default gray texture", command.NewFrame() == 0 && probe()[6] == "1");
+  command.Model3DAction({ action: "selectall" });
+  command.Model3DAction({ action: "sidetab:mat" });
   command.Model3DAction({ action: "side:mat.new" });
   // wait for a few view ticks: the bound editor must follow the new material
   setTimeout(function () {
@@ -32,6 +34,10 @@ setTimeout(function () {
       step("the model sprite keeps its single frame", probe()[6] == "1");
       step("the material sprite has the new frame", probe()[2] == "2");
       step("the bound sprite shows 2 frames", app.activeSprite.totalFrames == 2);
+      // I with the Material tab open still keys the pose (and the art frame)
+      var poseKeys = Number(probe()[8]);
+      command.Model3DAction({ action: "side:an.key" });
+      step("I keys the pose after assigning a material", Number(probe()[8]) == poseKeys + 1);
       console.log("done");
     }, 400);
   }, 600);

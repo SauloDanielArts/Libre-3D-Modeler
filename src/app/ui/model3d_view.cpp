@@ -492,9 +492,12 @@ void Model3dView::renderTo(const std::string& mode)
   doc::Sprite* spr = m_doc->sprite();
   const int nf = std::max(1, int(spr->totalFrames()));
   const bool current = mode == "image";
+  const bool turntable = mode == "turntable";
   std::vector<int> frames;
   if (current)
     frames.push_back(std::max(1, m_ed.frame()));
+  else if (turntable)
+    frames.assign(24, std::max(1, m_ed.frame()));   // one full orbit, 24 steps of 15 degrees
   else
     for (int f = 1; f <= nf; ++f) frames.push_back(f);
   std::set<int> keys;
@@ -504,6 +507,7 @@ void Model3dView::renderTo(const std::string& mode)
   }
   std::vector<std::vector<uint32_t>> imgs;
   int W = 0, H = 0;
+  int ttStep = 0;
   for (int f : frames) {
     if (mode == "keyframes" && !keys.count(f) && !imgs.empty()) {
       imgs.push_back(imgs.back());
@@ -517,7 +521,8 @@ void Model3dView::renderTo(const std::string& mode)
     const std::vector<model3d::Editor::MaterialTexture> matPx = materialPixels(f - 1, f);
     const std::vector<model3d::Texture> matTex = m_ed.materialTextures(matPx);
     int w = 0, h = 0;
-    std::vector<uint32_t> img = m_ed.renderFrame(f, current, &t, w, h, 0, 0, &matTex);
+    std::vector<uint32_t> img = turntable ? m_ed.renderTurntableFrame(ttStep++, int(frames.size()), &t, w, h, &matTex)
+                                          : m_ed.renderFrame(f, current, &t, w, h, 0, 0, &matTex);
     if (imgs.empty()) {
       W = w;
       H = h;
@@ -547,8 +552,8 @@ void Model3dView::renderTo(const std::string& mode)
   std::string name = m_doc->name();
   const size_t dot = name.rfind('.');
   if (dot != std::string::npos && dot > 0) name = name.substr(0, dot);
-  const std::string cam = m_ed.renderCameraName();
-  name += "-" + (cam.empty() ? std::string("view") : cam) + (current ? "" : "-anim");
+  const std::string cam = turntable ? std::string("turntable") : m_ed.renderCameraName();
+  name += "-" + (cam.empty() ? std::string("view") : cam) + (current || turntable ? "" : "-anim");
   Document* doc = new Document(out.get());
   out.release();
   doc->setFilename(name);

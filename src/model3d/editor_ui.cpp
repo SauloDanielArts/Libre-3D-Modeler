@@ -609,8 +609,12 @@ bool Editor::runAction(const std::string& id)
       m.render.crop = !m.render.crop;
       changed("Crop to Render Region");
     }
-    else if (c == "renderImage" || c == "renderAnim" || c == "renderKeys") {
-      if (onRender) onRender(c == "renderImage" ? "image" : c == "renderAnim" ? "animation" : "keyframes");
+    else if (c == "renderImage" || c == "renderAnim" || c == "renderKeys" || c == "renderTurntable") {
+      if (onRender)
+        onRender(c == "renderImage" ? "image"
+                 : c == "renderAnim" ? "animation"
+                 : c == "renderKeys" ? "keyframes"
+                                      : "turntable");
       else say("Rendering is not available here");
     }
     else if (c == "key") cameraInsertKey();

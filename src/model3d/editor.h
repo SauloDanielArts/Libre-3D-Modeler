@@ -387,7 +387,10 @@ public:
                                     int maxH = 0, const std::vector<Texture>* matTex = nullptr) const;
   void cameraFrameRect(double& x, double& y, double& w, double& h) const;   // Camera View: the frame
   // the frames with a key of anything (objects, bones, visibility, expressions, the render camera)
-  std::vector<int> renderKeyFrames() const;
+  // Turntable: frame idx of count around the model (the view orbit, ignored render camera)
+std::vector<uint32_t> renderTurntableFrame(int idx, int count, const Texture* tex, int& w, int& h,
+                                           const std::vector<Texture>* matTex = nullptr) const;
+std::vector<int> renderKeyFrames() const;
   // the camera that renders, its name ("" = the 3D view)
   std::string renderCameraName() const;
   // the host renders into a new sprite: "image", "animation" or "keyframes"

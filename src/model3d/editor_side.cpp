@@ -163,6 +163,7 @@ const std::map<std::string, std::string>& sideHelp()
     {"cam.renderImage", "Renders this frame from the active camera\ninto a new sprite."},
     {"cam.renderAnim", "Renders every frame from the active camera\ninto a new sprite."},
     {"cam.renderKeys", "Renders only the frames with keyframes."},
+    {"cam.renderTurntable", "Renders a full orbit around the model\n(turntable, 24 frames) into a new sprite."},
     {"panel:outliner", "The tree of objects, bones, cameras\nand animations, in a tab."},
     {"panel:uv", "The UV editor, in a tab."},
     {"panel:campreview", "What the active camera sees, in a tab."},
@@ -704,6 +705,7 @@ std::vector<SideItem> Editor::sideItems() const
     add(SideItem::Button, "cam.renderImage", "Render Image");
     add(SideItem::Button, "cam.renderAnim", "Render Animation");
     add(SideItem::Button, "cam.renderKeys", "Render Keyframes");
+  add(SideItem::Button, "cam.renderTurntable", "Render Turntable");
     add(SideItem::Head, "", "Panels");
     add(SideItem::Toggle, "panel:outliner", "Outliner", "", -1, outlinerShown);
     add(SideItem::Toggle, "panel:uv", "UV Editing", "", -1, uvShown);

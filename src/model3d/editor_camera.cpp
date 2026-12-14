@@ -898,6 +898,40 @@ std::vector<uint32_t> Editor::renderFrame(int f, bool current, const Texture* te
 
 // ===== the sidebar =====
 
+std::vector<uint32_t> Editor::renderTurntableFrame(int idx, int count, const Texture* tex, int& outW, int& outH,
+                                                   const std::vector<Texture>* matTex) const
+{
+  count = std::max(1, count);
+  const RenderOutput& out = model().render;
+  const int W = std::max(4, std::min(4096, out.w)), H = std::max(4, std::min(4096, out.h));
+  ViewParams view = m_view.params();
+  view.hasCamZoom = false;
+  view.shiftX = view.shiftY = view.roll = 0;
+  view.yaw += 2 * kPi * double(idx) / double(count);
+  Vec3 lo, hi;
+  if (bounds(m_mesh, lo, hi))
+    view.target = Vec3{{(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2}};
+  RenderOptions opts;
+  opts.shading = shading;
+  opts.backfaces = true;
+  for (const auto& kv : m_mesh.objFlags)
+    if (kv.second & (kHidden | kNoRender)) opts.hiddenObjects.insert(kv.first);
+  opts.matTex = matTex ? *matTex : materialTextures(m_matTex);
+  opts.solid = kDefaultMaterialColor;
+  (void)tex;
+  RenderBuffer buf;
+  render(m_mesh, cameraRender(view, W, H), buf, nullptr, opts);
+  std::vector<uint32_t> full(size_t(W) * H, 0);
+  for (int y = 0; y < H && y < buf.h; ++y)
+    for (int x = 0; x < W && x < buf.w; ++x) {
+      const uint32_t c = buf.col[size_t(y) * buf.w + x];
+      if ((c >> 24) >= 0x80) full[size_t(y) * W + x] = c | 0xff000000;
+    }
+  outW = W;
+  outH = H;
+  return full;
+}
+
 std::vector<int> Editor::renderKeyFrames() const
 {
   std::set<int> fs;

@@ -2626,6 +2626,29 @@ TEST(Model3dEditor, CameraKeysAndView)
   for (int i = 0; i < 3; ++i) EXPECT_NEAR(F0[i], F1[i], 1e-9);
 }
 
+// the turntable orbit: each step shows another side, a full turn wraps around
+TEST(Model3dEditor, TurntableRender)
+{
+  Fixture t(400, 600);
+  t.ed.addPrimitive("Cube");
+  int w = 0, h = 0;
+  const std::vector<uint32_t> f0 = t.ed.renderTurntableFrame(0, 4, nullptr, w, h);
+  ASSERT_GT(w, 0);
+  ASSERT_GT(h, 0);
+  EXPECT_EQ(size_t(w) * size_t(h), f0.size());
+  const std::vector<uint32_t> f1 = t.ed.renderTurntableFrame(1, 4, nullptr, w, h);
+  EXPECT_NE(f0, f1);   // a quarter turn shows another side
+  const std::vector<uint32_t> f4 = t.ed.renderTurntableFrame(4, 4, nullptr, w, h);
+  EXPECT_EQ(f0, f4);   // a full turn wraps around
+  // the sidebar button asks the host (the app) for the turntable render
+  bool asked = false;
+  std::string mode;
+  t.ed.onRender = [&](const std::string& m) { asked = true; mode = m; };
+  t.ed.runAction("side:cam.renderTurntable");
+  EXPECT_TRUE(asked);
+  EXPECT_EQ("turntable", mode);
+}
+
 TEST(Model3dEditor, Cameras)
 {
   Fixture t(400, 600);

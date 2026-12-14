@@ -388,6 +388,86 @@ TEST(Model3dEditor, ExtrudesLoopCutsAndDeletes)
   EXPECT_EQ(nf - 1, t.ed.mesh().faces.size());
 }
 
+// Loop Cut with the X mirror on: a ring cut near the +X end of a long subdivided box
+// also cuts the mirrored ring near the -X end (on a plain cube every ring mirrors onto itself)
+TEST(Model3dEditor, MirrorLoopCut)
+{
+  using PosKey = std::array<long long, 3>;
+  auto keyOf = [](const Vec3& p) {
+    return PosKey{{(long long)std::floor(p[0] * 10000 + 0.5), (long long)std::floor(p[1] * 10000 + 0.5),
+                   (long long)std::floor(p[2] * 10000 + 0.5)}};
+  };
+  // a box 3 long in X, split into 3 slabs along X (two core loop cuts on the front face)
+  auto subdividedBox = [](Fixture& t) {
+    t.ed.addPrimitive("Cube");
+    Mesh m;
+    ASSERT_TRUE(deserialize(t.ed.modelText(), m));
+    for (auto& v : m.verts) v.p[0] *= 3;
+    int fi = -1;
+    for (int i = 0; i < int(m.faces.size()); ++i)
+      if (faceNormal(m, m.faces[i])[2] > 0.9) { fi = i; break; }   // the front face
+    ASSERT_GE(fi, 0);
+    int edge = -1;   // the front face edge that runs along X
+    for (int j = 0; j < 4; ++j) {
+      const Vec3& a = m.verts[m.faces[fi].v[j]].p, &b = m.verts[m.faces[fi].v[(j + 1) % 4]].p;
+      if (std::abs(b[0] - a[0]) > std::abs(b[1] - a[1])) { edge = j; break; }
+    }
+    ASSERT_GE(edge, 0);
+    auto ring = loopRing(m, fi, edge);
+    ASSERT_TRUE(ring.has_value());
+    loopCut(m, *ring, 2, 0);   // two belts: slabs along X
+    t.ed.setModelText(serialize(m));
+  };
+  auto cutFrontRight = [](Fixture& t) {
+    t.key("tab");
+    t.ed.opDeselect();
+    double x, y;
+    t.at({{1.25, 0.42, 0.5}}, x, y);   // the front face of the +X slab, near its top edge (the belt around X)
+    t.move(x, y);
+    t.key("r", false, true);       // Ctrl+R: loop cut
+    t.move(x + 1, y);
+    t.click(x + 1, y);
+    t.click(x + 1, y);
+    EXPECT_FALSE(t.ed.dragging());
+  };
+  auto positionsOf = [&](Fixture& t) {
+    std::set<PosKey> at;
+    for (const auto& v : t.ed.mesh().verts) at.insert(keyOf(v.p));
+    return at;
+  };
+  // how many vertices appeared past x0 (newBeyond) or before x0 (newBefore)
+  auto newBeyond = [&](Fixture& t, const std::set<PosKey>& before, double x0) {
+    int n = 0;
+    for (const auto& v : t.ed.mesh().verts)
+      if (!before.count(keyOf(v.p)) && v.p[0] > x0) ++n;
+    return n;
+  };
+  auto newBefore = [&](Fixture& t, const std::set<PosKey>& before, double x0) {
+    int n = 0;
+    for (const auto& v : t.ed.mesh().verts)
+      if (!before.count(keyOf(v.p)) && v.p[0] < x0) ++n;
+    return n;
+  };
+
+  // without the mirror: new vertices only near the +X end
+  Fixture plain;
+  subdividedBox(plain);
+  const auto beforePlain = positionsOf(plain);
+  cutFrontRight(plain);
+  EXPECT_GT(newBeyond(plain, beforePlain, 0.9), 0);
+  EXPECT_EQ(0, newBefore(plain, beforePlain, -0.9));
+
+  // with the X mirror on: the mirrored ring at the -X end is cut too
+  Fixture t;
+  subdividedBox(t);
+  t.ed.runAction("mirA");   // X mirror
+  ASSERT_TRUE(t.ed.mirrorOn());
+  const auto before = positionsOf(t);
+  cutFrontRight(t);
+  EXPECT_GT(newBeyond(t, before, 0.9), 0);
+  EXPECT_GT(newBefore(t, before, -0.9), 0);
+}
+
 TEST(Model3dEditor, NavigatesAndUsesNamedViews)
 {
   Fixture t;

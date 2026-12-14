@@ -1428,6 +1428,70 @@ void Editor::loopCutHover()
     m_loop.ring = loopRing(m_mesh, fi, j, [this](int f) { return isEditable(f); });
 }
 
+std::vector<std::pair<Ring, int>> Editor::mirrorLoopRings(const Ring& ring) const
+{
+  std::vector<std::pair<Ring, int>> out;
+  if (!mirrorOn()) return out;
+  std::set<int> faces;
+  for (const RingFace& rf : ring.faces) faces.insert(rf.face);
+  VertIndex idx;
+  bool haveIdx = false;
+  for (const auto& g : mirrorFacesBy(faces)) {
+    // a reflection whose ring overlaps the original (on the mirror plane) is not cut twice
+    bool overlap = false;
+    for (int fi : g.second)
+      if (faces.count(fi)) { overlap = true; break; }
+    if (overlap) continue;
+    if (!haveIdx) { idx = vertIndex(m_mesh); haveIdx = true; }
+    const std::vector<int>* cs = vertsAt(idx, reflect(m_mesh.verts[ring.s0].p, g.first));
+    const std::vector<int>* ce = vertsAt(idx, reflect(m_mesh.verts[ring.e0].p, g.first));
+    if (!cs || !ce) continue;
+    std::set<int> mverts;
+    for (int fi : g.second) mverts.insert(m_mesh.faces[fi].v.begin(), m_mesh.faces[fi].v.end());
+    bool done = false;
+    for (int a : *cs) {
+      if (done || !mverts.count(a)) continue;
+      for (int b : *ce) {
+        if (done || !mverts.count(b) || a == b) continue;
+        for (int fi : g.second) {
+          const auto& fv = m_mesh.faces[fi].v;
+          if (fv.size() != 4) continue;
+          for (int j = 0; j < 4; ++j) {
+            const int u = fv[j], w = fv[(j + 1) % 4];
+            int sign = 0;
+            if (u == a && w == b) sign = 1;        // the mirrored ring runs s0 -> e0, like the original
+            else if (u == b && w == a) sign = -1;  // mirrored winding: slide the opposite way
+            if (!sign) continue;
+            if (auto mr = loopRing(m_mesh, fi, j, [this](int f) { return isEditable(f); })) {
+              bool dup = false;
+              for (const auto& o : out)
+                if (o.first.s0 == mr->s0 && o.first.e0 == mr->e0) dup = true;
+              if (!dup) out.push_back({*mr, sign});
+              done = true;
+            }
+            break;
+          }
+          if (done) break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+void Editor::applyLoopCuts(double d)
+{
+  const LoopCutResult r = loopCut(m_mesh, *m_loop.ring, m_loop.cuts, d);
+  m_loop.newVerts = r.newVerts;
+  m_loop.newEdges = r.newEdges;
+  for (const auto& mr : m_loop.mirrorRings) {
+    const LoopCutResult rr = loopCut(m_mesh, mr.first, m_loop.cuts, mr.second * d);
+    m_loop.newVerts.insert(m_loop.newVerts.end(), rr.newVerts.begin(), rr.newVerts.end());
+    m_loop.newEdges.insert(m_loop.newEdges.end(), rr.newEdges.begin(), rr.newEdges.end());
+  }
+  m_dirty = true;
+}
+
 void Editor::loopCutApply()
 {
   if (!m_loop.ring) {
@@ -1445,11 +1509,10 @@ void Editor::loopCutApply()
   toScreen(m_mesh.verts[m_loop.ring->e0].p, x2, y2);
   m_loop.dx = x2 - x1;
   m_loop.dy = y2 - y1;
-  const LoopCutResult r = loopCut(m_mesh, *m_loop.ring, m_loop.cuts, 0);
-  m_loop.newVerts = r.newVerts;
-  m_loop.newEdges = r.newEdges;
-  m_dirty = true;
-  say("Edge slide: move the mouse, click to confirm (RMB / Esc: keep them in the middle)");
+  m_loop.mirrorRings = mirrorLoopRings(*m_loop.ring);
+  applyLoopCuts(0);
+  say(std::string("Edge slide: move the mouse, click to confirm (RMB / Esc: keep them in the middle)") +
+      (m_loop.mirrorRings.empty() ? "" : " (mirrored cut too)"));
 }
 
 void Editor::loopCutSlide(double x, double y)
@@ -1461,18 +1524,14 @@ void Editor::loopCutSlide(double x, double y)
   if (d == m_loop.d) return;
   m_loop.d = d;
   m_mesh = m_loop.snap;
-  const LoopCutResult r = loopCut(m_mesh, *m_loop.ring, m_loop.cuts, d);
-  m_loop.newVerts = r.newVerts;
-  m_loop.newEdges = r.newEdges;
-  m_dirty = true;
+  applyLoopCuts(d);
 }
 
 void Editor::loopCutFinish(bool keep)
 {
   if (!keep && m_loop.d != 0) {
     m_mesh = m_loop.snap;
-    const LoopCutResult r = loopCut(m_mesh, *m_loop.ring, m_loop.cuts, 0);
-    m_loop.newVerts = r.newVerts;
+    applyLoopCuts(0);
   }
   const int n = m_loop.cuts;
   const std::vector<int> nv = m_loop.newVerts;

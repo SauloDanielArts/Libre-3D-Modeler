@@ -736,6 +736,7 @@ private:
     bool sliding = false;
     int cuts = 1;
     std::optional<Ring> ring;
+    std::vector<std::pair<Ring, int>> mirrorRings;   // mirrored rings cut too (sign = slide direction)
     Mesh snap;
     double x0 = 0, y0 = 0, dx = 0, dy = 0, d = 0;
     std::vector<int> newVerts, newEdges;
@@ -838,6 +839,8 @@ private:
   void panBy(double dx, double dy);
   void loopCutHover();
   void loopCutApply();
+  void applyLoopCuts(double d);
+  std::vector<std::pair<Ring, int>> mirrorLoopRings(const Ring& ring) const;
   void loopCutSlide(double x, double y);
   void loopCutFinish(bool keep);
   bool edgeAt(double x, double y, int& face, int& side) const;

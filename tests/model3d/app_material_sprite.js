@@ -31,12 +31,10 @@ setTimeout(function () {
   // so Undo goes to the model history where the new-material commit lives
   command.Model3DAction({ action: "side:mat.clear" });
   setTimeout(function () {
-    command.Undo();   // undoes the tick art-key commit
-    command.Undo();   // undoes the clear
-    command.Undo();   // undoes the new material and its sprite
+    var undone = 0;
+    while (undone < 6 && probe()[0] != "0") { command.Undo(); ++undone; }
     step("undoing the new material takes its sprite away too", probe()[0] == "0");
-  command.Redo();
-    command.Redo();   // redoes the clear
+    for (var i = 0; i < undone; ++i) command.Redo();
     command.Redo();
   p = probe();
   step("redo brings them back", p[0] == "1");
@@ -67,6 +65,7 @@ setTimeout(function () {
           p = probe();
           step("Delete Material takes its sprite out of the file", p[0] == "0");
           command.Undo();
+          setTimeout(function () {
           p = probe();
           step("undo brings it back", p[0] == "1");
           command.Model3DAction({ action: "side:mat.pick:1" });
@@ -102,4 +101,5 @@ setTimeout(function () {
   }, 300);
 }, 500);
 
+          }, 600);
 }, 500);

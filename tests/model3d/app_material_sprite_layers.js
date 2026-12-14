@@ -16,7 +16,7 @@ step("new 3D model", command.NewModel3D() == 1);
 setTimeout(function () {
   var modelName = app.activeSprite.filename;
   // two frames of animation, from the first
-  command.NewFrame();
+  command.Model3DAction({ action: "tl:newframe" });
   command.Model3DAction({ action: "tl:first" });
   command.Model3DAction({ action: "side:mat.new" });
   step("UV Editing in Paint mode", command.Model3DAction({ action: "uvmode:paint" }) == 1);

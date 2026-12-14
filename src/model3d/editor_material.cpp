@@ -159,9 +159,11 @@ bool Editor::followSelectionMaterial()
   m_selMat = want;
   m_selSig = sig;
   if (want == activeMaterial()) return false;
-  // No material on selection -> go back to default (gray) context.
-  // (setActiveMaterial clamps to 1 when materials exist, so set it directly.)
-  if (want <= 0) {
+  // A selection without a material -> go back to the default (gray) context.
+  // (setActiveMaterial clamps to 1 when materials exist, so set it directly.
+  //  An empty selection keeps a manually picked material.)
+  const bool hasSel = m_objMode ? !m_selObj.empty() : !m_selF.empty();
+  if (want <= 0 && hasSel) {
     if (activeMaterial() == 0) return false;
     m_activeMat = 0;
     m_dirty = true;
@@ -646,8 +648,9 @@ void Editor::materialSideSetText(const std::string& id, const std::string& text)
 }
 
 void Editor::keyMaterialLayers(const std::string& spriteKey,
-                               const std::vector<std::pair<std::string, bool>>& flips)
+                               const std::vector<std::pair<std::string, bool>>& flips, int frame)
 {
+  const int at = frame >= 1 ? frame : m_frame;
   if (spriteKey.empty() || flips.empty()) return;
   Mesh& m = editModelRef();
   int n = 0;
@@ -656,8 +659,8 @@ void Editor::keyMaterialLayers(const std::string& spriteKey,
     for (const auto& fl : flips) {
       std::vector<StepKey>& keys = mt.layerKeys[fl.first];
       // the first key: as it was until then
-      if (keys.empty() && m_frame > 1) setStep(keys, 1, fl.second ? 0 : 1);
-      setStep(keys, m_frame, fl.second ? 1 : 0);
+      if (keys.empty() && at > 1) setStep(keys, 1, fl.second ? 0 : 1);
+      setStep(keys, at, fl.second ? 1 : 0);
       ++n;
     }
   }
@@ -667,7 +670,7 @@ void Editor::keyMaterialLayers(const std::string& spriteKey,
       m_mesh.materials[i].layerKeys = m.materials[i].layerKeys;
   say(std::string(flips.size() == 1 ? "Layer " + flips[0].first + (flips[0].second ? " shown" : " hidden")
                                     : std::to_string(flips.size()) + " layers changed") +
-      " from frame " + std::to_string(m_frame) + " (keyed)");
+      " from frame " + std::to_string(at) + " (keyed)");
   changed("Layer Visibility Key");
 }
 

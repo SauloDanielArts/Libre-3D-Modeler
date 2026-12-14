@@ -318,7 +318,7 @@ public:
   void keyVisibility(bool show);                 // H / Alt+H in Pose Mode: from the current frame
   // layers of a texture sprite whose eye changed in its tab (name, shown): a key at the
   // current frame in each material that uses the sprite
-  void keyMaterialLayers(const std::string& spriteKey, const std::vector<std::pair<std::string, bool>>& flips);
+  void keyMaterialLayers(const std::string& spriteKey, const std::vector<std::pair<std::string, bool>>& flips, int frame = -1);
   void clearWeightsOfSelection();
   bool startPose(int kind);                      // 0 grab, 1 rotate, 2 scale (Pose Mode)
   bool startJointMove(bool extrude, int op = 0); // G / E in Bone Edit (op: 0 move, 1 rotate, 2 scale)

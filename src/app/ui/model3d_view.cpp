@@ -1063,6 +1063,8 @@ bool Model3dView::frameCommand(const std::string& what)
 void Model3dView::showSpriteFrame(int f)
 {
   if (m_closing) return;
+  // key any pending layer-eye flips at the current frame before it changes
+  syncMaterialLayers();
   doc::Sprite* spr = m_doc->sprite();
   const int spriteFrame = std::max(1, std::min(int(spr->totalFrames()), f));
   // Keep the sprite editor in range, but the 3D timeline frame is independent.
@@ -1125,7 +1127,6 @@ void Model3dView::syncModel()
       const uint32_t rgba = ch(mt.color[0]) | (ch(mt.color[1]) << 8) | (ch(mt.color[2]) << 16) | (ch(mt.color[3]) << 24);
       std::unique_ptr<app::Document> td = m3dtex::make(w, h, 1, rgba, mt.name);
       const std::string bytes = m3dtex::encode(td.get());
-      if (!bytes.empty()) m_doc->sprite()->setMaterialSprite(mt.sprite, bytes);
     }
     invalidate();
     if (m_uvView) m_uvView->invalidate();
@@ -1651,8 +1652,9 @@ protected:
 void Model3dView::syncMaterialLayers()
 {
   const std::vector<model3d::Material>& mats = m_ed.model().materials;
-  // what the keys say changed (a frame, an undo): the eyes show it again
-  std::string sig = std::to_string(m_ed.frame());
+  const int f = m_ed.frame();
+  // the keys signature (without the frame): what the keys say changed (an undo above all)
+  std::string sig;
   std::map<std::string, int> first;   // sprite key -> its first material
   for (size_t i = 0; i < mats.size(); ++i) {
     if (mats[i].sprite.empty()) continue;
@@ -1662,9 +1664,8 @@ void Model3dView::syncMaterialLayers()
       for (const model3d::StepKey& k : kv.second) sig += "," + std::to_string(k.f) + "=" + std::to_string(int(k.v));
     }
   }
-  const bool again = sig != m_layerKeysSig;
-  m_layerKeysSig = sig;
-  const int f = m_ed.frame();
+  const bool keysChanged = sig != m_layerKeysSig;
+  const bool frameChanged = (f != m_layerFrame);
   for (auto it = m_layerSeen.begin(); it != m_layerSeen.end();)
     it = first.count(it->first) ? std::next(it) : m_layerSeen.erase(it);
   for (const auto& kv : first) {
@@ -1676,9 +1677,28 @@ void Model3dView::syncMaterialLayers()
     std::vector<doc::Layer*> layers;
     td->sprite()->getLayersList(layers);
     auto seenIt = m_layerSeen.find(kv.first);
-    std::map<std::string, bool> now;
-    if (seenIt == m_layerSeen.end() || again) {
+    // an eye clicked since the last sync: key it at the current frame (the one it
+    // was clicked on), before any frame change below reapplies the keys over it
+    if (seenIt != m_layerSeen.end()) {
+      std::vector<std::pair<std::string, bool>> flips;
+      for (doc::Layer* l : layers) {
+        auto s = seenIt->second.find(l->name());
+        if (s != seenIt->second.end() && s->second != l->isVisible())
+          flips.push_back({l->name(), l->isVisible()});
+      }
+      if (!flips.empty()) {
+        m_ed.keyMaterialLayers(kv.first, flips, f);
+        m_pixelsWatch.dirty = true;
+        // the key lands in the model on the next sync; resync the seen eyes now
+        seenIt->second.clear();
+        for (doc::Layer* l : layers) seenIt->second[l->name()] = l->isVisible();
+        continue;
+      }
+    }
+    if (seenIt == m_layerSeen.end() || keysChanged || frameChanged) {
+      // the eyes show what the keys say at this frame
       bool moved = false;
+      std::map<std::string, bool> now;
       for (doc::Layer* l : layers) {
         const bool want = model3d::materialLayerShown(m_ed.model(), kv.second, l->name(), f, l->isVisible());
         if (want != l->isVisible()) {
@@ -1692,22 +1712,12 @@ void Model3dView::syncMaterialLayers()
         m_pixelsWatch.dirty = true;
       }
       m_layerSeen[kv.first] = now;
-      continue;
-    }
-    // an eye clicked since: a key at this frame
-    std::vector<std::pair<std::string, bool>> flips;
-    for (doc::Layer* l : layers) {
-      now[l->name()] = l->isVisible();
-      auto s = seenIt->second.find(l->name());
-      if (s != seenIt->second.end() && s->second != l->isVisible()) flips.push_back({l->name(), l->isVisible()});
-    }
-    seenIt->second = now;
-    if (!flips.empty()) {
-      m_ed.keyMaterialLayers(kv.first, flips);
-      m_pixelsWatch.dirty = true;
     }
   }
+  m_layerKeysSig = sig;
+  m_layerFrame = f;
 }
+
 
 void Model3dView::onCommit(const model3d::Editor::Commit& c)
 {
@@ -1717,18 +1727,20 @@ void Model3dView::onCommit(const model3d::Editor::Commit& c)
   static ModelContext modelCtx;
   {
     auto* active = static_cast<app::Document*>(ctx->activeDocument());
-    if (active != m_doc && (is3dContextActive() || (active && active->textureOwner() == m_doc))) {
-      modelCtx.site = doc::Site();
-      modelCtx.site.document(m_doc);
-      modelCtx.site.sprite(m_doc->sprite());
-      modelCtx.site.frame(doc::frame_t(std::max(0, currentFrame())));
-      target = &modelCtx;
-    }
-    else {
-      // the view shows what the document has: the change is undone (on the next tick)
-      m_revert = true;
-      m_ed.say("This change could not be saved (select the 3D view tab first): it was undone");
-      return;
+    if (active != m_doc) {
+      if (is3dContextActive() || (active && active->textureOwner() == m_doc)) {
+        modelCtx.site = doc::Site();
+        modelCtx.site.document(m_doc);
+        modelCtx.site.sprite(m_doc->sprite());
+        modelCtx.site.frame(doc::frame_t(std::max(0, currentFrame())));
+        target = &modelCtx;
+      }
+      else {
+        // the view shows what the document has: the change is undone (on the next tick)
+        m_revert = true;
+        m_ed.say("This change could not be saved (select the 3D view tab first): it was undone");
+        return;
+      }
     }
   }
   {
@@ -1745,6 +1757,10 @@ void Model3dView::onCommit(const model3d::Editor::Commit& c)
         app::Document* od = m3dtex::openDoc(m_doc, kv.first);
         if (od && m_matBoundView && m_matBoundView->document() == od) {
           m3dtex::flush(od);
+          // move the program's active editor off the bound view first (the timeline
+          // and preview keep its Editor, which would dangle after the delete)
+          if (DocumentView* mv = m_boundView ? m_boundView : UIContext::instance()->getFirstDocumentView(m_doc))
+            UIContext::instance()->setActiveView(mv);
           delete m_matBoundView;
           m_matBoundView = nullptr;
           m_matBoundKey.clear();
@@ -1856,7 +1872,12 @@ void Model3dView::onCommit(const model3d::Editor::Commit& c)
           std::unique_ptr<app::Document> td = m3dtex::make(spr->width(), spr->height(), 1, rgba, name);
           bytes = m3dtex::encode(td.get());
         }
-        if (!bytes.empty()) transaction.execute(new cmd::SetMaterialSprite(spr, kv.first, bytes));
+        if (!bytes.empty()) {
+          // the bound editor may already have stored these bytes directly (outside any
+          // transaction): clear them first so undoing this new sprite removes it
+          spr->setMaterialSprite(kv.first, std::string());
+          transaction.execute(new cmd::SetMaterialSprite(spr, kv.first, bytes));
+        }
       }
     }
     {

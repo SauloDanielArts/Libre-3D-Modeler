@@ -15,7 +15,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <map>
 
@@ -45,9 +44,10 @@ const char* const kWrapNames[] = {"Repeat", "Clamp", "Mirror"};
 
 int Editor::activeMaterial() const
 {
+  // 0 = no material active (the default gray context), even when materials exist:
+  // following the selection sets it when the selection has no material
   const int n = int(model().materials.size());
-  if (n == 0) return 0;
-  return std::max(1, std::min(n, m_activeMat));
+  return std::max(0, std::min(n, m_activeMat));
 }
 
 int Editor::materialArtFrameNow(int mat) const
@@ -160,9 +160,10 @@ bool Editor::followSelectionMaterial()
   m_selSig = sig;
   if (want == activeMaterial()) return false;
   // No material on selection -> go back to default (gray) context.
+  // (setActiveMaterial clamps to 1 when materials exist, so set it directly.)
   if (want <= 0) {
     if (activeMaterial() == 0) return false;
-    setActiveMaterial(0);
+    m_activeMat = 0;
     m_dirty = true;
     return true;
   }

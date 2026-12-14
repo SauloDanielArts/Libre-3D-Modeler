@@ -1715,9 +1715,9 @@ void Model3dView::onCommit(const model3d::Editor::Commit& c)
   UIContext* ctx = UIContext::instance();
   app::Context* target = ctx;
   static ModelContext modelCtx;
-  if (!is3dContextActive()) {
+  {
     auto* active = static_cast<app::Document*>(ctx->activeDocument());
-    if (active && active->textureOwner() == m_doc) {
+    if (active != m_doc && (is3dContextActive() || (active && active->textureOwner() == m_doc))) {
       modelCtx.site = doc::Site();
       modelCtx.site.document(m_doc);
       modelCtx.site.sprite(m_doc->sprite());
@@ -1729,6 +1729,32 @@ void Model3dView::onCommit(const model3d::Editor::Commit& c)
       m_revert = true;
       m_ed.say("This change could not be saved (select the 3D view tab first): it was undone");
       return;
+    }
+  }
+  {
+    // A texture sprite no material uses any more goes out of the file below; when only
+    // our hidden bound editor keeps it open, flush it, drop the editor and destroy its
+    // document first (a real tab still keeps it, as before).
+    model3d::Mesh mesh;
+    if (model3d::deserialize(c.text, mesh)) {
+      for (const auto& kv : m_doc->sprite()->materialSprites()) {
+        bool used = false;
+        for (const model3d::Material& mt : mesh.materials)
+          if (mt.sprite == kv.first) used = true;
+        if (used) continue;
+        app::Document* od = m3dtex::openDoc(m_doc, kv.first);
+        if (od && m_matBoundView && m_matBoundView->document() == od) {
+          m3dtex::flush(od);
+          delete m_matBoundView;
+          m_matBoundView = nullptr;
+          m_matBoundKey.clear();
+          try {
+            DocumentDestroyer(UIContext::instance(), od, 500).destroyDocument();
+          }
+          catch (...) {
+          }
+        }
+      }
     }
   }
   try {

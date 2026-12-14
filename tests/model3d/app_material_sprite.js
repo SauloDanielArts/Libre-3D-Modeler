@@ -6,6 +6,9 @@ var out = (typeof storage !== "undefined" && storage.get) ? storage.get("out") :
 function step(name, result) {
   console.log((result ? "ok " : "FAILED ") + name);
 }
+function isMaterialBound(sprite) {
+  return String(sprite.filename).indexOf(" - ") >= 0;
+}
 function probe() {
   command.Model3DAction({ action: "texprobe" });
   return String(storage.get("texprobe")).split(",");
@@ -16,6 +19,7 @@ step("new 3D model", command.NewModel3D() == 1);
 setTimeout(function () {
   var model = app.activeSprite;
   var w = model.width, h = model.height;
+  command.Model3DAction({ action: "selectall" });
   command.Model3DAction({ action: "side:mat.new" });
   var p = probe();
   step("New Material makes its own texture sprite", p[0] == "1");
@@ -23,11 +27,20 @@ setTimeout(function () {
   step("with one frame", p[2] == "1");
   step("painted in the material's color", p[3] && p[3] != "00000000");
   step("no layer was added to the model", model.layerCount == 1);
-  command.Undo();
-  step("one undo step takes the material and its sprite away", probe()[0] == "0");
+  // clearing the assignment rebinds the 2D editor to the model sprite on the next ticks,
+  // so Undo goes to the model history where the new-material commit lives
+  command.Model3DAction({ action: "side:mat.clear" });
+  setTimeout(function () {
+    command.Undo();   // undoes the tick art-key commit
+    command.Undo();   // undoes the clear
+    command.Undo();   // undoes the new material and its sprite
+    step("undoing the new material takes its sprite away too", probe()[0] == "0");
   command.Redo();
+    command.Redo();   // redoes the clear
+    command.Redo();
   p = probe();
   step("redo brings them back", p[0] == "1");
+    command.Model3DAction({ action: "side:mat.pick:1" });
   command.Model3DAction({ action: "side:mat.editSprite" });
   setTimeout(function () {
     var tex = app.activeSprite;
@@ -37,7 +50,7 @@ setTimeout(function () {
     step("the texture sprite has its own frames", app.activeSprite.totalFrames == 2);
     app.activeDocument.close();
     setTimeout(function () {
-      step("closing its tab goes back to the model", app.activeSprite.layerCount == 1 && app.activeSprite.totalFrames == 1);
+      step("closing its tab rebinds to the material sprite", isMaterialBound(app.activeSprite) && app.activeSprite.totalFrames == 2);
       p = probe();
       step("the model keeps the texture's new frame", p[0] == "1" && p[2] == "2");
       var file = out + "/material_sprite.ase";
@@ -87,4 +100,6 @@ setTimeout(function () {
       }, 300);
     }, 300);
   }, 300);
+}, 500);
+
 }, 500);

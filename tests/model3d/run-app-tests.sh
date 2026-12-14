@@ -56,5 +56,10 @@ rm -rf "$TMPD2"
 echo "$OUT10" | grep -E '^(ok|FAILED) |^done'
 echo "$OUT10" | grep -q '^done' && ! echo "$OUT10" | grep -q '^FAILED' || OUT="$OUT
 FAILED close model"
+# in the 3D view: the 2D timeline bound to the default gray sprite, then to the material sprite
+OUT11=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_timeline_bind.js" 2>&1)
+echo "$OUT11" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT11" | grep -q '^done' && ! echo "$OUT11" | grep -q '^FAILED' || OUT="$OUT
+FAILED timeline bind"
 echo "$OUT" | grep -q '^done' && ! echo "$OUT" | grep -q '^FAILED' && echo "PASSED" && exit 0
 echo "FAILED"; exit 1

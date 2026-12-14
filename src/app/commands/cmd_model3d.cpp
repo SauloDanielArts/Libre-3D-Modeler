@@ -52,7 +52,6 @@
 #include <cctype>
 #include <cmath>
 #include <map>
-#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <functional>
@@ -1005,7 +1004,7 @@ protected:
         return;
       }
       // texprobe: the materials' texture sprites kept in the document, for tests:
-      // storage.get("texprobe") = "<count>,<w>x<h>,<frames>,<rgba of pixel 0,0>,<frame shown>,<2D tab>" (of the first)
+      // storage.get("texprobe") = "<count>,<w>x<h>,<frames>,<rgba of pixel 0,0>,<frame shown>,<2D tab>,<model frames>,<model layers>" (of the first)
       if (m_action == "texprobe") {
         const auto& kept = doc->sprite()->materialSprites();
         std::string out = std::to_string(kept.size());
@@ -1026,8 +1025,14 @@ protected:
                 break;
               }
           }
+        if (kept.empty()) out += ",,,,";   // keep the field positions stable
         // the default gray material's sprite stays in memory: no 2D tab for it
         out += "," + std::to_string(UIContext::instance()->getFirstDocumentView(doc) ? 1 : 0);
+        // and the model sprite's own frame count (the 2D timeline of the model itself)
+        out += "," + std::to_string(int(doc->sprite()->totalFrames()));
+        std::vector<doc::Layer*> layers;
+        doc->sprite()->getLayersList(layers);
+        out += "," + std::to_string(layers.size());
         std::printf("texprobe %s\n", out.c_str());
         std::fflush(stdout);
         script::setStorage(JSON::Value(out), "texprobe", script::defaultStorageDomain());

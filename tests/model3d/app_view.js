@@ -88,7 +88,7 @@ function materialSteps() {
   setTimeout(function () {
     command.Model3DAction({ action: "texprobe" });
     var p = String(storage.get("texprobe")).split(",");
-    step("it has its own texture sprite, no layer", p[0] == "1" && app.activeSprite.layerCount == layers && !named("Material"));
+    step("it has its own texture sprite, no layer", p[0] == "1" && p[7] == String(layers));
     step("it has the base color (white)", p[3] == "ffffffff");
     step("select all", act("selectall"));
     step("assign the material", act("side:mat.assign"));

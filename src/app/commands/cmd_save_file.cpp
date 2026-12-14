@@ -33,6 +33,7 @@
 #include "base/path.h"
 #include "base/string.h"
 #include "base/thread.h"
+#include "doc/site.h"
 #include "doc/sprite.h"
 #include "ui/ui.h"
 
@@ -355,8 +356,30 @@ SaveFileAsCommand::SaveFileAsCommand()
 {
 }
 
+namespace {
+
+// a context whose active document is the texture sprite's 3D model
+class OwnerContext : public app::Context {
+public:
+  doc::Site site;
+protected:
+  void onGetActiveSite(doc::Site* s) const override { *s = site; }
+};
+
+} // namespace
+
 void SaveFileAsCommand::onExecute(Context* context)
 {
+  Document* document = context->activeDocument();
+  if (document && document->textureOwner()) {
+    // a material's texture sprite: Save As saves its 3D model, with the texture inside it
+    m3dtex::flush(document);
+    OwnerContext ownerCtx;
+    ownerCtx.site.document(document->textureOwner());
+    ownerCtx.site.sprite(document->textureOwner()->sprite());
+    saveAsDialog(&ownerCtx, "Save As");
+    return;
+  }
   saveAsDialog(context, "Save As");
 }
 

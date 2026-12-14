@@ -13,8 +13,8 @@ function probe() {
 step("new 3D model", command.NewModel3D() == 1);
 setTimeout(function () {
   var model = app.activeSprite;
-  // texprobe ends with the 2D tab flag (0: none), whatever the number of fields
-  step("the default gray material opens no 2D tab", probe().slice(-1)[0] == "0");
+  // texprobe field 5 is the model 2D tab flag (0: none)
+  step("the default gray material opens no 2D tab", probe()[5] == "0");
   var n = model.layerCount;
   command.NewLayer();
   command.NewLayerSet();
@@ -26,7 +26,7 @@ setTimeout(function () {
     var m = app.activeSprite.layerCount;
     command.NewLayer();
     step("New Layer works in a material's sprite", app.activeSprite.layerCount == m + 1);
-    step("the model's sprite still has no 2D tab", probe().slice(-1)[0] == "0");
+    step("the model's sprite still has no 2D tab", probe()[5] == "0");
     step("a plain sprite", command.NewFile({ width: "32", height: "32" }) == 1);
     var k = app.activeSprite.layerCount;
     command.NewLayer();

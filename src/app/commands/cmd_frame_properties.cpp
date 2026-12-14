@@ -14,6 +14,7 @@
 #include "app/commands/params.h"
 #include "app/context_access.h"
 #include "app/document_api.h"
+#include "app/ui/model3d_view.h"
 #include "app/ui/timeline.h"
 #include "app/transaction.h"
 #include "base/convert_to.h"
@@ -81,11 +82,13 @@ std::vector<CommandParamInfo> FramePropertiesCommand::onDescribeParams() const
 
 bool FramePropertiesCommand::onEnabled(Context* context)
 {
+  if (Model3dView::blocksDefaultModel2d(context->activeDocument())) return false;
   return context->checkFlags(ContextFlags::ActiveDocumentIsWritable);
 }
 
 void FramePropertiesCommand::onExecute(Context* context)
 {
+  if (Model3dView::blocksDefaultModel2d(context->activeDocument())) return;
   const ContextReader reader(context);
   const Sprite* sprite = reader.sprite();
 

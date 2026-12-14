@@ -13,6 +13,7 @@
 #include "app/commands/command.h"
 #include "app/context_access.h"
 #include "app/modules/gui.h"
+#include "app/ui/model3d_view.h"
 #include "app/ui/timeline.h"
 #include "app/document_range_ops.h"
 
@@ -37,6 +38,7 @@ ReverseFramesCommand::ReverseFramesCommand()
 
 bool ReverseFramesCommand::onEnabled(Context* context)
 {
+  if (Model3dView::blocksDefaultModel2d(context->activeDocument())) return false;
   auto range = App::instance()->timeline()->range();
   return
     context->checkFlags(ContextFlags::ActiveDocumentIsWritable) &&
@@ -46,6 +48,7 @@ bool ReverseFramesCommand::onEnabled(Context* context)
 
 void ReverseFramesCommand::onExecute(Context* context)
 {
+  if (Model3dView::blocksDefaultModel2d(context->activeDocument())) return;
   auto range = App::instance()->timeline()->range();
   if (!range.enabled())
     return;                     // Nothing to do

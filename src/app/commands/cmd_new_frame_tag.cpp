@@ -19,6 +19,7 @@
 #include "app/context_access.h"
 #include "app/transaction.h"
 #include "app/ui/frame_tag_window.h"
+#include "app/ui/model3d_view.h"
 #include "app/ui/timeline.h"
 #include "base/log.h"
 #include "doc/frame_tag.h"
@@ -90,12 +91,14 @@ std::vector<CommandParamInfo> NewFrameTagCommand::onDescribeParams() const
 
 bool NewFrameTagCommand::onEnabled(Context* context)
 {
+  if (Model3dView::blocksDefaultModel2d(context->activeDocument())) return false;
   return context->checkFlags(ContextFlags::ActiveDocumentIsWritable |
                              ContextFlags::HasActiveSprite);
 }
 
 void NewFrameTagCommand::onExecute(Context* context)
 {
+  if (Model3dView::blocksDefaultModel2d(context->activeDocument())) return;
   const ContextReader reader(context);
   const Sprite* sprite(reader.sprite());
   frame_t from = reader.frame();

@@ -17,6 +17,7 @@
 #include "app/context_access.h"
 #include "app/loop_tag.h"
 #include "app/transaction.h"
+#include "app/ui/model3d_view.h"
 #include "app/ui/timeline.h"
 #include "base/convert_to.h"
 #include "doc/frame_tag.h"
@@ -68,12 +69,14 @@ std::vector<CommandParamInfo> RemoveFrameTagCommand::onDescribeParams() const
 
 bool RemoveFrameTagCommand::onEnabled(Context* context)
 {
+  if (Model3dView::blocksDefaultModel2d(context->activeDocument())) return false;
   return context->checkFlags(ContextFlags::ActiveDocumentIsWritable |
                              ContextFlags::HasActiveSprite);
 }
 
 void RemoveFrameTagCommand::onExecute(Context* context)
 {
+  if (Model3dView::blocksDefaultModel2d(context->activeDocument())) return;
   ContextWriter writer(context);
   Sprite* sprite(writer.sprite());
   frame_t frame = writer.frame();

@@ -16,6 +16,7 @@
 #include "app/modules/gui.h"
 #include "app/transaction.h"
 #include "app/ui/status_bar.h"
+#include "app/ui/model3d_view.h"
 #include "app/ui/timeline.h"
 #include "doc/cel.h"
 #include "doc/layer.h"
@@ -42,6 +43,7 @@ LinkCelsCommand::LinkCelsCommand()
 
 bool LinkCelsCommand::onEnabled(Context* context)
 {
+  if (Model3dView::blocksDefaultModel2d(context->activeDocument())) return false;
   if (context->checkFlags(ContextFlags::ActiveDocumentIsWritable)) {
     // TODO the range of selected frames should be in doc::Site.
     auto range = App::instance()->timeline()->range();
@@ -53,6 +55,7 @@ bool LinkCelsCommand::onEnabled(Context* context)
 
 void LinkCelsCommand::onExecute(Context* context)
 {
+  if (Model3dView::blocksDefaultModel2d(context->activeDocument())) return;
   ContextWriter writer(context);
   Document* document(writer.document());
   bool nonEditableLayers = false;

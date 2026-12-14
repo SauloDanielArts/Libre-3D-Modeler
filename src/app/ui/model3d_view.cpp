@@ -283,7 +283,9 @@ Model3dView::Model3dView(Document* document)
       ctx->executeCommand(cmd, p);
     }
   };
-  // the Material tab: the image layers (top first), the color bar and new texture layers
+  // the Material tab: the image layers (top first) of the active material's own
+  // texture sprite when it has one, else of the model's sprite; then the color bar
+  // and new texture layers
   m_ed.layerNames = [this] {
     std::vector<std::string> names;
     std::function<void(doc::LayerFolder*)> in = [&](doc::LayerFolder* folder) {
@@ -293,7 +295,15 @@ Model3dView::Model3dView(Document* document)
         else if ((*it)->isImage()) names.push_back((*it)->name());
       }
     };
-    in(m_doc->sprite()->folder());
+    const int act = m_ed.activeMaterial();
+    const auto& mats = m_ed.model().materials;
+    bool own = false;
+    if (act >= 1 && act <= int(mats.size()) && !mats[size_t(act - 1)].sprite.empty())
+      if (app::Document* td = m3dtex::current(m_doc, mats[size_t(act - 1)].sprite)) {
+        in(td->sprite()->folder());
+        own = true;
+      }
+    if (!own) in(m_doc->sprite()->folder());
     return names;
   };
   m_ed.fgColor = [] {

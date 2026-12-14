@@ -61,5 +61,18 @@ OUT11=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --sc
 echo "$OUT11" | grep -E '^(ok|FAILED) |^done'
 echo "$OUT11" | grep -q '^done' && ! echo "$OUT11" | grep -q '^FAILED' || OUT="$OUT
 FAILED timeline bind"
+# Normal/Emission maps from the material's own texture sprite, exported as files
+TMPD3=$(mktemp -d)
+OUT12=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --set "out=$TMPD3" --script "$HERE/app_material_maps.js" 2>&1)
+echo "$OUT12" | grep -E '^(ok|FAILED) |^done'
+if echo "$OUT12" | grep -q '^done' && ! echo "$OUT12" | grep -q '^FAILED' && \
+   grep -q 'map_Ke model_Glow.png' "$TMPD3/model.mtl" && grep -q 'map_Bump' "$TMPD3/model.mtl" && \
+   [ -f "$TMPD3/model_Glow.png" ] && [ -f "$TMPD3/model_Normals.png" ]; then
+  echo "ok material maps exported"
+else
+  OUT="$OUT
+FAILED material maps"
+fi
+rm -rf "$TMPD3"
 echo "$OUT" | grep -q '^done' && ! echo "$OUT" | grep -q '^FAILED' && echo "PASSED" && exit 0
 echo "FAILED"; exit 1

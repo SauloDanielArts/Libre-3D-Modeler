@@ -785,9 +785,47 @@ protected:
           o.images.push_back(std::move(img));
           return done["\x01" + key] = int(o.images.size()) - 1;
         };
+        // one layer of the material's own texture sprite (its frame 0, its size)
+        auto ownLayer = [&](const std::string& key, const std::string& layerName) -> int {
+          app::Document* td = m3dtex::current(doc, key);
+          if (!td) return -1;
+          doc::Layer* layer = layerByName(td->sprite(), layerName);
+          if (!layer) return -1;
+          const std::string ck = "\x02" + key + "|" + layerName;
+          auto it = done.find(ck);
+          if (it != done.end()) return it->second;
+          std::vector<uint32_t> px;
+          const int w = td->sprite()->width(), h = td->sprite()->height();
+          layerPixels(td->sprite(), layer, 0, w, h, px);
+          model3d::ExportImage img;
+          img.png = model3d::encodePNG(px, w, h);
+          if (sideFiles) {
+            std::string n = layerName;
+            for (char& c : n)
+              if (!std::isalnum((unsigned char)c) && c != '-' && c != '_') c = '_';
+            img.file = fileStem(filename) + "_" + n + ".png";
+            for (int k = 2; std::any_of(o.images.begin(), o.images.end(),
+                                        [&](const model3d::ExportImage& e) { return e.file == img.file; }); ++k)
+              img.file = fileStem(filename) + "_" + n + "_" + std::to_string(k) + ".png";
+            texFiles.push_back({base::join_path(base::get_file_path(filename), img.file),
+                                std::string(img.png.begin(), img.png.end())});
+          }
+          o.images.push_back(std::move(img));
+          return done[ck] = int(o.images.size()) - 1;
+        };
+        // normal/emission maps: a layer of the material's own sprite when it has one
+        // there, else a layer of the model's sprite (imported maps stayed there)
+        auto ownOrModel = [&](const std::string& layerName) -> int {
+          if (layerName.empty()) return -1;
+          if (!mt.sprite.empty()) {
+            const int v = ownLayer(mt.sprite, layerName);
+            if (v >= 0) return v;
+          }
+          return image(layerName);
+        };
         maps.base = mt.sprite.empty() ? image(mt.texture) : ownSprite(mt.sprite);
-        maps.normal = image(mt.normalTex);
-        maps.emission = image(mt.emissionTex);
+        maps.normal = ownOrModel(mt.normalTex);
+        maps.emission = ownOrModel(mt.emissionTex);
         o.maps.push_back(maps);
       }
     }

@@ -605,3 +605,82 @@ TEST(Model3dTools, TriangulatesConcaveFaces)
   EXPECT_EQ(4u, triangulate(m, f).size());
   EXPECT_NEAR(1.5, meshArea(m), 1e-9);
 }
+
+// Blender Mirror: merge distance snaps near-plane pairs onto the plane; clipping
+// stops a vertex dragged across the plane on it; bisect cuts, drops the far side
+// and fills the opening
+TEST(Model3dOps, MirrorMergeClipBisect)
+{
+  auto findVert = [](const Mesh& m, double x, double y, double z) {
+    for (int i = 0; i < int(m.verts.size()); ++i) {
+      const Vec3& p = m.verts[size_t(i)].p;
+      if (std::fabs(p[0] - x) < 1e-9 && std::fabs(p[1] - y) < 1e-9 && std::fabs(p[2] - z) < 1e-9) return i;
+    }
+    return -1;
+  };
+  const std::vector<Reflection> xOnly{Reflection{MirrorPlane{0, 0}}};
+  // merge: the moved vertex ends 0.05 from the plane, within the 0.1 merge distance
+  {
+    Mesh m;
+    addPrimitive(m, Primitive::Cube, 1, 8);
+    const int a = findVert(m, 0.5, 0.5, 0.5), b = findVert(m, -0.5, 0.5, 0.5);
+    ASSERT_GE(a, 0);
+    ASSERT_GE(b, 0);
+    const Vec3 old = m.verts[size_t(a)].p;
+    m.verts[size_t(a)].p[0] = 0.05;
+    std::vector<MirrorPair> pr;
+    std::vector<MirrorLock> lock;
+    mirrorPairs(m, std::vector<MovedVert>{{a, old}}, xOnly, nullptr, pr, lock);
+    applyMirror(m, pr, lock, 0.1, false);
+    EXPECT_DOUBLE_EQ(0, m.verts[size_t(a)].p[0]);
+    EXPECT_DOUBLE_EQ(0, m.verts[size_t(b)].p[0]);
+  }
+  // clipping: dragged across the plane, the vertex (and its mirror) stop on it
+  {
+    Mesh m;
+    addPrimitive(m, Primitive::Cube, 1, 8);
+    const int a = findVert(m, 0.5, 0.5, 0.5), b = findVert(m, -0.5, 0.5, 0.5);
+    ASSERT_GE(a, 0);
+    ASSERT_GE(b, 0);
+    const Vec3 old = m.verts[size_t(a)].p;
+    m.verts[size_t(a)].p[0] = -0.2;   // crossed the plane
+    std::vector<MirrorPair> pr;
+    std::vector<MirrorLock> lock;
+    mirrorPairs(m, std::vector<MovedVert>{{a, old}}, xOnly, nullptr, pr, lock);
+    applyMirror(m, pr, lock, 0, true);
+    EXPECT_DOUBLE_EQ(0, m.verts[size_t(a)].p[0]);
+    EXPECT_DOUBLE_EQ(0, m.verts[size_t(b)].p[0]);
+    // without clipping it crosses freely
+    m.verts[size_t(a)].p[0] = -0.2;
+    applyMirror(m, pr, lock, 0, false);
+    EXPECT_DOUBLE_EQ(-0.2, m.verts[size_t(a)].p[0]);
+    EXPECT_DOUBLE_EQ(0.2, m.verts[size_t(b)].p[0]);
+  }
+  // bisect at x=0: four side faces cut, the -x face gone, the opening filled
+  {
+    Mesh m;
+    addPrimitive(m, Primitive::Cube, 1, 8);
+    EXPECT_EQ(6u, m.faces.size());
+    EXPECT_EQ(4, bisectPlane(m, MirrorPlane{0, 0}));
+    for (const Vertex& v : m.verts) EXPECT_GE(v.p[0], -1e-9);
+    EXPECT_EQ(8u, m.verts.size());   // the +x corners + 4 on the plane (compacted)
+    EXPECT_EQ(6u, m.faces.size());    // 4 halves + the +x face + the fill
+    bool filled = false;
+    for (const Face& f : m.faces) {
+      bool onPlane = true;
+      for (int vi : f.v)
+        if (std::fabs(m.verts[size_t(vi)].p[0]) > 1e-9) onPlane = false;
+      if (onPlane && f.v.size() >= 3) filled = true;
+    }
+    EXPECT_TRUE(filled);
+    // closed half-cube: signed volume (divergence theorem over the triangles)
+    double vol = 0;
+    for (const Face& f : m.faces)
+      for (size_t k = 1; k + 1 < f.v.size(); ++k) {
+        const Vec3& a = m.verts[size_t(f.v[0])].p, &b = m.verts[size_t(f.v[k])].p, &c = m.verts[size_t(f.v[k + 1])].p;
+        vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) +
+                a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+      }
+    EXPECT_NEAR(0.5, std::fabs(vol), 1e-9);
+  }
+}

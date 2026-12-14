@@ -132,6 +132,8 @@ const std::map<std::string, std::string>& sideHelp()
     {"mirror", "Edits are repeated on the other side\nof the X or Y axis."},
     {"mirZ", "Edits are repeated on the other side\nof the Z axis (up and down)."},
     {"mirOff", "Where the mirror plane is,\nfrom the origin."},
+    {"mirClip", "Vertices stop on the mirror plane\ninstead of crossing it."},
+    {"mirMerge", "Mirrored vertices within this distance\nof the plane snap onto it (merge)."},
     {"sides", "How many sides new cylinders, cones\nand spheres have."},
     {"addArmature", "A new armature: one bone at the 3D cursor.\nOpens Bone Edit to shape it."},
     {"addBone", "A bone connected to the tail of the active bone\n(at the 3D cursor when there is none)."},
@@ -370,6 +372,7 @@ double Editor::sideValue(const std::string& id, int i) const
   }
   if (id == "grid") return grid * kGridShown;
   if (id == "mirOff") return mirror.off[mirror.last] * kGridShown;
+  if (id == "mirMerge") return mirror.merge * kGridShown;
   if (id == "lens") return m_view.lens;
   if (id == "clipStart") return m_view.clipStart;
   if (id == "clipEnd") return m_view.clipEnd;
@@ -459,6 +462,7 @@ void Editor::sideSet(const std::string& id, int i, double x)
   }
   else if (id == "grid") setGrid(x / kGridShown);
   else if (id == "mirOff") setMirrorOffset(x / kGridShown);
+  else if (id == "mirMerge") mirror.merge = std::max(0.0, std::min(5.0, x / kGridShown));
   else if (id == "lens") m_view.lens = std::max(1.0, std::min(500.0, x));
   else if (id == "clipStart") m_view.clipStart = std::max(0.001, std::min(x, m_view.clipEnd - 0.001));
   else if (id == "clipEnd") m_view.clipEnd = std::max(m_view.clipStart + 0.001, std::min(100000.0, x));
@@ -648,6 +652,8 @@ std::vector<SideItem> Editor::sideItems() const
     add(SideItem::Toggle, "mirZ", "Mirror Z", "", -1, mirror.z);
     const char* axn[] = {"X", "Y", "Z"};
     add(SideItem::Number, "mirOff", std::string(axn[mirror.last]) + " offset", num(sideValue("mirOff", -1), 2));
+    add(SideItem::Toggle, "mirClip", "Clipping", "", -1, mirror.clip);
+    add(SideItem::Number, "mirMerge", "Merge Distance", num(sideValue("mirMerge", -1), 3));
     add(SideItem::Head, "", "New Shapes");
     add(SideItem::Number, "sides", "Round sides", std::to_string(sides));
     densitySideRows(rows);

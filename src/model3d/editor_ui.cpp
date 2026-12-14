@@ -288,6 +288,7 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
     add("rot90cw", "Rotate -90\xC2\xB0", "]", false, hasSel);
     add("rot90ccw", "Rotate +90\xC2\xB0", "[", false, hasSel);
     add("mirror", "Mirror", "", false, hasSel);
+    add("bisect", "Bisect Mirror Plane", "", false, hasSel);
     add("normout", "Recalculate Normals Outside", "Alt+Shift+N", false, hasSel);
     add("normin", "Recalculate Normals Inside", "", false, hasSel);
     sep();
@@ -332,6 +333,7 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
     add("rot90cw", "Rotate -90\xC2\xB0", "]", false, hasSel);
     add("rot90ccw", "Rotate +90\xC2\xB0", "[", false, hasSel);
     add("mirror", "Mirror", "", false, hasSel);
+    add("bisect", "Bisect Mirror Plane", "", false, hasSel);
   }
   else if (menu == "mesh.deform") {
     add("smooth", "Smooth Vertices", "", false, hasSel);
@@ -715,6 +717,7 @@ bool Editor::runAction(const std::string& id)
   else if (id == "rot90cw") opRotate90(-1);
   else if (id == "rot90ccw") opRotate90(1);
   else if (id == "mirror") opMirror();
+  else if (id == "bisect") opBisectMirror();
   else if (id == "selectall") opSelectAll();
   else if (id == "extrudemenu") pendingMenu = "extrude";
   else if (id.rfind("extrude:", 0) == 0) extrudeVariant(id.substr(8));
@@ -796,6 +799,12 @@ bool Editor::runAction(const std::string& id)
   else if (id == "side:addArmature") return runAction("add:armature");
   else if (id == "side:addBone") return runAction("add:bone");
   else if (id == "side:mirZ") mirrorClick(true);
+  else if (id == "side:mirClip") {
+    mirror.clip = !mirror.clip;
+    say(mirror.clip ? "Mirror clipping on: vertices stop on the plane" : "Mirror clipping off");
+    m_dirty = true;
+    return true;
+  }
   else if (id == "side:shading") shading = !shading;
   else if (id == "side:wire") wireframe = !wireframe;
   else if (id == "side:curReset") {

@@ -401,7 +401,7 @@ void mirrorPairs(const Mesh& m, const std::vector<MovedVert>& list, const std::v
       for (int w : *l) {
         if (taken.count(w)) continue;
         taken.insert(w);
-        out.push_back(MirrorPair{e.v, w, r});
+        out.push_back(MirrorPair{e.v, w, r, e.p});
         for (const MirrorPlane& pl : r) across[{pl.axis, pl.c}].objs.insert(objOf(e.v));
       }
     }
@@ -411,14 +411,114 @@ void mirrorPairs(const Mesh& m, const std::vector<MovedVert>& list, const std::v
         lock.push_back(MirrorLock{e.v, kv.first.first, kv.first.second});
 }
 
-void applyMirror(Mesh& m, const std::vector<MirrorPair>& pairs, const std::vector<MirrorLock>& lock)
+void applyMirror(Mesh& m, const std::vector<MirrorPair>& pairs, const std::vector<MirrorLock>& lock,
+                 double mergeDist, bool clip)
 {
   for (const MirrorLock& k : lock) m.verts[k.v].p[k.axis] = k.c;
   for (const MirrorPair& pr : pairs) {
     Vec3& q = m.verts[pr.to].p;
     q = m.verts[pr.from].p;
     for (const MirrorPlane& pl : pr.r) q[pl.axis] = clean(2 * pl.c - q[pl.axis]);
+    // merge (snap to the plane within the distance) and clipping (never cross it)
+    for (const MirrorPlane& pl : pr.r) {
+      double& fa = m.verts[pr.from].p[pl.axis];
+      double& fb = m.verts[pr.to].p[pl.axis];
+      const double dOld = pr.fromOld[pl.axis] - pl.c;
+      const double dNew = fa - pl.c;
+      if (clip && dOld * dNew < 0) {
+        fa = pl.c;
+        fb = pl.c;
+      }
+      else if (mergeDist > 0 && std::fabs(dNew) <= mergeDist) {
+        fa = pl.c;
+        fb = pl.c;
+      }
+    }
   }
+}
+
+int bisectPlane(Mesh& m, const MirrorPlane& pl, const FaceFilter& ok)
+{
+  auto dist = [&](int vi) { return m.verts[size_t(vi)].p[pl.axis] - pl.c; };
+  std::map<long long, int> onEdge;
+  auto inter = [&](int a, int b) {
+    const long long k = ekey(a, b);
+    auto it = onEdge.find(k);
+    if (it != onEdge.end()) return it->second;
+    const double da = dist(a), db = dist(b);
+    const double t = (da - db) != 0 ? da / (da - db) : 0.5;
+    const Vec3 ps = m.verts[size_t(a)].p, pe = m.verts[size_t(b)].p;
+    const Vec3 p{{clean(ps[0] + (pe[0] - ps[0]) * t), clean(ps[1] + (pe[1] - ps[1]) * t),
+                  clean(ps[2] + (pe[2] - ps[2]) * t)}};
+    const int vi = addVertBetween(m, a, b, t, p);
+    onEdge[k] = vi;
+    return vi;
+  };
+  auto lerpUV = [](const UV& a, const UV& b, double t) { return UV{a.u + (b.u - a.u) * t, a.v + (b.v - a.v) * t}; };
+  std::set<int> remove;
+  std::map<int, std::set<int>> boundary;   // object -> its verts on the plane
+  int cut = 0;
+  const int nf = int(m.faces.size());
+  for (int fi = 0; fi < nf; ++fi) {
+    if (!pass(ok, fi)) continue;
+    const Face f = m.faces[size_t(fi)];
+    const int n = int(f.v.size());
+    if (n < 3) continue;
+    bool pos = false, neg = false;
+    for (int vi : f.v) {
+      const double d = dist(vi);
+      if (d > 1e-9) pos = true;
+      if (d < -1e-9) neg = true;
+    }
+    if (!neg) continue;                    // kept side (or on the plane): untouched
+    if (!pos) {                            // discarded side
+      remove.insert(fi);
+      continue;
+    }
+    ++cut;
+    // the kept polygon: corners on or above the plane, with the cut points between
+    std::vector<int> poly;
+    std::vector<UV> puv;
+    for (int k = 0; k < n; ++k) {
+      const int a = f.v[size_t(k)], b = f.v[size_t((k + 1) % n)];
+      const double da = dist(a);
+      if (da >= -1e-9) {
+        poly.push_back(a);
+        puv.push_back(f.uv[size_t(k)]);
+        if (std::fabs(da) <= 1e-9) boundary[f.obj].insert(a);
+      }
+      const double db = dist(b);
+      if ((da > 1e-9 && db < -1e-9) || (da < -1e-9 && db > 1e-9)) {
+        const int vi = inter(a, b);
+        const double t = (da - db) != 0 ? da / (da - db) : 0.5;
+        poly.push_back(vi);
+        puv.push_back(lerpUV(f.uv[size_t(k)], f.uv[size_t((k + 1) % n)], t));
+        boundary[f.obj].insert(vi);
+      }
+    }
+    if (poly.size() >= 3) {
+      Face& nf2 = m.faces[size_t(fi)];
+      nf2.v = poly;
+      nf2.uv = puv;
+    }
+    else
+      remove.insert(fi);
+  }
+  // fill each object's opening on the plane (before removing faces: that compacts
+  // the vertices and would stale the boundary indices collected above)
+  for (const auto& kv : boundary) {
+    if (kv.second.size() < 3) continue;
+    Vec3 c{{0, 0, 0}};
+    for (int vi : kv.second)
+      for (int i = 0; i < 3; ++i) c[i] += m.verts[size_t(vi)].p[i];
+    for (int i = 0; i < 3; ++i) c[i] /= double(kv.second.size());
+    Vec3 toward = c;
+    toward[pl.axis] += 1;
+    const int fi = fillFace(m, kv.second, &toward);
+    if (fi >= 0) m.faces[size_t(fi)].obj = kv.first;
+  }
+  if (!remove.empty()) removeFaces(m, remove);
+  return cut;
 }
 
 std::set<int> mirrorFaces(const Mesh& m, const std::set<int>& fset, const std::vector<Reflection>& refls,

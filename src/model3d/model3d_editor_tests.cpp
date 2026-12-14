@@ -903,6 +903,35 @@ TEST(Model3dEditor, MirrorModeling)
   EXPECT_DOUBLE_EQ(-lo[0], hi[0]);
 }
 
+// Mirror merge distance and clipping from the sidebar; bisect at the plane
+TEST(Model3dEditor, MirrorMergeClipBisect)
+{
+  Fixture t;
+  t.ed.addPrimitive("Cube");
+  t.ed.runAction("mirA");   // X mirror
+  ASSERT_TRUE(t.ed.mirrorOn());
+  t.ed.runAction("side:mirClip");
+  EXPECT_TRUE(t.ed.mirror.clip);
+  t.ed.sideSet("mirMerge", -1, 3.2);   // shown units (1/16): 3.2 = 0.2 model units
+  EXPECT_NEAR(0.2, t.ed.mirror.merge, 1e-9);
+  t.ed.runAction("side:mirClip");
+  EXPECT_FALSE(t.ed.mirror.clip);
+
+  // bisect at x=0 in Edit Mode: the -x half goes, the opening is filled
+  t.ed.setObjectMode(false);
+  t.ed.runAction("bisect");
+  EXPECT_EQ(6u, t.ed.mesh().faces.size());
+  for (const auto& v : t.ed.mesh().verts) EXPECT_GE(v.p[0], -1e-9);
+  bool filled = false;
+  for (const auto& f : t.ed.mesh().faces) {
+    bool onPlane = !f.v.empty();
+    for (int vi : f.v)
+      if (std::fabs(t.ed.mesh().verts[size_t(vi)].p[0]) > 1e-9) onPlane = false;
+    if (onPlane && f.v.size() >= 3) filled = true;
+  }
+  EXPECT_TRUE(filled);
+}
+
 TEST(Model3dEditor, KeepsTheViewSettings)
 {
   Fixture t;

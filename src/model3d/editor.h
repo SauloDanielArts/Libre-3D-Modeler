@@ -487,6 +487,8 @@ std::vector<int> renderKeyFrames() const;
     bool z = false;                // Z (up)
     int last = 0;                  // the axis whose offset is shown: 0 X, 1 Y, 2 Z
     double off[3] = {0, 0, 0};     // where the planes are (model units)
+    double merge = 0.01;           // snap mirrored pairs to the plane within this distance
+    bool clip = false;             // vertices stop on the plane instead of crossing it
   } mirror;
   bool mirrorOn() const { return mirror.a >= 0 || mirror.z; }
   std::vector<MirrorPlane> mirrorPlanes() const;
@@ -633,6 +635,7 @@ std::vector<int> renderKeyFrames() const;
   void opWeld();
   void opRotate90(int sign);
   void opMirror();
+  void opBisectMirror();   // cut at the mirror plane, remove the far side, fill the opening
   void opJoin();
   void opSeparate();
   void opLinked();

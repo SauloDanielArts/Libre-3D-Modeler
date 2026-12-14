@@ -1906,6 +1906,22 @@ void Editor::opMirror()
   changed("Mirror");
 }
 
+void Editor::opBisectMirror()
+{
+  if (!mirrorOn()) return say("Bisect: turn Mirror on first (X / Y / Z)");
+  if (m_objMode) return say("Bisect works in Edit Mode (Tab)");
+  // the plane of the axis last used in the sidebar (or the first mirror plane)
+  MirrorPlane pl = mirrorPlanes().front();
+  for (const MirrorPlane& p : mirrorPlanes()) {
+    const int axis = mirror.last == 2 ? 1 : mirror.last;
+    if (p.axis == axis) pl = p;
+  }
+  const int cut = bisectPlane(m_mesh, pl, [this](int f) { return isEditable(f); });
+  if (!cut) return say("Bisect: no faces cross the mirror plane");
+  say("Bisected at the mirror plane: " + std::to_string(cut) + (cut == 1 ? " face cut" : " faces cut") + ", filled");
+  changed("Bisect Mirror");
+}
+
 void Editor::opJoin()
 {
   if (!m_objMode) return say("Join works in Object Mode (Tab)");
@@ -2185,7 +2201,7 @@ void Editor::mirrorFollow(const std::vector<MovedVert>& moved, const std::set<in
   std::vector<MirrorPair> pairs;
   std::vector<MirrorLock> lock;
   mirrorPairs(m_mesh, moved, mirrorRefls(), cands, pairs, lock);
-  applyMirror(m_mesh, pairs, lock);
+  applyMirror(m_mesh, pairs, lock, mirror.merge, mirror.clip);
 }
 
 void Editor::mirrorDrag(Drag& d)
@@ -2204,7 +2220,7 @@ void Editor::mirrorDrag(Drag& d)
     }
     mirrorPairs(d.snap, list, mirrorRefls(), cands, d.mirPairs, d.mirLock);
   }
-  applyMirror(m_mesh, d.mirPairs, d.mirLock);
+  applyMirror(m_mesh, d.mirPairs, d.mirLock, mirror.merge, mirror.clip);
 }
 
 void Editor::drawMirror(Canvas& cv) const

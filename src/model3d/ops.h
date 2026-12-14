@@ -53,6 +53,7 @@ struct LoopCutResult {
 // Cuts the ring in n parts (or at the positions ts, when not empty).
 LoopCutResult loopCut(Mesh& m, const Ring& ring, int n, double d, const std::vector<double>& ts = {});
 
+
 // ===== extrude and duplicate =====
 
 // Extrudes the faces along their average normal; new side faces get UVs in
@@ -92,6 +93,7 @@ struct MovedVert {
 struct MirrorPair {
   int from, to;
   Reflection r;
+  Vec3 fromOld{{0, 0, 0}};   // where the moved vertex was (for clipping)
 };
 struct MirrorLock {
   int v, axis;
@@ -101,8 +103,15 @@ struct MirrorLock {
 // position), and the moved vertices that stay on a mirror plane.
 void mirrorPairs(const Mesh& m, const std::vector<MovedVert>& moved, const std::vector<Reflection>& refls,
                  const std::set<int>* cands, std::vector<MirrorPair>& pairs, std::vector<MirrorLock>& lock);
-void applyMirror(Mesh& m, const std::vector<MirrorPair>& pairs, const std::vector<MirrorLock>& lock);
+// mergeDist: pairs ending within it of a plane snap onto it (Blender's Mirror merge);
+// clip: a vertex dragged across its mirror plane stops on the plane instead
+void applyMirror(Mesh& m, const std::vector<MirrorPair>& pairs, const std::vector<MirrorLock>& lock,
+                 double mergeDist = 0, bool clip = false);
 // the faces that mirror the faces of fset
+// Bisect at a plane (Blender's Mirror bisect): faces crossing it are cut there, the
+// side below the plane is removed, and the opening is filled per object.
+// Returns how many faces were cut.
+int bisectPlane(Mesh& m, const MirrorPlane& pl, const FaceFilter& ok = nullptr);
 std::set<int> mirrorFaces(const Mesh& m, const std::set<int>& fset, const std::vector<Reflection>& refls,
                           const FaceFilter& ok = nullptr);
 

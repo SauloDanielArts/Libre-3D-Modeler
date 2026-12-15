@@ -348,6 +348,10 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
   }
   else if (menu == "mesh.merge") {
     add("merge", "Merge at Center", "", false, m_selV.size() >= 2);
+    add("mergecursor", "Merge at Cursor", "", false, m_selV.size() >= 2);
+    add("mergefirst", "Merge First", "", false, m_selV.size() >= 2);
+    add("mergelast", "Merge Last", "", false, m_selV.size() >= 2);
+    add("collapse", "Collapse Edges and Faces", "", false, hasSel);
     add("weld", "Weld by Distance", "");
   }
   else if (menu == "mesh.normals") {
@@ -709,6 +713,10 @@ bool Editor::runAction(const std::string& id)
                       : any ? std::string("Painted the faces with the brush") : std::string("No faces with UVs to paint"));
   }
   else if (id == "merge") opMerge();
+  else if (id == "mergecursor") opMergeAt(MergeTarget::Cursor);
+  else if (id == "mergefirst") opMergeAt(MergeTarget::First);
+  else if (id == "mergelast") opMergeAt(MergeTarget::Last);
+  else if (id == "collapse") opCollapse();
   else if (id == "weld") opWeld();
   else if (id == "separate") opSeparate();
   else if (id == "flip") opFlip();

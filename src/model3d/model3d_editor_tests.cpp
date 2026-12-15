@@ -4957,6 +4957,110 @@ TEST(Model3dEditor, AdjustLastPrimitive)
   EXPECT_NEAR(2.5, hi[1] - lo[1], 1e-9);
 }
 
+// Blender's Merge menu: at Cursor, First, Last; Collapse Edges and Faces;
+// Weld by Distance honoring the sidebar distance
+TEST(Model3dEditor, MergeTargetsCollapseWeld)
+{
+  auto findVert = [](const Editor& ed, double x, double y, double z) {
+    for (int i = 0; i < int(ed.mesh().verts.size()); ++i) {
+      const Vec3& p = ed.mesh().verts[size_t(i)].p;
+      if (std::fabs(p[0] - x) < 1e-9 && std::fabs(p[1] - y) < 1e-9 && std::fabs(p[2] - z) < 1e-9) return i;
+    }
+    return -1;
+  };
+  // Merge at Cursor / First / Last on a cube corner pair
+  {
+    Fixture t;
+    t.ed.addPrimitive("Cube");
+    t.ed.setObjectMode(false);
+    t.ed.setSelectMode(SelectMode::Vertex);
+    const int a = findVert(t.ed, -0.5, -0.5, 0.5), b = findVert(t.ed, 0.5, -0.5, 0.5);
+    ASSERT_GE(a, 0);
+    ASSERT_GE(b, 0);
+    t.ed.selectVerts({a, b});
+    t.ed.cursor3d = {{0.25, -0.5, 0.5}};
+    t.ed.runAction("mergecursor");
+    EXPECT_EQ(7u, t.ed.mesh().verts.size());
+    EXPECT_GE(findVert(t.ed, 0.25, -0.5, 0.5), 0);
+  }
+  {
+    Fixture t;
+    t.ed.addPrimitive("Cube");
+    t.ed.setObjectMode(false);
+    t.ed.setSelectMode(SelectMode::Vertex);
+    const int a = findVert(t.ed, -0.5, -0.5, 0.5), b = findVert(t.ed, 0.5, -0.5, 0.5);
+    ASSERT_GE(a, 0);
+    ASSERT_GE(b, 0);
+    t.ed.selectVerts({a, b});
+    t.ed.runAction("mergefirst");
+    EXPECT_EQ(7u, t.ed.mesh().verts.size());
+    EXPECT_GE(findVert(t.ed, -0.5, -0.5, 0.5), 0);
+    EXPECT_LT(findVert(t.ed, 0.5, -0.5, 0.5), 0);
+  }
+  {
+    Fixture t;
+    t.ed.addPrimitive("Cube");
+    t.ed.setObjectMode(false);
+    t.ed.setSelectMode(SelectMode::Vertex);
+    const int a = findVert(t.ed, -0.5, -0.5, 0.5), b = findVert(t.ed, 0.5, -0.5, 0.5);
+    ASSERT_GE(a, 0);
+    ASSERT_GE(b, 0);
+    t.ed.selectVerts({a, b});
+    t.ed.runAction("mergelast");
+    EXPECT_EQ(7u, t.ed.mesh().verts.size());
+    EXPECT_GE(findVert(t.ed, 0.5, -0.5, 0.5), 0);
+    EXPECT_LT(findVert(t.ed, -0.5, -0.5, 0.5), 0);
+  }
+  // Collapse: a face collapses to its center; an edge to its midpoint
+  {
+    Fixture t;
+    t.ed.addPrimitive("Cube");
+    t.ed.setObjectMode(false);
+    int top = -1;
+    for (int fi = 0; fi < int(t.ed.mesh().faces.size()); ++fi)
+      if (faceNormal(t.ed.mesh(), t.ed.mesh().faces[size_t(fi)])[1] > 0.9) top = fi;
+    ASSERT_GE(top, 0);
+    t.ed.setSelectMode(SelectMode::Face);
+    t.ed.selectFaces({top});
+    t.ed.runAction("collapse");
+    EXPECT_EQ(5u, t.ed.mesh().verts.size());
+    EXPECT_EQ(5u, t.ed.mesh().faces.size());
+    EXPECT_GE(findVert(t.ed, 0, 0.5, 0), 0);
+  }
+  {
+    Fixture t;
+    t.ed.addPrimitive("Cube");
+    t.ed.setObjectMode(false);
+    t.ed.setSelectMode(SelectMode::Vertex);
+    const int a = findVert(t.ed, -0.5, -0.5, 0.5), b = findVert(t.ed, 0.5, -0.5, 0.5);
+    ASSERT_GE(a, 0);
+    ASSERT_GE(b, 0);
+    t.ed.selectVerts({a, b});
+    t.ed.runAction("collapse");
+    EXPECT_EQ(7u, t.ed.mesh().verts.size());
+    EXPECT_GE(findVert(t.ed, 0, -0.5, 0.5), 0);   // the edge midpoint
+  }
+  // Weld by Distance: the sidebar distance decides what merges
+  {
+    Fixture t;
+    t.ed.addPrimitive("Cube");
+    // a second cube shifted so its left verts sit 0.05 from the first's right verts
+    Mesh m;
+    ASSERT_TRUE(deserialize(t.ed.modelText(), m));
+    const int aobj = m.faces[0].obj;
+    std::vector<int> nf = addPrimitive(m, Primitive::Cube, 1, 8, Vec3{{1.05, 0, 0}});
+    for (int fi : nf) m.faces[size_t(fi)].obj = aobj;   // same object: weld can merge across
+    t.ed.setModelText(serialize(m));
+    const size_t before = t.ed.mesh().verts.size();
+    t.ed.runAction("weld");   // default distance (1e-4): nothing merges
+    EXPECT_EQ(before, t.ed.mesh().verts.size());
+    t.ed.sideSet("weldDist", -1, 1.6);   // 0.1 model units
+    EXPECT_NEAR(0.1, t.ed.weldDist, 1e-9);
+    t.ed.runAction("weld");
+    EXPECT_LT(t.ed.mesh().verts.size(), before);
+  }
+}
+
 TEST(Model3dEditor, MaterialOwnSprite)
 {
   Fixture t(480, 1600);

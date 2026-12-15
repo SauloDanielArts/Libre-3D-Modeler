@@ -643,17 +643,45 @@ int weld(Mesh& m, double eps)
   for (const Face& f : m.faces)
     for (int vi : f.v)
       if (!objOf.count(vi)) objOf[vi] = f.obj;
-  std::map<std::tuple<int, long long, long long, long long>, int> bucket;
+  // merge by true distance: each vertex looks in its own and neighboring cells
+  // for the closest earlier vertex of the same object within eps
+  using Cell = std::tuple<int, long long, long long, long long>;
+  std::map<Cell, std::vector<int>> bucket;
+  auto cellOf = [&](const Vec3& p, int obj) {
+    return Cell{obj, (long long)std::floor(p[0] / eps), (long long)std::floor(p[1] / eps),
+                (long long)std::floor(p[2] / eps)};
+  };
   std::map<int, int> map;
   int merged = 0;
+  const double eps2 = eps * eps;
   for (int i = 0; i < int(m.verts.size()); ++i) {
-    const Vec3& p = m.verts[i].p;
+    const Vec3& p = m.verts[size_t(i)].p;
     auto it = objOf.find(i);
-    const auto k = std::make_tuple(it != objOf.end() ? it->second : 0, (long long)std::floor(p[0] / eps + 0.5),
-                                   (long long)std::floor(p[1] / eps + 0.5), (long long)std::floor(p[2] / eps + 0.5));
-    auto b = bucket.find(k);
-    if (b != bucket.end()) { map[i] = b->second; ++merged; }
-    else bucket[k] = i;
+    const int obj = it != objOf.end() ? it->second : 0;
+    const Cell c = cellOf(p, obj);
+    int best = -1;
+    double bestd = eps2;
+    for (int dx = -1; dx <= 1; ++dx)
+      for (int dy = -1; dy <= 1; ++dy)
+        for (int dz = -1; dz <= 1; ++dz) {
+          auto b = bucket.find(Cell{obj, std::get<1>(c) + dx, std::get<2>(c) + dy, std::get<3>(c) + dz});
+          if (b == bucket.end()) continue;
+          for (int j : b->second) {
+            const Vec3& q = m.verts[size_t(j)].p;
+            const double d = (p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) +
+                             (p[2] - q[2]) * (p[2] - q[2]);
+            if (d <= eps2 && (best < 0 || d < bestd || (d == bestd && j < best))) {
+              bestd = d;
+              best = j;
+            }
+          }
+        }
+    if (best >= 0 && bestd <= eps2) {
+      map[i] = best;
+      ++merged;
+    }
+    else
+      bucket[c].push_back(i);
   }
   if (merged == 0) return 0;
   auto to = [&](int vi) { auto it = map.find(vi); return it != map.end() ? it->second : vi; };
@@ -663,6 +691,39 @@ int weld(Mesh& m, double eps)
   cleanFaces(m);
   compact(m);
   return merged;
+}
+
+void collapseVerts(Mesh& m, const std::vector<std::pair<std::set<int>, Vec3>>& groups)
+{
+  std::map<int, int> remap;   // vertex -> its current representative
+  auto resolve = [&](int v) {
+    int r = v;
+    while (true) {
+      auto it = remap.find(r);
+      if (it == remap.end() || it->second == r) break;
+      r = it->second;
+    }
+    return r;
+  };
+  bool any = false;
+  for (const auto& g : groups) {
+    std::set<int> reps;
+    for (int vi : g.first) reps.insert(resolve(vi));
+    if (reps.size() < 2) continue;
+    const int keep = *reps.begin();
+    m.verts[size_t(keep)].p = g.second;
+    for (int v : reps) remap[v] = keep;
+    any = true;
+  }
+  if (!any) return;
+  for (Face& f : m.faces)
+    for (int& vi : f.v) vi = resolve(vi);
+  for (Edge& e : m.edges) {
+    e.a = resolve(e.a);
+    e.b = resolve(e.b);
+  }
+  cleanFaces(m);
+  compact(m);
 }
 
 int fillFace(Mesh& m, const std::set<int>& set, const Vec3* toward)

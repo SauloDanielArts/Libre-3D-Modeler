@@ -1748,11 +1748,35 @@ void Editor::opDuplicate(bool inPlace)
 
 void Editor::opMerge()
 {
+  opMergeAt(MergeTarget::Center);
+}
+
+void Editor::opMergeAt(MergeTarget target)
+{
   if (m_objMode) return say("Merge works in Edit Mode (Tab)");
   if (m_mode == SelectMode::Face || m_selV.size() < 2) return say("Merge: select 2+ vertices");
-  Vec3 lo, hi;
-  bounds(m_mesh, lo, hi, &m_selV);
-  const Vec3 c{{(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2}};
+  Vec3 c;
+  const char* label = "Merge";
+  switch (target) {
+    case MergeTarget::Cursor:
+      c = cursor3d;
+      label = "Merge at Cursor";
+      break;
+    case MergeTarget::First:
+      c = m_mesh.verts[size_t(*m_selV.begin())].p;
+      label = "Merge First";
+      break;
+    case MergeTarget::Last:
+      c = m_mesh.verts[size_t(*m_selV.rbegin())].p;
+      label = "Merge Last";
+      break;
+    case MergeTarget::Center: {
+      Vec3 lo, hi;
+      bounds(m_mesh, lo, hi, &m_selV);
+      c = Vec3{{(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2}};
+      break;
+    }
+  }
   std::vector<std::pair<std::vector<Vec3>, Vec3>> groups;   // the mirrored vertices and their center
   for (const Reflection& r : mirrorOn() ? mirrorRefls() : std::vector<Reflection>()) {
     std::vector<Vec3> pts;
@@ -1779,7 +1803,75 @@ void Editor::opMerge()
     const VertIndex idx = vertIndex(m_mesh);
     if (const std::vector<int>* at = vertsAt(idx, c)) m_selV.insert((*at)[0]);
   }
-  changed("Merge");
+  changed(label);
+}
+
+void Editor::opCollapse()
+{
+  if (m_objMode) return say("Collapse works in Edit Mode (Tab)");
+  std::vector<std::pair<std::set<int>, Vec3>> groups;
+  if (m_mode == SelectMode::Face) {
+    if (m_selF.empty()) return say("Collapse: select faces or edges");
+    for (int fi : m_selF) {
+      if (fi < 0 || fi >= int(m_mesh.faces.size())) continue;
+      const Face& f = m_mesh.faces[size_t(fi)];
+      Vec3 c{{0, 0, 0}};
+      std::set<int> vs;
+      for (int vi : f.v) {
+        vs.insert(vi);
+        for (int k = 0; k < 3; ++k) c[k] += m_mesh.verts[size_t(vi)].p[k];
+      }
+      if (vs.size() < 2 || f.v.empty()) continue;
+      for (int k = 0; k < 3; ++k) c[k] = clean(c[k] / double(f.v.size()));
+      groups.push_back({vs, c});
+    }
+  }
+  else {
+    std::set<std::pair<int, int>> edges;
+    for (const Edge& e : m_mesh.edges)
+      if (m_selV.count(e.a) && m_selV.count(e.b)) edges.insert({std::min(e.a, e.b), std::max(e.a, e.b)});
+    for (const Face& f : m_mesh.faces) {
+      const int n = int(f.v.size());
+      for (int k = 0; k < n; ++k) {
+        const int a = f.v[size_t(k)], b = f.v[size_t((k + 1) % n)];
+        if (m_selV.count(a) && m_selV.count(b)) edges.insert({std::min(a, b), std::max(a, b)});
+      }
+    }
+    if (edges.empty()) return say("Collapse: select edges or faces");
+    for (const auto& e : edges) {
+      Vec3 c{{0, 0, 0}};
+      for (int vi : {e.first, e.second})
+        for (int k = 0; k < 3; ++k) c[k] += m_mesh.verts[size_t(vi)].p[k];
+      for (int k = 0; k < 3; ++k) c[k] = clean(c[k] / 2);
+      groups.push_back({{e.first, e.second}, c});
+    }
+  }
+  if (groups.empty()) return say("Collapse: select edges or faces");
+  // the mirrored copies, found by their reflected positions before anything moves
+  if (mirrorOn()) {
+    const std::set<int> ev = editableVerts();
+    const VertIndex idx = vertIndex(m_mesh, &ev);
+    const std::vector<std::pair<std::set<int>, Vec3>> main = groups;
+    for (const Reflection& r : mirrorRefls()) {
+      for (const auto& g : main) {
+        std::set<int> ms;
+        for (int vi : g.first)
+          if (const std::vector<int>* at = vertsAt(idx, reflect(m_mesh.verts[size_t(vi)].p, r)))
+            ms.insert(at->begin(), at->end());
+        if (ms.size() >= 2) groups.push_back({ms, reflect(g.second, r)});
+      }
+    }
+  }
+  collapseVerts(m_mesh, groups);
+  // select what the collapses landed on
+  m_selV.clear();
+  m_selF.clear();
+  {
+    const VertIndex idx = vertIndex(m_mesh);
+    for (const auto& g : groups)
+      if (const std::vector<int>* at = vertsAt(idx, g.second)) m_selV.insert((*at)[0]);
+  }
+  changed("Collapse Edges and Faces");
 }
 
 void Editor::opFill()
@@ -1892,7 +1984,7 @@ void Editor::opDoubleSided()
 
 void Editor::opWeld()
 {
-  const int n = weld(m_mesh, 1e-4);
+  const int n = weld(m_mesh, weldDist);
   m_selV.clear();
   m_selF.clear();
   say(fmt("Welded %g vertices", n));

@@ -684,3 +684,44 @@ TEST(Model3dOps, MirrorMergeClipBisect)
     EXPECT_NEAR(0.5, std::fabs(vol), 1e-9);
   }
 }
+
+// Collapse Verts (Blender's Collapse Edges and Faces core): a face's verts merge
+// to its center in one pass; shared verts chain between groups
+TEST(Model3dOps, CollapseVertsGroups)
+{
+  Mesh m;
+  addPrimitive(m, Primitive::Cube, 1, 8);
+  // the top face (all verts at y=+0.5) collapses to its center
+  std::set<int> top;
+  for (int i = 0; i < int(m.verts.size()); ++i)
+    if (m.verts[size_t(i)].p[1] > 0.49) top.insert(i);
+  ASSERT_EQ(4u, top.size());
+  collapseVerts(m, {{top, Vec3{{0, 0.5, 0}}}});
+  EXPECT_EQ(5u, m.verts.size());   // 4 bottom + the center
+  EXPECT_EQ(5u, m.faces.size());   // bottom + 4 sides (now triangles)
+  bool center = false;
+  for (const Vertex& v : m.verts)
+    if (std::fabs(v.p[0]) < 1e-9 && std::fabs(v.p[1] - 0.5) < 1e-9 && std::fabs(v.p[2]) < 1e-9) center = true;
+  EXPECT_TRUE(center);
+  // two edge groups sharing a vertex chain into one merge
+  Mesh e;
+  addPrimitive(e, Primitive::Cube, 1, 8);
+  auto find = [&](double x, double y, double z) {
+    for (int i = 0; i < int(e.verts.size()); ++i) {
+      const Vec3& p = e.verts[size_t(i)].p;
+      if (std::fabs(p[0] - x) < 1e-9 && std::fabs(p[1] - y) < 1e-9 && std::fabs(p[2] - z) < 1e-9) return i;
+    }
+    return -1;
+  };
+  const int a = find(-0.5, -0.5, 0.5), b = find(0.5, -0.5, 0.5), c = find(0.5, 0.5, 0.5);
+  ASSERT_GE(a, 0);
+  ASSERT_GE(b, 0);
+  ASSERT_GE(c, 0);
+  collapseVerts(e, {{{a, b}, Vec3{{0, -0.5, 0.5}}}, {{b, c}, Vec3{{0.5, 0, 0.5}}}});
+  // a+b merged first, then the shared vertex chains c into the same point
+  EXPECT_EQ(6u, e.verts.size());
+  int atMid = 0;
+  for (const Vertex& v : e.verts)
+    if (std::fabs(v.p[0] - 0.5) < 1e-9 && std::fabs(v.p[1]) < 1e-9 && std::fabs(v.p[2] - 0.5) < 1e-9) ++atMid;
+  EXPECT_EQ(1, atMid);
+}

@@ -134,6 +134,10 @@ std::optional<SurfaceHit> surfaceUV(const Mesh& m, const Vec3& p, const Vec3* no
 int mergeVerts(Mesh& m, const std::set<int>& verts, const Vec3& pos);
 // merges the vertices of the same object at the same place; returns how many were merged
 int weld(Mesh& m, double eps = 1e-4);
+// Collapse groups of vertices onto points in one pass (Blender's Collapse Edges
+// and Faces): each group's vertices merge into its first, moved to the point;
+// shared vertices between groups chain through. Degenerate faces are cleaned.
+void collapseVerts(Mesh& m, const std::vector<std::pair<std::set<int>, Vec3>>& groups);
 // a face through the vertices, ordered around their center; returns it (-1 if not possible)
 int fillFace(Mesh& m, const std::set<int>& verts, const Vec3* toward = nullptr);
 void flipFace(Face& f);

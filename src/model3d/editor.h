@@ -454,6 +454,7 @@ std::vector<int> renderKeyFrames() const;
   // model, the texture grown to the size it needs
   bool pixelArtUnwrap(bool fit);
   int sides = 8;                                 // of new round primitives
+  double weldDist = 0.0001;                      // Merge by Distance threshold (model units)
   bool snap = true;                              // snap moves to the grid (Ctrl inverts)
   bool shading = true;
   bool xray = false;
@@ -638,6 +639,9 @@ std::function<bool(int& w, int& h)> onMaterialSize;
   void opExtrude();                              // extrude by one grid step
   void opDuplicate(bool inPlace);
   void opMerge();
+  enum class MergeTarget { Center, Cursor, First, Last };
+  void opMergeAt(MergeTarget target);
+  void opCollapse();   // Blender's Collapse Edges and Faces
   void opFill();                                 // F: edge from 2 vertices, face from 3+
   void opFlip();
   void opRecalcNormals(bool outside);   // all faces point out of (or into) their part

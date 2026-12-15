@@ -134,6 +134,7 @@ const std::map<std::string, std::string>& sideHelp()
     {"mirOff", "Where the mirror plane is,\nfrom the origin."},
     {"mirClip", "Vertices stop on the mirror plane\ninstead of crossing it."},
     {"mirMerge", "Mirrored vertices within this distance\nof the plane snap onto it (merge)."},
+    {"weldDist", "Merge by Distance merges the vertices\ncloser than this (Mesh > Merge)."},
     {"sides", "How many sides new cylinders, cones\nand spheres have."},
     {"addArmature", "A new armature: one bone at the 3D cursor.\nOpens Bone Edit to shape it."},
     {"addBone", "A bone connected to the tail of the active bone\n(at the 3D cursor when there is none)."},
@@ -373,6 +374,7 @@ double Editor::sideValue(const std::string& id, int i) const
   if (id == "grid") return grid * kGridShown;
   if (id == "mirOff") return mirror.off[mirror.last] * kGridShown;
   if (id == "mirMerge") return mirror.merge * kGridShown;
+  if (id == "weldDist") return weldDist * kGridShown;
   if (id == "lens") return m_view.lens;
   if (id == "clipStart") return m_view.clipStart;
   if (id == "clipEnd") return m_view.clipEnd;
@@ -463,6 +465,7 @@ void Editor::sideSet(const std::string& id, int i, double x)
   else if (id == "grid") setGrid(x / kGridShown);
   else if (id == "mirOff") setMirrorOffset(x / kGridShown);
   else if (id == "mirMerge") mirror.merge = std::max(0.0, std::min(5.0, x / kGridShown));
+  else if (id == "weldDist") weldDist = std::max(0.0, std::min(5.0, x / kGridShown));
   else if (id == "lens") m_view.lens = std::max(1.0, std::min(500.0, x));
   else if (id == "clipStart") m_view.clipStart = std::max(0.001, std::min(x, m_view.clipEnd - 0.001));
   else if (id == "clipEnd") m_view.clipEnd = std::max(m_view.clipStart + 0.001, std::min(100000.0, x));
@@ -654,6 +657,7 @@ std::vector<SideItem> Editor::sideItems() const
     add(SideItem::Head, "", "Snapping");
     add(SideItem::Toggle, "snap", "Snap to grid", "", -1, snap);
     add(SideItem::Number, "grid", "Grid", num(sideValue("grid", -1), 2));
+    add(SideItem::Number, "weldDist", "Weld Distance", num(sideValue("weldDist", -1), 3));
     add(SideItem::Head, "", "Mirror");
     add(SideItem::Choice, "mirror", "Mirror", mirror.a < 0 ? "Off" : mirror.a == 0 ? "X" : "Y");
     add(SideItem::Toggle, "mirZ", "Mirror Z", "", -1, mirror.z);

@@ -108,6 +108,8 @@ namespace app {
     ui::Widget* getContentWidget() override { return this; }
     void onWorkspaceViewSelected() override;
     bool onCloseView(Workspace* workspace, bool quitting) override;
+    bool onCloseViewImpl(Workspace* workspace, bool quitting);
+    void closeImpl();
     void onTabPopup(Workspace* workspace) override;
     DocumentView* boundDocumentView() override;
     // View > Duplicate View: another 3D view of the same model (they keep in step)

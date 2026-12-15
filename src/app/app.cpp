@@ -783,11 +783,25 @@ App::~App()
       const doc::Documents& docs = m_modules->m_ui_context.documents();
       while (!docs.empty()) {
         doc::Document* doc = docs.back();
-        doc->close();
-        delete doc;
+        // one bad document must not abort the whole teardown (no fatal dialog on close)
+        try {
+          doc->close();
+        }
+        catch (...) {
+        }
+        try {
+          delete doc;
+        }
+        catch (...) {
+        }
       }
-      if (isGui() || isHeadless())
-        m_mainWindow.reset(nullptr);
+      if (isGui() || isHeadless()) {
+        try {
+          m_mainWindow.reset(nullptr);
+        }
+        catch (...) {
+        }
+      }
     }
 
     m_instance = nullptr;

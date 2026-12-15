@@ -739,6 +739,7 @@ void Model3dView::unwatchPixels()
 
 Model3dView::~Model3dView()
 {
+  try {
   unwatchPixels();
   closePanels();
   if (m_boundView && UIContext::instance()) {
@@ -757,6 +758,10 @@ Model3dView::~Model3dView()
   g_views.erase(std::remove(g_views.begin(), g_views.end(), this), g_views.end());
   if (m_surface)
     m_surface->dispose();
+  }
+  catch (...) {
+    // a destructor must not throw (it would terminate during teardown)
+  }
 }
 
 Model3dView* Model3dView::find(Document* document)
@@ -840,6 +845,29 @@ void Model3dView::onWorkspaceViewSelected()
 }
 
 bool Model3dView::onCloseView(Workspace* workspace, bool quitting)
+{
+  // a failure while closing (documents, panels, save dialog) must never take
+  // the whole program down with it: log it and finish the close best-effort
+  try {
+    return onCloseViewImpl(workspace, quitting);
+  }
+  catch (const std::exception& e) {
+    m_ed.say(e.what());
+  }
+  catch (...) {
+    m_ed.say("Closing the 3D view failed halfway");
+  }
+  try {
+    m_timer.stop();
+    if (workspace) workspace->removeView(this);
+    deferDelete();
+  }
+  catch (...) {
+  }
+  return true;
+}
+
+bool Model3dView::onCloseViewImpl(Workspace* workspace, bool quitting)
 {
   // Ask first, tear down after (as DocumentView does): cancelling the close must
   // leave this view fully working (timer, panels and observers intact).
@@ -1108,6 +1136,23 @@ void Model3dView::dropMatBoundView(bool destroyDoc)
 }
 
 void Model3dView::close()
+{
+  try {
+    closeImpl();
+  }
+  catch (...) {
+    // closing must not take the program down (see onCloseView)
+    try {
+      if (MainWindow* win = App::instance()->mainWindow())
+        win->getWorkspace()->removeView(this);
+      deferDelete();
+    }
+    catch (...) {
+    }
+  }
+}
+
+void Model3dView::closeImpl()
 {
   if (m_closing) return;
   m_closing = true;

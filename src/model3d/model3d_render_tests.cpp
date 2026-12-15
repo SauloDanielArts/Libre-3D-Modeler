@@ -297,6 +297,17 @@ TEST(Model3dRender, WritesUncompressedAvi)
   int chunks = 0;
   for (size_t p = data.find("00db"); p != std::string::npos; p = data.find("00db", p + 4)) ++chunks;
   EXPECT_EQ(frames * 2, chunks);   // one per frame in movi, plus one per frame in idx1
+  // every header chunk carries its real size (players reject zero-size chunks)
+  const auto chunkSize = [&](const char* id) {
+    const size_t p = data.find(id);
+    if (p == std::string::npos) return 0u;
+    return uint32_t(uint8_t(data[p + 4])) | (uint32_t(uint8_t(data[p + 5])) << 8) |
+           (uint32_t(uint8_t(data[p + 6])) << 16) | (uint32_t(uint8_t(data[p + 7])) << 24);
+  };
+  EXPECT_EQ(56u, chunkSize("avih"));
+  EXPECT_EQ(56u, chunkSize("strh"));
+  EXPECT_EQ(40u, chunkSize("strf"));
+  EXPECT_EQ(uint32_t(frames * 16), chunkSize("idx1"));
   // the first stored row is the image's bottom row, BGR bytes: pixel (0, h-1) of frame 0
   const size_t movi = data.find("movi");
   ASSERT_NE(std::string::npos, movi);

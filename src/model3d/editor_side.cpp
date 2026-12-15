@@ -164,7 +164,7 @@ const std::map<std::string, std::string>& sideHelp()
     {"cam.useRegion", "Renders only a part of the camera frame\n(drag its corners in Camera View)."},
     {"cam.crop", "The rendered image has the size\nof the region only."},
     {"cam.renderImage", "Renders this frame from the active camera\ninto a new sprite."},
-    {"cam.renderAnim", "Records a video (mp4, or avi without ffmpeg)\nof every frame through the active camera."},
+    {"cam.renderAnim", "Records a video (mp4, or avi without ffmpeg)\nof every frame through the active camera,\nor frames into an .ase file."},
     {"cam.renderKeys", "Renders only the frames with keyframes."},
     {"cam.renderTurntable", "Renders a full orbit around the model\n(turntable, 24 frames) into a new sprite."},
     {"panel:outliner", "The tree of objects, bones, cameras\nand animations, in a tab."},
@@ -193,7 +193,7 @@ const std::map<std::string, std::string>& sideHelp()
     {"an.key", "Keeps the pose of the selection\nat this frame."},
     {"an.unkey", "Removes the keyframe of the selection\nat this frame."},
     {"an.interp", "How the values go from one keyframe\nto the next: Constant, Linear or Bezier."},
-    {"an.autoKey", "Moving, posing or painting\ninserts keyframes by itself."},
+    {"an.autoKey", "Moving, posing, painting or editing\na sidebar variable inserts keyframes by itself."},
     {"an.play", "Plays the animation (Space)."},
     {"an.timeline", "Shows or hides the timeline."},
     {"an.graph", "The curves of the active item,\nto edit them."},
@@ -310,6 +310,8 @@ std::optional<Vec3> Editor::sideCenter(const std::set<int>& vs) const
 void Editor::sideBeginEdit()
 {
   m_sideEditing = true;
+  m_sidePoseLastAng = 0;
+  m_sidePoseLastScale = 1;
   m_sideSnap = m_mesh.verts;
   m_sideAxesSnap = m_mesh.objAxes;
   m_sideObjSnap = m_mesh.anim.objs;
@@ -419,6 +421,10 @@ void Editor::sideSet(const std::string& id, int i, double x)
   const bool child = sideParent(&pc, &pa) > 0;
   const int ai = i >= 0 && i < 3 ? i : 0;
   if (id == "loc") {
+    if (sidePoseSet(id, i, x)) {
+      m_dirty = true;
+      return;
+    }
     const auto c = sideCenter(sideVerts());
     if (!c) return;
     if (child) {
@@ -434,6 +440,10 @@ void Editor::sideSet(const std::string& id, int i, double x)
     sideXform([&](const Vec3& p) { Vec3 q = p; q[k] = p[k] + d; return q; }, "Location");
   }
   else if (id == "rot") {
+    if (sidePoseSet(id, i, x)) {
+      m_dirty = true;
+      return;
+    }
     if (x == 0) return;
     const Vec3 c = pivotOf(sideVerts());
     const Vec3 a = child ? pa[ai] : kAxDir[ai];
@@ -441,6 +451,10 @@ void Editor::sideSet(const std::string& id, int i, double x)
     sideXform([&](const Vec3& p) { return rotatePoint(p, c, a, x * kPi / 180); }, "Rotation");
   }
   else if (id == "scale" || id == "dim") {
+    if (id == "scale" && sidePoseSet(id, i, x)) {
+      m_dirty = true;
+      return;
+    }
     const std::set<int> vs = sideVerts();
     Vec3 lo, hi;
     if (vs.empty() || !bounds(m_mesh, lo, hi, &vs)) return;

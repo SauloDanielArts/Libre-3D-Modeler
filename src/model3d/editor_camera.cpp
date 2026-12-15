@@ -237,7 +237,11 @@ void Editor::cameraInsertKey()
   putCameraKey(c, m_frame);
   say("Keyframe of " + c.name + " at frame " + std::to_string(m_frame) +
       " (location, rotation, lens, type, clips)");
+  const bool wasKeying = m_keyingNow;
+  m_keyingNow = true;
   changed("Camera Keyframe");
+  commit("Camera Keyframe");   // never leave the key uncommitted (see insertPoseKeys)
+  m_keyingNow = wasKeying;
 }
 
 void Editor::cameraDeleteKey()
@@ -249,7 +253,10 @@ void Editor::cameraDeleteKey()
     return;
   }
   say("Keyframe deleted");
+  const bool wasKeying = m_keyingNow;
+  m_keyingNow = true;   // deleting must not re-key through the Auto Keying hook
   changed("Delete Camera Keyframe");
+  m_keyingNow = wasKeying;
 }
 
 // before drawing: the frame fits between the bar at the top and the timeline

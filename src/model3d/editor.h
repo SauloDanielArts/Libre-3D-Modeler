@@ -594,6 +594,8 @@ std::function<bool(int& w, int& h)> onMaterialSize;
   // dragging a number: the changes are one undo step
   void sideBeginEdit();
   void sideEndEdit();
+  bool sidePoseSet(const std::string& id, int index, double value);   // Item loc/rot/scale in Pose Mode
+  void keyCurrentState();   // Auto Keying: key the pose/camera beside a committed edit
 
   // --- the bar at the top of the view and its menus ---
   static constexpr int kHeaderH = 15;
@@ -825,6 +827,9 @@ private:
   void stampAt(double x, double y, std::vector<Texel>& out);
   std::set<int> m_mirCands;      // after a duplicate in place: the mirrored copies
   bool m_sideEditing = false;
+  bool m_keyingNow = false;        // inside a keyframe insert/delete: no Auto Keying hook
+  double m_sidePoseLastAng = 0;    // sidebar Pose rotation scrub: last field value
+  double m_sidePoseLastScale = 1;  // sidebar Pose scale scrub: last field value
   std::vector<Vertex> m_sideSnap;  // the vertices when a number drag started
   std::map<int, std::array<Vec3, 3>> m_sideAxesSnap;   // and the objects' own axes
   std::map<int, AnimObj> m_sideObjSnap;                // and their origins

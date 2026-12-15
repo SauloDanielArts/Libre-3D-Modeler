@@ -372,7 +372,9 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
 - **Keyframes** de localização, rotação e escala (I insere, Alt+I apaga); **Auto Keying**; com ele
   ligado, ao terminar uma pintura (traço ou balde) o key frame do objeto pintado é inserido no
   quadro atual na hora, e se a textura do quadro estava ligada a outros ele ganha uma **cópia
-  própria** (os outros quadros mantêm a sua).
+  própria** (os outros quadros mantêm a sua). Editar uma variável no painel lateral (abas Item,
+  Tool, Anim, Rig, Face ou Material) também chaveia o pose e a câmera no quadro atual; no Pose
+  Mode, localização, rotação e escala do Item posam pelos overrides, como um arrasto do gizmo.
 - **Linha do tempo** embaixo da vista: botão de recolher (▾), primeiro/anterior/tocar/próximo/
   último (o Play vira Pause enquanto toca), **Insert Key** (guarda a pose atual, como o I), **Delete Key** (Alt+I), **Auto Key**,
   **New Frame** (Alt+N, copia o quadro atual logo depois dele) e **Remove Frame** (Alt+Shift+C),
@@ -483,7 +485,8 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   senão um AVI sem compressão gravado pelo próprio programa — na resolução da saída, com posição
   e lente da câmera em cada quadro. O FFmpeg é software livre (LGPL/GPL, e seus encoders
   libx264/mpeg4 são software livre com licença que permite a distribuição); o programa apenas o
-  chama como processo externo e não o distribui.
+  chama como processo externo e não o distribui. Escolher .ase renderiza os quadros num arquivo
+  do Aseprite. Uma barra de progresso aparece durante a renderização (Esc cancela).
 - **Render Turntable** (aba View > Output): uma órbita completa de 24 quadros em volta do modelo
   (15° por quadro), com o enquadramento da vista atual, num sprite novo — a pose do quadro atual.
 

@@ -2907,6 +2907,46 @@ TEST(Model3dEditor, CameraInPoseMode)
   EXPECT_NEAR(0.5, back.cameras[0].keys[1].clipStart, 1e-9);
 }
 
+// Item tab location in Pose Mode poses through the overrides (not mesh edits);
+// with Auto Keying it also keys the pose. A variable of another tab (Material)
+// keys the pose beside its own change too.
+TEST(Model3dEditor, SidebarPoseEditsAutoKey)
+{
+  Fixture t(400, 300);
+  t.ed.addPrimitive("Cube");
+  const int id = t.ed.mesh().faces[0].obj;
+  t.ed.runAction("animmode:pose");
+  ASSERT_EQ(Editor::AnimMode::Pose, t.ed.animMode());
+  t.ed.selectObjects({id}, id);
+  const size_t commits0 = t.commits.size();
+
+  // without Auto Keying: the override poses, nothing is keyed or committed
+  t.ed.sideSet("loc", 0, 1.5);
+  EXPECT_EQ(commits0, t.commits.size());
+  ASSERT_TRUE(t.ed.model().anim.objs.count(id));
+  EXPECT_TRUE(t.ed.model().anim.objs.at(id).keys.empty());
+  EXPECT_GT(centerOf(t.ed.mesh())[0], 1.0);
+
+  // with Auto Keying: the same edit keys the pose at this frame (one commit)
+  t.ed.autoKey = true;
+  t.ed.sideSet("loc", 0, 2.5);
+  EXPECT_EQ(commits0 + 1, t.commits.size());
+  const auto& keys = t.ed.model().anim.objs.at(id).keys;
+  ASSERT_EQ(1u, keys.size());
+  EXPECT_EQ(1, keys[0].f);
+  EXPECT_NEAR(2.5, keys[0].v[0], 1e-4);
+  EXPECT_NEAR(2.5, centerOf(t.ed.mesh())[0], 1e-4);
+
+  // a variable of another tab keys the pose beside its own change (same frame)
+  t.textured();
+  const size_t commits1 = t.commits.size();
+  t.ed.sideSet("mat.metallic", -1, 0.5);
+  ASSERT_EQ(1u, t.ed.model().materials.size());
+  EXPECT_DOUBLE_EQ(0.5, t.ed.model().materials[0].metallic);
+  EXPECT_EQ(commits1 + 1, t.commits.size());
+  EXPECT_EQ(1u, t.ed.model().anim.objs.at(id).keys.size());
+}
+
 TEST(Model3dEditor, RecalculatesNormalsInsideAndOutside)
 {
   Fixture t;

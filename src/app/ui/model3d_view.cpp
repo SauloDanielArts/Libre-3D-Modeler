@@ -72,6 +72,7 @@
 #include "ui/entry.h"
 #include "ui/graphics.h"
 #include "ui/label.h"
+#include "ui/manager.h"
 #include "ui/menu.h"
 #include "ui/message.h"
 #include "ui/paint_event.h"
@@ -938,6 +939,26 @@ bool startFfmpeg(const std::string& exe, const std::vector<std::string>& args, F
 std::string Model3dView::renderAnimationVideo(const std::string& path)
 {
   if (m_closing) return "Render Animation: the view is closing";
+  m_renderingVideo = true;
+  m_videoCancel = false;
+  m_videoProgress = 0;
+  struct VideoGuard {
+    Model3dView* v;
+    ~VideoGuard()
+    {
+      v->m_renderingVideo = false;
+      v->m_videoProgress = -1;
+      v->invalidate();
+    }
+  } videoGuard{this};
+  const auto pumpUi = [&]() {
+    // let the progress bar paint (and Esc cancel) between frames
+    if (!App::instance() || !App::instance()->isGui()) return;
+    if (ui::Manager* man = ui::Manager::getDefault()) {
+      man->generateMessages();
+      man->dispatchMessages();
+    }
+  };
   doc::Sprite* spr = m_doc->sprite();
   const int nf = std::max(1, m_ed.frameCount());   // every frame of the 3D timeline
   int ms = int(spr->frameDuration(doc::frame_t(0)));
@@ -947,6 +968,8 @@ std::string Model3dView::renderAnimationVideo(const std::string& path)
 
   int W = 0, H = 0;
   auto frameAt = [&](int i, std::vector<uint32_t>& px) {
+    if (m_videoCancel) return false;
+    m_videoProgress = nf > 0 ? double(i) / nf : 0;
     const int f = i + 1;
     std::vector<uint32_t> tex;
     int tw = 0, th = 0;
@@ -961,20 +984,24 @@ std::string Model3dView::renderAnimationVideo(const std::string& path)
       W = w;
       H = h;
       px = std::move(img);
-      return true;
     }
-    if (w == W && h == H) {
+    else if (w == W && h == H) {
       px = std::move(img);
-      return true;
     }
-    px.assign(size_t(W) * H, 0);   // anchor any other size at the top-left
-    for (int y = 0; y < std::min(h, H); ++y)
-      std::memcpy(&px[size_t(y) * W], &img[size_t(y) * w], size_t(std::min(w, W)) * 4);
-    return true;
+    else {
+      px.assign(size_t(W) * H, 0);   // anchor any other size at the top-left
+      for (int y = 0; y < std::min(h, H); ++y)
+        std::memcpy(&px[size_t(y) * W], &img[size_t(y) * w], size_t(std::min(w, W)) * 4);
+    }
+    m_videoProgress = nf > 0 ? double(i + 1) / nf : 1;
+    invalidate();
+    pumpUi();
+    return !m_videoCancel;
   };
   {
     std::vector<uint32_t> first;
-    if (!frameAt(0, first) || W <= 0 || H <= 0) return "Render Animation: nothing was rendered";
+    if (!frameAt(0, first) || W <= 0 || H <= 0)
+      return m_videoCancel ? "Render Animation cancelled" : "Render Animation: nothing was rendered";
   }
 
   auto done = [&](const std::string& file, const std::string& kind) {
@@ -986,7 +1013,7 @@ std::string Model3dView::renderAnimationVideo(const std::string& path)
     std::string error;
     if (model3d::writeAvi(aviPath, W, H, fpsNum, fpsDen, nf, frameAt, error))
       return done(aviPath, "avi, uncompressed (ffmpeg not available)");
-    return "Render Animation failed: " + error;
+    return m_videoCancel ? std::string("Render Animation cancelled") : "Render Animation failed: " + error;
   };
   auto aviPathOf = [&](const std::string& p) {
     const std::string ext = extOfLower(p);
@@ -995,6 +1022,56 @@ std::string Model3dView::renderAnimationVideo(const std::string& path)
   };
 
   if (extOfLower(path) == ".avi") return writeFallbackAvi(path);
+
+  if (extOfLower(path) == ".ase" || extOfLower(path) == ".aseprite") {
+    // the timeline as .ase frames: a rendered sprite, saved to the chosen file
+    std::vector<std::vector<uint32_t>> imgs;
+    imgs.reserve(size_t(nf));
+    for (int i = 0; i < nf; ++i) {
+      std::vector<uint32_t> px;
+      if (!frameAt(i, px))
+        return m_videoCancel ? std::string("Render Animation cancelled")
+                             : "Render Animation failed: rendering frame " + std::to_string(i + 1);
+      imgs.push_back(std::move(px));
+    }
+    if (m_videoCancel) return "Render Animation cancelled";
+    std::unique_ptr<doc::Sprite> out(doc::Sprite::createBasicSprite(doc::IMAGE_RGB, W, H, 256));
+    out->setTotalFrames(doc::frame_t(imgs.size()));
+    doc::LayerImage* layer = static_cast<doc::LayerImage*>(out->folder()->getFirstLayer());
+    layer->setName("Render");
+    for (size_t i = 0; i < imgs.size(); ++i) {
+      doc::ImageRef image;
+      if (i == 0)
+        image = layer->cel(doc::frame_t(0))->imageRef();
+      else {
+        image.reset(doc::Image::create(doc::IMAGE_RGB, W, H));
+        layer->addCel(std::make_shared<doc::Cel>(doc::frame_t(i), image));
+      }
+      for (int y = 0; y < H; ++y)
+        std::memcpy(image->getPixelAddress(0, y), &imgs[i][size_t(y) * W], size_t(W) * 4);
+      const int di = std::min(int(i), std::max(0, int(spr->totalFrames()) - 1));
+      int dur = spr->frameDuration(doc::frame_t(di));
+      out->setFrameDuration(doc::frame_t(i), dur >= 1 ? dur : ms);
+    }
+    Document* doc = new Document(out.get());
+    out.release();
+    doc->setFilename(path);
+    doc->setContext(UIContext::instance());
+    struct SaveCtx : app::Context {
+      doc::Site site;
+    protected:
+      void onGetActiveSite(doc::Site* s) const override { *s = site; }
+    };
+    SaveCtx saveCtx;
+    saveCtx.site.document(doc);
+    saveCtx.site.sprite(doc->sprite());
+    if (Command* cmd = CommandsModule::instance()->getCommandByName(CommandId::SaveFileAs)) {
+      Params p;
+      p.set("filename", path.c_str());
+      saveCtx.executeCommand(cmd, p);
+    }
+    return done(path, "aseprite frames");
+  }
 
   const std::string sizeArg = std::to_string(W) + "x" + std::to_string(H);
   const std::string rateArg = std::to_string(fpsNum) + "/" + std::to_string(fpsDen);
@@ -1013,6 +1090,11 @@ std::string Model3dView::renderAnimationVideo(const std::string& path)
       bool wrote = true;
       for (int i = 0; i < nf && wrote; ++i)
         wrote = frameAt(i, px) && pipe.writeAll(px.data(), size_t(W) * H * 4);
+      if (m_videoCancel) {
+        pipe.abandon();
+        std::remove(path.c_str());
+        return "Render Animation cancelled";
+      }
       if (wrote && pipe.finish())
         return done(path, std::string("mp4, ") + encoder);
       pipe.abandon();
@@ -1036,7 +1118,7 @@ void Model3dView::renderTo(const std::string& mode)
     if (dot != std::string::npos && dot > 0) name = name.substr(0, dot);
     const std::string cam = m_ed.renderCameraName();
     name += "-" + (cam.empty() ? std::string("view") : cam) + ".mp4";
-    std::string path = app::show_file_selector(app::m3d::tr("Render Animation"), name, "mp4,avi",
+    std::string path = app::show_file_selector(app::m3d::tr("Render Animation"), name, "mp4,avi,ase",
                                                 FileSelectorType::Save);
     if (path.empty()) return;
     if (extOfLower(path).empty()) path += ".mp4";
@@ -2229,7 +2311,7 @@ void Model3dView::onTick()
 
 void Model3dView::onTickImpl()
 {
-  if (m_closing) return;
+  if (m_closing || m_renderingVideo) return;   // a video render owns the loop
   ++m_ticks;
   // the material of the selected object (or faces) becomes the active one
   if (m_ed.followSelectionMaterial()) invalidate();
@@ -2594,6 +2676,17 @@ void Model3dView::onCommit(const model3d::Editor::Commit& c)
 
 bool Model3dView::onProcessMessage(Message* msg)
 {
+  if (m_renderingVideo) {
+    // while a video renders: paint and the timer pass (the progress bar), Esc
+    // cancels, everything else is held so nothing mutates the model midway
+    if (msg->type() == kKeyDownMessage && static_cast<KeyMessage*>(msg)->scancode() == kKeyEsc) {
+      m_videoCancel = true;
+      return true;
+    }
+    if (msg->type() == kPaintMessage || msg->type() == kTimerMessage)
+      return Widget::onProcessMessage(msg);
+    return true;
+  }
   switch (msg->type()) {
 
     case kMouseDownMessage: {
@@ -2866,6 +2959,27 @@ void Model3dView::onPaintImpl(PaintEvent& ev)
   drawTip(g, rc);
   // what the 3D view shows changed: so may what the camera sees
   if (m_camView) m_camView->invalidate();
+  if (m_videoProgress >= 0) {
+    // the video render progress (Esc cancels)
+    const int s = std::max(1, int(ui::guiscale()));
+    const int bw = std::min(rc.w - 16 * s, 420 * s);
+    const int bh = 20 * s;
+    const int bx = rc.x + (rc.w - bw) / 2;
+    const int by = rc.y2() - bh - 28 * s;
+    const gfx::Rect bar{bx, by, bw, bh};
+    g->fillRect(gfx::rgba(24, 24, 30, 220), bar);
+    const int fw = int(bw * std::max(0.0, std::min(1.0, m_videoProgress)));
+    if (fw > 0) g->fillRect(gfx::rgba(70, 130, 220, 220), gfx::Rect(bx, by, fw, bh));
+    g->drawRect(gfx::rgba(200, 205, 220), bar);
+    if (font()) {
+      const std::string label = app::m3d::tr("Rendering video") + " " +
+                                std::to_string(int(m_videoProgress * 100.0 + 0.5)) + "%";
+      const int tw = font()->textLength(label);
+      const int tx = bx + (bw - tw) / 2, ty = by + (bh - font()->height()) / 2;
+      g->drawString(label, gfx::rgba(0, 0, 0), gfx::ColorNone, gfx::Point(tx + 1, ty + 1));
+      g->drawString(label, gfx::rgba(255, 255, 255), gfx::ColorNone, gfx::Point(tx, ty));
+    }
+  }
 }
 
 // the state of the view (mode, frame, selection), shown in the program's status bar

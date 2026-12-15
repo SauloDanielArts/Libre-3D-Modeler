@@ -265,11 +265,18 @@ TEST(Model3dExport, AnimationsAndMaterialsAreOptional)
   ASSERT_TRUE(importModelData(files[0].data, "fbx", "", im, error)) << error;
   EXPECT_NEAR(area(m), area(im.mesh), 1e-4);
 
-  // OBJ: the .mtl only with the material
+  // OBJ: the .mtl and the texture image only with the material
   ASSERT_TRUE(exportModel(m, "dir/a.obj", o, files, error)) << error;
-  ASSERT_EQ(2u, files.size());
+  ASSERT_EQ(3u, files.size());
   EXPECT_EQ("dir/a.mtl", files[1].path);
   EXPECT_NE(std::string::npos, files[1].data.find("model.png"));
+  EXPECT_EQ("dir/model.png", files[2].path);   // the referenced texture is written too
+  // DAE: the texture image is written next to the model as well
+  ASSERT_TRUE(exportModel(m, "dir/a.dae", o, files, error)) << error;
+  bool daeTex = false;
+  for (const ExportFile& f : files)
+    if (f.path == "dir/model.png") daeTex = true;
+  EXPECT_TRUE(daeTex);
   ASSERT_TRUE(exportModel(m, "dir/a.obj", still, files, error)) << error;
   EXPECT_EQ(1u, files.size());
 }

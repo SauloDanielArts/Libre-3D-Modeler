@@ -108,5 +108,10 @@ echo "$OUT18" | grep -E '^(ok|FAILED) |^done'
 echo "$OUT18" | grep -q '^done' && ! echo "$OUT18" | grep -q '^FAILED' || OUT="$OUT
 FAILED render animation video"
 rm -rf "$TMPD5"
+# each inserted keyframe is its own undo step (one Ctrl+Z removes one key)
+OUT19=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_undo_keys.js" 2>&1)
+echo "$OUT19" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT19" | grep -q '^done' && ! echo "$OUT19" | grep -q '^FAILED' || OUT="$OUT
+FAILED undo per keyframe"
 echo "$OUT" | grep -q '^done' && ! echo "$OUT" | grep -q '^FAILED' && echo "PASSED" && exit 0
 echo "FAILED"; exit 1

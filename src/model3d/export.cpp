@@ -1689,6 +1689,31 @@ bool exportModel(const Mesh& src, const std::string& path, const ExportOptions& 
       files.push_back({dirPrefix(path) + mtl, f.mtl});
     }
   }
+  // the texture images the formats above reference by file name (OBJ, DAE):
+  // written next to the model (FBX embeds them instead)
+  if (o.materials && (e == "obj" || e == "dae")) {
+    bool plainUsed = false;
+    std::set<int> usedMats;
+    for (const Face& face : m.faces) {
+      if (const Material* mt = faceMaterial(m, face))
+        usedMats.insert(int(mt - &m.materials[0]) + 1);
+      else
+        plainUsed = true;
+    }
+    std::set<std::string> written;
+    auto addImage = [&](const std::string& file, const std::vector<unsigned char>& png) {
+      if (file.empty() || png.empty()) return;
+      const std::string at = dirPrefix(path) + file;
+      if (!written.insert(at).second) return;
+      files.push_back({at, std::string(reinterpret_cast<const char*>(png.data()), png.size())});
+    };
+    if (plainUsed) addImage(o.textureFile, o.texturePNG);
+    for (int mi : usedMats) {
+      const ExportMaps mp = size_t(mi - 1) < o.maps.size() ? o.maps[size_t(mi - 1)] : ExportMaps();
+      for (int k : {mp.base, mp.normal, mp.emission})
+        if (k >= 0 && size_t(k) < o.images.size()) addImage(o.images[size_t(k)].file, o.images[size_t(k)].png);
+    }
+  }
   return true;
 }
 

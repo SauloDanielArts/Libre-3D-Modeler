@@ -74,7 +74,7 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   put32(f, 0);
   fourcc(f, "hdrl");
 
-  chunkHead(f, "avih");
+  const std::streampos avihAt = chunkHead(f, "avih");
   put32(f, usecPerFrame);
   put32(f, frameBytes * uint32_t(fpsNum) / uint32_t(fpsDen));   // dwMaxBytesPerSec
   put32(f, 0);                                                   // dwPaddingGranularity
@@ -89,13 +89,14 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   put32(f, 0);
   put32(f, 0);
   put32(f, 0);
+  patchSize(f, avihAt, avihAt + 4);
 
   fourcc(f, "LIST");
   const std::streampos strlSizeAt = f.tellp();
   put32(f, 0);
   fourcc(f, "strl");
 
-  chunkHead(f, "strh");
+  const std::streampos strhAt = chunkHead(f, "strh");
   fourcc(f, "vids");
   fourcc(f, "DIB ");
   put32(f, 0);                                                   // dwFlags
@@ -113,8 +114,9 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   put16(f, 0);
   put16(f, uint32_t(w));
   put16(f, uint32_t(h));
+  patchSize(f, strhAt, strhAt + 4);
 
-  chunkHead(f, "strf");                                          // BITMAPINFOHEADER
+  const std::streampos strfAt = chunkHead(f, "strf");            // BITMAPINFOHEADER
   put32(f, 40);
   put32(f, uint32_t(w));
   put32(f, uint32_t(h));                                         // > 0: bottom-up
@@ -126,6 +128,7 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   put32(f, 0);
   put32(f, 0);
   put32(f, 0);
+  patchSize(f, strfAt, strfAt + 4);
 
   patchSize(f, strlSizeAt, strlSizeAt + 4);
   patchSize(f, hdrlSizeAt, hdrlSizeAt + 4);
@@ -171,13 +174,14 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   patchSize(f, moviSizeAt, moviSizeAt + 4);
 
   // ---- index ----
-  chunkHead(f, "idx1");
+  const std::streampos idxAt = chunkHead(f, "idx1");
   for (uint32_t off : offsets) {
     fourcc(f, "00db");
     put32(f, 0x10);   // keyframe
     put32(f, off);
     put32(f, frameBytes);
   }
+  patchSize(f, idxAt, idxAt + 4);
 
   const std::streampos end = f.tellp();
   f.seekp(riffSizeAt);

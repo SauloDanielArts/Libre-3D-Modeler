@@ -275,6 +275,9 @@ namespace app {
     };
     std::unique_ptr<Scrub> m_scrub;
     bool m_closing = false;
+    bool m_renderingVideo = false;   // a video render is running: input is held, Esc cancels
+    bool m_videoCancel = false;
+    double m_videoProgress = -1;     // 0..1 while rendering, -1 = idle (the overlay bar)
   };
 
 } // namespace app

@@ -364,7 +364,9 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
 - **Keyframes** for location, rotation and scale (I inserts, Alt+I deletes); **Auto Keying**; with it on,
   a finished paint stroke (or fill) inserts the painted object's keyframe at the current frame
   right away, and a frame whose texture was linked to others gets **its own copy** (the other
-  frames keep theirs).
+  frames keep theirs). Editing a variable in the sidebar (Item, Tool, Anim, Rig, Face or Material
+  tabs) keys the pose and the camera at the current frame too; in Pose Mode the Item location,
+  rotation and scale pose through the overrides, like a gizmo drag.
 - **Timeline** under the view: fold button (▾), first/previous/play/next/last (Play turns into Pause while playing), **Insert Key**
   (keeps the current pose, like I), **Delete Key** (Alt+I), **Auto Key**, **New Frame** (Alt+N, a
   copy of the current frame right after it) and **Remove Frame** (Alt+Shift+C), the current frame
@@ -473,7 +475,8 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   at the sprite's frame rate): MP4 when ffmpeg is beside the program or in the PATH, else an
   uncompressed AVI written by the program itself. FFmpeg is free software (LGPL/GPL, and its
   libx264/mpeg4 encoders are free software whose licenses permit distribution); the program only
-  calls it as an external process and does not distribute it,
+  calls it as an external process and does not distribute it. Choosing .ase renders the frames
+  into an Aseprite file instead. A progress bar shows while rendering (Esc cancels),
 - **Render Turntable** (View tab > Output): a full orbit of 24 frames around the model
   (15 degrees per frame), framed as the current view, into a new sprite at the current pose.
   at the output resolution, with the camera's location and lens at each frame and the sprite's

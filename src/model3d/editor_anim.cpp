@@ -268,7 +268,116 @@ void Editor::insertPoseKeys()
     }
   }
   say("Keyframe inserted at frame " + std::to_string(m_frame) + " (" + std::to_string(list.size()) + " item(s))");
+  const bool wasKeying = m_keyingNow;
+  m_keyingNow = true;
   animChanged("Insert Keyframe");
+  // never leave inserted keys uncommitted (a later undo reload would drop them all)
+  commit("Insert Keyframe");
+  m_keyingNow = wasKeying;
+}
+
+// Auto Keying beside a committed edit (changed()): key the current pose and
+// camera at this frame, whatever tab or tool the change came from. Keying
+// itself commits (through insertPoseKeys / changed below), so the edit and
+// its key undo together as one step.
+void Editor::keyCurrentState()
+{
+  const bool cam = m_selCam >= 1 && m_selCam <= int(model().cameras.size()) &&
+                   (m_animMode == AnimMode::None || m_animMode == AnimMode::Pose);
+  const bool pose = m_animMode == AnimMode::Pose && !owners().empty();
+  if (!cam && !pose) return;
+  const bool wasKeying = m_keyingNow;
+  m_keyingNow = true;
+  if (cam)
+    putCameraKey(camModel().cameras[m_selCam - 1], m_frame);
+  if (pose)
+    insertPoseKeys();
+  else
+    changed("Camera Keyframe");
+  m_keyingNow = wasKeying;
+}
+
+// Item tab location/rotation/scale in Pose Mode: posed through the overrides
+// (like a gizmo drag), each field an absolute value of the shown center/angle.
+// False: not a pose edit (the caller falls back to editing the mesh).
+bool Editor::sidePoseSet(const std::string& id, int i, double x)
+{
+  if (m_animMode != AnimMode::Pose) return false;
+  const auto list = owners();
+  if (list.empty()) return false;
+  const int ai = i >= 0 && i < 3 ? i : 0;
+  const int kAxv[3] = {0, 2, 1};   // sidebar index -> model axis
+  const Vec3 axis{{ai == 0 ? 1.0 : 0.0, ai == 2 ? 1.0 : 0.0, ai == 1 ? 1.0 : 0.0}};
+  const Mesh& r = model();
+  auto parentOf = [&](bool bone, int id) {
+    if (bone) {
+      const Bone& b = r.anim.bones[size_t(id - 1)];
+      return b.parent >= 1 && b.parent <= int(r.anim.bones.size()) ? m_bm[size_t(b.parent - 1)] : matIdent();
+    }
+    const AnimObj& ao = animObj(editModelRef(), id);
+    const auto pw = ao.parent ? m_om.find(ao.parent) : m_om.end();
+    return ao.parent && pw != m_om.end() ? pw->second : matIdent();
+  };
+  auto worldOf = [&](bool bone, int id) {
+    if (bone) return id >= 1 && id <= int(m_bm.size()) ? m_bm[size_t(id - 1)] : matIdent();
+    const auto w = m_om.find(id);
+    return w != m_om.end() ? w->second : matIdent();
+  };
+  std::string label;
+  if (id == "loc") {
+    const auto c = sideCenter(sideVerts());
+    if (!c) return false;
+    const double d = x - (*c)[kAxv[ai]];
+    if (d == 0) return true;
+    const Vec3 dv = mul3(axis, d);
+    for (const auto& o : list) {
+      Pose9 v = ownerValues(o.first, o.second);
+      const Vec3 ld = matApply(matInverse(linear(parentOf(o.first, o.second))), dv);
+      v[0] = clean5(v[0] + ld[0]);
+      v[1] = clean5(v[1] + ld[2]);
+      v[2] = clean5(v[2] + ld[1]);
+      (o.first ? m_ov.bone : m_ov.obj)[o.second] = v;
+    }
+    label = "Location";
+  }
+  else if (id == "rot") {
+    if (!m_sideEditing) m_sidePoseLastAng = 0;
+    const double ang = (x - m_sidePoseLastAng) * 3.14159265358979323846 / 180;
+    m_sidePoseLastAng = x;
+    if (ang == 0) return true;
+    for (const auto& o : list) {
+      const Pose9 v0 = ownerValues(o.first, o.second);
+      const Mat34 W0 = worldOf(o.first, o.second);
+      const Vec3 pivotLocal = o.first ? r.anim.bones[size_t(o.second - 1)].head
+                                      : animObj(editModelRef(), o.second).origin;
+      const Vec3 pw = matApply(W0, pivotLocal);
+      const Mat34 W1 = matMul(matAround(matRot(axis, ang), pw), W0);
+      (o.first ? m_ov.bone : m_ov.obj)[o.second] = valuesFromWorld(parentOf(o.first, o.second), W1, v0);
+    }
+    label = "Rotation";
+  }
+  else if (id == "scale") {
+    if (!m_sideEditing) m_sidePoseLastScale = 1;
+    const double target = x <= 0 ? 0.001 : x;
+    const double f = m_sidePoseLastScale > 1e-9 ? target / m_sidePoseLastScale : 1;
+    m_sidePoseLastScale = target;
+    if (f == 1) return true;
+    for (const auto& o : list) {
+      Pose9 v = ownerValues(o.first, o.second);
+      v[6 + ai] = clean5(v[6 + ai] * f);
+      (o.first ? m_ov.bone : m_ov.obj)[o.second] = v;
+    }
+    label = "Scale";
+  }
+  else
+    return false;
+  repose();
+  if (m_sideEditing)
+    m_sideLabel = label;   // sideEndEdit commits (and Auto Keying keys in changed())
+  else if (autoKey)
+    insertPoseKeys();
+  // else: the override alone poses for the session, like a gizmo drag without Auto Keying
+  return true;
 }
 
 // with Auto Keying, a finished paint stroke (or fill) on an object inserts its keyframe
@@ -282,7 +391,10 @@ void Editor::keyPaintedObject(int obj)
   setKey(animObj(m, obj).keys, m_frame, ownerValues(false, obj));
   m_ov.obj.erase(obj);
   say("Keyframe inserted at frame " + std::to_string(m_frame) + " for the painted object");
+  const bool wasKeying = m_keyingNow;
+  m_keyingNow = true;
   animChanged("Insert Keyframe");
+  m_keyingNow = wasKeying;
 }
 
 // ===== expressions (PS1 style) =====
@@ -479,7 +591,10 @@ void Editor::deleteKeys()
     return;
   }
   say(std::to_string(n) + " keyframe(s) deleted");
+  const bool wasKeying = m_keyingNow;
+  m_keyingNow = true;   // deleting must not re-key through the Auto Keying hook
   animChanged("Delete Keyframe");
+  m_keyingNow = wasKeying;
 }
 
 void Editor::clearPose(int which)
@@ -1299,6 +1414,8 @@ void Editor::animDragTo(const MouseEvent& ev)
 
 void Editor::animDragEnd(bool cancel)
 {
+  const bool wasKeying = m_keyingNow;
+  m_keyingNow = true;   // a drag end keys (or poses) by itself: no hook re-entry
   AnimDrag d = m_ad;
   m_ad = AnimDrag();
   if (d.kind <= 2) {
@@ -1367,6 +1484,7 @@ void Editor::animDragEnd(bool cancel)
     else if (d.moved)
       animChanged("Graph Edit");
   }
+  m_keyingNow = wasKeying;
   m_dirty = true;
 }
 

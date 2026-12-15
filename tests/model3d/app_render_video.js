@@ -16,6 +16,10 @@ setTimeout(function () {
     var r = String(storage.get("renderanim"));
     console.log("renderanim " + r);
     step("a video of the whole timeline was rendered", r.indexOf("animation video (") >= 0 && r.indexOf("3 frame(s)") >= 0);
+    command.Model3DAction({ action: "renderanim|" + (out ? out : "/tmp") + "/render_anim.ase" });
+    var r2 = String(storage.get("renderanim"));
+    console.log("renderanim " + r2);
+    step("the timeline also renders as .ase frames", r2.indexOf("aseprite frames") >= 0 && r2.indexOf("3 frame(s)") >= 0);
     console.log("done");
   }, 600);
 }, 600);

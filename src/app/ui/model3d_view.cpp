@@ -722,6 +722,27 @@ std::string extOfLower(const std::string& path)
   return ext;
 }
 
+bool fileExists(const std::string& p)
+{
+  std::FILE* f = std::fopen(p.c_str(), "rb");
+  if (!f) return false;
+  std::fclose(f);
+  return true;
+}
+
+// exporting over an existing file asks first (headless/tests just overwrite)
+bool confirmOverwrite(const std::string& p)
+{
+  if (!fileExists(p)) return true;
+  if (!App::instance() || !App::instance()->isGui()) return true;
+  const int ret = Alert::show("Warning"
+                              "<<\"%s\" already exists."
+                              "<<Overwrite it?"
+                              "||&Overwrite||&Cancel",
+                              p.c_str());
+  return ret == 1;
+}
+
 // the folder of this executable (where a bundled ffmpeg.exe may sit)
 std::string exeFolder()
 {
@@ -939,6 +960,7 @@ bool startFfmpeg(const std::string& exe, const std::vector<std::string>& args, F
 std::string Model3dView::renderAnimationVideo(const std::string& path)
 {
   if (m_closing) return "Render Animation: the view is closing";
+  if (!confirmOverwrite(path)) return "Render Animation cancelled";
   m_renderingVideo = true;
   m_videoCancel = false;
   m_videoProgress = 0;
@@ -1010,6 +1032,7 @@ std::string Model3dView::renderAnimationVideo(const std::string& path)
            (cam.empty() ? std::string("the 3D view") : cam);
   };
   auto writeFallbackAvi = [&](const std::string& aviPath) {
+    if (!confirmOverwrite(aviPath)) return std::string("Render Animation cancelled");
     std::string error;
     if (model3d::writeAvi(aviPath, W, H, fpsNum, fpsDen, nf, frameAt, error))
       return done(aviPath, "avi, uncompressed (ffmpeg not available)");
@@ -1021,7 +1044,55 @@ std::string Model3dView::renderAnimationVideo(const std::string& path)
     return p.substr(0, p.size() - ext.size()) + ".avi";
   };
 
-  if (extOfLower(path) == ".avi") return writeFallbackAvi(path);
+  // encode through ffmpeg (the chosen format is honored: an .mp4 request
+  // never silently becomes an .avi file; see the end of this function)
+  auto tryFfmpeg = [&](const std::string& outPath, bool mp4Container) -> std::string {
+    const std::string sizeArg = std::to_string(W) + "x" + std::to_string(H);
+    const std::string rateArg = std::to_string(fpsNum) + "/" + std::to_string(fpsDen);
+    for (const char* encoder : {"libx264", "mpeg4"}) {
+      for (const std::string& exe : ffmpegCandidates()) {
+        FfmpegPipe pipe;
+        std::vector<std::string> args = {"-y",          "-hide_banner", "-loglevel", "error",
+                                         "-f",          "rawvideo",     "-pix_fmt",  "rgba",
+                                         "-s",          sizeArg,        "-r",        rateArg,
+                                         "-i",          "-",            "-an",       "-vf",
+                                         "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v",     encoder,
+                                         "-pix_fmt",    "yuv420p"};
+        if (std::string(encoder) == "libx264") {
+          args.push_back("-profile:v");
+          args.push_back("high");   // the profile web players and YouTube expect
+        }
+        if (mp4Container) {
+          args.push_back("-movflags");
+          args.push_back("+faststart");   // the moov atom first: web playback starts at once
+        }
+        args.push_back(outPath);
+        if (!startFfmpeg(exe, args, pipe)) continue;
+        std::vector<uint32_t> px;
+        bool wrote = true;
+        for (int i = 0; i < nf && wrote; ++i)
+          wrote = frameAt(i, px) && pipe.writeAll(px.data(), size_t(W) * H * 4);
+        if (m_videoCancel) {
+          pipe.abandon();
+          std::remove(outPath.c_str());
+          return "";
+        }
+        if (wrote && pipe.finish())
+          return done(outPath, std::string(mp4Container ? "mp4, " : "avi, ") + encoder);
+        pipe.abandon();
+        std::remove(outPath.c_str());   // a partial file from the failed attempt
+      }
+    }
+    return "";
+  };
+
+  if (extOfLower(path) == ".avi") {
+    // a real codec in the AVI container when ffmpeg is around (players and
+    // YouTube reject the raw frames), else the program's own uncompressed AVI
+    if (std::string r = tryFfmpeg(path, false); !r.empty() || m_videoCancel)
+      return m_videoCancel ? std::string("Render Animation cancelled") : r;
+    return writeFallbackAvi(path);
+  }
 
   if (extOfLower(path) == ".ase" || extOfLower(path) == ".aseprite") {
     // the timeline as .ase frames: a rendered sprite, saved to the chosen file
@@ -1073,35 +1144,14 @@ std::string Model3dView::renderAnimationVideo(const std::string& path)
     return done(path, "aseprite frames");
   }
 
-  const std::string sizeArg = std::to_string(W) + "x" + std::to_string(H);
-  const std::string rateArg = std::to_string(fpsNum) + "/" + std::to_string(fpsDen);
-  for (const char* encoder : {"libx264", "mpeg4"}) {
-    for (const std::string& exe : ffmpegCandidates()) {
-      FfmpegPipe pipe;
-      const std::vector<std::string> args = {"-y",          "-hide_banner", "-loglevel", "error",
-                                             "-f",          "rawvideo",     "-pix_fmt",  "rgba",
-                                             "-s",          sizeArg,        "-r",        rateArg,
-                                             "-i",          "-",            "-an",       "-vf",
-                                             "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v",     encoder,
-                                             "-pix_fmt",    "yuv420p",      "-movflags", "+faststart",
-                                             path};
-      if (!startFfmpeg(exe, args, pipe)) continue;
-      std::vector<uint32_t> px;
-      bool wrote = true;
-      for (int i = 0; i < nf && wrote; ++i)
-        wrote = frameAt(i, px) && pipe.writeAll(px.data(), size_t(W) * H * 4);
-      if (m_videoCancel) {
-        pipe.abandon();
-        std::remove(path.c_str());
-        return "Render Animation cancelled";
-      }
-      if (wrote && pipe.finish())
-        return done(path, std::string("mp4, ") + encoder);
-      pipe.abandon();
-      std::remove(path.c_str());   // a partial file from the failed attempt
-    }
-  }
-  return writeFallbackAvi(aviPathOf(path));
+  if (std::string r = tryFfmpeg(path, true); !r.empty() || m_videoCancel)
+    return m_videoCancel ? std::string("Render Animation cancelled") : r;
+  if (extOfLower(path).empty())   // no format chosen (scripts): the AVI fallback
+    return writeFallbackAvi(aviPathOf(path));
+  // an explicit format was chosen and ffmpeg could not write it: say so
+  // instead of silently producing a file with another format's name
+  return "Render Animation: MP4 needs FFmpeg (free software) beside the program or in the PATH; "
+         "nothing was written (choose AVI or .ase to export without it)";
 }
 
 void Model3dView::renderTo(const std::string& mode)

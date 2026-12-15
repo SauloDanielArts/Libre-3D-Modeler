@@ -472,11 +472,13 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   view; both follow every edit.
 - **Rendering** into a new sprite: the current frame or only the keyed frames. **Render Animation**
   records a **video** of the whole timeline through the render camera (every frame posed as it goes,
-  at the sprite's frame rate): MP4 when ffmpeg is beside the program or in the PATH, else an
-  uncompressed AVI written by the program itself. FFmpeg is free software (LGPL/GPL, and its
-  libx264/mpeg4 encoders are free software whose licenses permit distribution); the program only
-  calls it as an external process and does not distribute it. Choosing .ase renders the frames
-  into an Aseprite file instead. A progress bar shows while rendering (Esc cancels),
+  at the sprite's frame rate). The chosen format is honored: MP4 (H.264, faststart — plays on the
+  web and uploads to YouTube) needs ffmpeg beside the program or in the PATH; AVI is encoded by
+  ffmpeg when around, else written uncompressed by the program itself. FFmpeg is free software
+  (LGPL/GPL, and its libx264/mpeg4 encoders are free software whose licenses permit distribution);
+  the program only calls it as an external process and does not distribute it. Choosing .ase
+  renders the frames into an Aseprite file instead. Exporting over an existing file asks first,
+  and a progress bar shows while rendering (Esc cancels),
 - **Render Turntable** (View tab > Output): a full orbit of 24 frames around the model
   (15 degrees per frame), framed as the current view, into a new sprite at the current pose.
   at the output resolution, with the camera's location and lens at each frame and the sprite's

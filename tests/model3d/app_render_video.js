@@ -15,7 +15,14 @@ setTimeout(function () {
     command.Model3DAction({ action: "renderanim|" + video });
     var r = String(storage.get("renderanim"));
     console.log("renderanim " + r);
-    step("a video of the whole timeline was rendered", r.indexOf("animation video (") >= 0 && r.indexOf("3 frame(s)") >= 0);
+    // mp4 honored when ffmpeg is around; without it, a clear message (no silent .avi)
+    step("mp4 honored or clear ffmpeg message",
+         (r.indexOf("animation video (mp4,") >= 0 && r.indexOf(".mp4:") >= 0 && r.indexOf("3 frame(s)") >= 0) ||
+         r.indexOf("needs FFmpeg") >= 0);
+    command.Model3DAction({ action: "renderanim|" + (out ? out : "/tmp") + "/render_anim.avi" });
+    var r3 = String(storage.get("renderanim"));
+    console.log("renderanim " + r3);
+    step("avi rendered", r3.indexOf("animation video (avi") >= 0 && r3.indexOf("3 frame(s)") >= 0);
     command.Model3DAction({ action: "renderanim|" + (out ? out : "/tmp") + "/render_anim.ase" });
     var r2 = String(storage.get("renderanim"));
     console.log("renderanim " + r2);

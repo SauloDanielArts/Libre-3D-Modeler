@@ -481,12 +481,14 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   acompanham todas as edições.
 - **Render** para um sprite novo: a imagem do quadro atual ou só os quadros com keyframes.
   O **Render Animation** grava um **vídeo** da timeline inteira pela câmera do render (cada quadro
-  posado como vai, na cadência do sprite): MP4 quando há ffmpeg ao lado do programa ou no PATH,
-  senão um AVI sem compressão gravado pelo próprio programa — na resolução da saída, com posição
-  e lente da câmera em cada quadro. O FFmpeg é software livre (LGPL/GPL, e seus encoders
-  libx264/mpeg4 são software livre com licença que permite a distribuição); o programa apenas o
-  chama como processo externo e não o distribui. Escolher .ase renderiza os quadros num arquivo
-  do Aseprite. Uma barra de progresso aparece durante a renderização (Esc cancela).
+  posado como vai, na cadência do sprite). O formato escolhido é respeitado: MP4 (H.264,
+  faststart — roda na web e sobe no YouTube) precisa do ffmpeg ao lado do programa ou no PATH;
+  AVI é codificado pelo ffmpeg quando ele existe, senão gravado sem compressão pelo próprio
+  programa — na resolução da saída, com posição e lente da câmera em cada quadro. O FFmpeg é
+  software livre (LGPL/GPL, e seus encoders libx264/mpeg4 são software livre com licença que
+  permite a distribuição); o programa apenas o chama como processo externo e não o distribui.
+  Escolher .ase renderiza os quadros num arquivo do Aseprite. Exportar sobre um arquivo existente
+  pergunta antes, e uma barra de progresso aparece durante a renderização (Esc cancela).
 - **Render Turntable** (aba View > Output): uma órbita completa de 24 quadros em volta do modelo
   (15° por quadro), com o enquadramento da vista atual, num sprite novo — a pose do quadro atual.
 

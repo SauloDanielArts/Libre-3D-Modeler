@@ -2400,10 +2400,11 @@ bool Editor::gizmoFrame(GizmoFrame& g) const
   if (tool != ToolAction::Model || m_loop.active || gizmo == GizmoMode::Off) return false;
   Vec3 c;
   if (m_animMode != AnimMode::None) {
-    // Pose Mode: the selected bones and objects; Bone Edit: the selected joints
+    // Pose Mode: the selected bones and objects; Bone Edit: the selected joints.
+    // A selected camera with nothing posing takes the gizmo instead (its center).
     if (m_animMode == AnimMode::Weight || m_drag.type != DragType::None) return false;
     if (m_ad.on && !m_ad.gizmo) return false;
-    if (!animGizmoCenter(c)) return false;
+    if (!cameraGizmoCenter(c) && !animGizmoCenter(c)) return false;
   }
   else {
     if (m_drag.type != DragType::None && !m_drag.gizmo) return false;
@@ -2563,7 +2564,17 @@ bool Editor::gizmoBegin(const MouseEvent& ev)
   GizmoElement e;
   GizmoFrame g;
   if (!gizmoHit(ev.x, ev.y, e, g)) return false;
-  if (m_animMode != AnimMode::None) return animGizmoBegin(e, g, ev);
+  if (m_animMode != AnimMode::None) {
+    // Pose Mode with a camera selected (nothing posing): its gizmo drags it
+    Vec3 camC;
+    if (cameraGizmoCenter(camC)) {
+      std::optional<Vec3> ax;
+      if (e.axis >= 0) ax = g.axes[e.axis].a;
+      m_gzHot = e.key;
+      return cameraGizmoBegin(int(e.kind), ax, ev.x, ev.y);
+    }
+    return animGizmoBegin(e, g, ev);
+  }
   const Vec3 A = e.axis >= 0 ? g.axes[e.axis].a : Vec3{{0, 0, 0}};
   Vec3 camC;
   if (cameraGizmoCenter(camC)) {

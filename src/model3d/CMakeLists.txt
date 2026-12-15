@@ -31,6 +31,7 @@ add_library(model3d-lib
   editor_camera.cpp
   editor_tools.cpp
   camera.cpp
+  video.cpp
   outliner.cpp)
 
 target_link_libraries(model3d-lib ${TINYXML2_LIBRARY} ${ZLIB_LIBRARIES})

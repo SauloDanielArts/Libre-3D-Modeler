@@ -514,6 +514,25 @@ void Model3dOutlinerView::ownerClosed()
   close();
 }
 
+void Model3dOutlinerView::rebind(Model3dView* owner)
+{
+  if (!owner || m_owner == owner || m_closing) return;
+  // the Outliner holds its editor by reference: remake it on the new owner's
+  // editor, keeping the display mode, search and sync choice
+  std::unique_ptr<model3d::Outliner> ol(new model3d::Outliner(owner->editor()));
+  if (m_ol) {
+    ol->mode = m_ol->mode;
+    ol->search = m_ol->search;
+    ol->sync = m_ol->sync;
+    ol->resize(m_ol->width(), m_ol->height());
+    ol->setScroll(m_ol->scroll());
+  }
+  m_ol = std::move(ol);
+  m_owner = owner;
+  m_ol->imageName = owner->document()->name();
+  refresh();
+}
+
 std::string Model3dOutlinerView::getTabText()
 {
   return m_owner ? m_owner->document()->name() + " (" + app::m3d::tr("Outliner") + ")" : app::m3d::tr("Outliner");

@@ -73,6 +73,9 @@ The 3D view opens in a tab next to the sprite editor.
   snapping grid can be made bigger, smaller or set to a size. The floor in front of a model (a
   model going under the floor) is drawn over it, so the model sits in the floor.
 - View options are saved in the preferences.
+- **The open panels follow the focus**: switching to another 3D model moves the open UV Editing,
+  Outliner and Camera Preview panels to it (same panels, new model), so they always show the
+  focused project.
 
 ## 4. Selection
 
@@ -450,7 +453,11 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   **Ctrl+Numpad 0** makes the selected camera the active one; **Ctrl+Alt+Numpad 0** aligns the
   active camera to the view.
 - **Lock Camera to View**: navigating in Camera View moves the camera.
-- **Camera keyframes** (I / Alt+I): location, rotation and lens, eased between keys.
+- **Camera keyframes** (I / Alt+I): location, rotation, lens, type (perspective/orthographic) and
+  clips, eased between keys. With Auto Keying on, moving the camera (including the sidebar fields)
+  keys it by itself.
+- **Cameras in Pose Mode**: a click picks the camera there too, and with nothing posing the gizmo
+  and G / R / S are the camera's (posing bones/objects keep them); I keys the camera beside the pose.
 - **Render Region**: Ctrl+B draws it, Ctrl+Alt+B clears it; the image can be cropped to it.
 - **Camera Preview** (**View > 3D Camera Preview** or the View tab): a panel on the right with
   **Capture Image** and **Render Animation**, the output size, the **list of the scene's cameras**
@@ -461,7 +468,12 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   1080x2400, tablet 2048x1536) and social (1080x1080, 1080x1350), or the sprite's size.
 - **View > Duplicate View** opens a second 3D view of the same model, with the same camera
   view; both follow every edit.
-- **Rendering** into a new sprite: the current frame, the whole animation or only the keyed frames,
+- **Rendering** into a new sprite: the current frame or only the keyed frames. **Render Animation**
+  records a **video** of the whole timeline through the render camera (every frame posed as it goes,
+  at the sprite's frame rate): MP4 when ffmpeg is beside the program or in the PATH, else an
+  uncompressed AVI written by the program itself. FFmpeg is free software (LGPL/GPL, and its
+  libx264/mpeg4 encoders are free software whose licenses permit distribution); the program only
+  calls it as an external process and does not distribute it,
 - **Render Turntable** (View tab > Output): a full orbit of 24 frames around the model
   (15 degrees per frame), framed as the current view, into a new sprite at the current pose.
   at the output resolution, with the camera's location and lens at each frame and the sprite's

@@ -10,11 +10,14 @@
 
 #include "tests/test.h"
 
+#include "model3d/canvas.h"
 #include "model3d/render.h"
 #include "model3d/serialize.h"
 #include "model3d/testdata_path.h"
+#include "model3d/video.h"
 
 #include <cstdio>
+#include <fstream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -266,4 +269,43 @@ TEST(Model3dRender, TextureWrapModes)
   EXPECT_EQ(0xff00ff00u, centerColor(m, opts));
   opts.matTex[0].wrap = kWrapMirror;
   EXPECT_EQ(0xff00ff00u, centerColor(m, opts));
+}
+
+// the fallback video writer: a valid uncompressed AVI, frames bottom-up in BGR
+TEST(Model3dRender, WritesUncompressedAvi)
+{
+  const int w = 6, h = 4, frames = 3;
+  const std::string path = "test_video.avi";
+  std::string error;
+  auto at = [&](int i, std::vector<uint32_t>& px) {
+    px.assign(size_t(w) * h, 0);
+    for (int y = 0; y < h; ++y)
+      for (int x = 0; x < w; ++x)
+        px[size_t(y) * w + x] = rgba(i * 40 + x, y * 50, x + y, 255);
+    return true;
+  };
+  ASSERT_TRUE(writeAvi(path, w, h, 12, 1, frames, at, error)) << error;
+  std::ifstream in(path, std::ios::binary);
+  std::stringstream ss;
+  ss << in.rdbuf();
+  const std::string data = ss.str();
+  in.close();
+  std::remove(path.c_str());
+  ASSERT_GT(data.size(), 200u);
+  EXPECT_EQ(0, data.compare(0, 4, "RIFF"));
+  EXPECT_EQ(0, data.compare(8, 4, "AVI "));
+  int chunks = 0;
+  for (size_t p = data.find("00db"); p != std::string::npos; p = data.find("00db", p + 4)) ++chunks;
+  EXPECT_EQ(frames * 2, chunks);   // one per frame in movi, plus one per frame in idx1
+  // the first stored row is the image's bottom row, BGR bytes: pixel (0, h-1) of frame 0
+  const size_t movi = data.find("movi");
+  ASSERT_NE(std::string::npos, movi);
+  // every stride row is padded to 4 bytes: 6 px * 3 = 18 -> 20, frame = 80 bytes
+  const size_t chunk = data.find("00db", movi);
+  ASSERT_NE(std::string::npos, chunk);
+  const auto byteAt = [&](size_t p) { return uint8_t(data[p]); };
+  EXPECT_EQ(uint8_t(0 + (h - 1)), byteAt(chunk + 8));        // B of (0,3): x+y = 3
+  EXPECT_EQ(uint8_t((h - 1) * 50), byteAt(chunk + 9));       // G
+  EXPECT_EQ(uint8_t(0), byteAt(chunk + 10));                 // R of frame 0, x=0
+  EXPECT_EQ(uint8_t(1), byteAt(chunk + 13));                 // R of pixel (1,3): 0*40+1
 }

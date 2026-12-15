@@ -26,6 +26,7 @@
 #include "app/ui/editor/editor_view.h"
 #include "app/ui/home_view.h"
 #include "app/ui/main_menu_bar.h"
+#include "app/ui/model3d_view.h"
 #include "app/ui/notifications.h"
 #include "app/ui/preview_editor.h"
 #include "app/ui/skin/skin_property.h"
@@ -321,6 +322,14 @@ void MainWindow::onSaveLayout(SaveLayoutEvent& ev)
 // inform to the UIContext that the current view has changed.
 void MainWindow::onActiveViewChange()
 {
+  // a 3D view gaining focus takes over the open panels (UV, Outliner, Camera)
+  try {
+    if (auto* v3 = dynamic_cast<Model3dView*>(m_workspace->activeView()))
+      v3->adoptPanels();
+  }
+  catch (...) {
+  }
+
   if (DocumentView* docView = getDocView())
     UIContext::instance()->setActiveView(docView);
   else

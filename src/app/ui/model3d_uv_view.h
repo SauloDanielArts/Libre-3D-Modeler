@@ -43,6 +43,10 @@ namespace app {
 
     // closes it when the 3D view goes away
     void ownerClosed();
+    // the panels follow the focus: another 3D view takes this panel over
+    // (the widget stays; what it shows becomes the new owner's model)
+    void rebind(Model3dView* owner);
+    Model3dView* owner() const { return m_owner; }
 
     // TabView
     std::string getTabText() override;

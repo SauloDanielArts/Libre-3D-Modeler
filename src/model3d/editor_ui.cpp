@@ -590,6 +590,7 @@ bool Editor::runAction(const std::string& id)
     if (!m_selCam || m_selCam > int(model().cameras.size())) return false;
     Camera& c = camModel().cameras[m_selCam - 1];
     c.ortho = id.substr(12) == "ortho";
+    if (autoKey) putCameraKey(c, m_frame);
     if (m_camView == m_selCam) applyCameraToView(c);
     changed("Camera Type");
     return true;

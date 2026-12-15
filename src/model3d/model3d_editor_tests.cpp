@@ -2799,6 +2799,114 @@ TEST(Model3dEditor, Cameras)
   EXPECT_EQ(1, t.ed.selectedCamera());
 }
 
+// Pose Mode: the camera is picked, gizmoed and G/R/S-transformed like an
+// object (with bones/objects posing, they keep the gizmo and the keys), and
+// its whole state (location, rotation, lens, type, clips) goes into keyframes
+TEST(Model3dEditor, CameraInPoseMode)
+{
+  Fixture t(400, 300);
+  t.ed.addPrimitive("Cube");
+  t.ed.runAction("add:armature");
+  t.ed.runAction("add:Camera");
+  ASSERT_EQ(1u, t.ed.model().cameras.size());
+  t.ed.spriteFrames = 5;
+  t.ed.runAction("animmode:pose");
+  ASSERT_EQ(Editor::AnimMode::Pose, t.ed.animMode());
+  t.ed.selectCamera(1);
+  ASSERT_EQ(1, t.ed.selectedCamera());
+
+  // the gizmo is linked to the camera: its X arrow drags it
+  t.ed.gizmo = GizmoMode::Move;
+  for (int i = 0; i < 3; ++i) t.ed.sideSet("cam.loc", i, 0);   // at the origin, in front of the view
+  Vec3 p0 = cameraPosition(t.ed.model().cameras[0]);
+  double cx, cy, ex, ey;
+  t.at(p0, cx, cy);
+  t.at({{p0[0] + 0.2, p0[1], p0[2]}}, ex, ey);
+  double dx = ex - cx, dy = ey - cy;
+  const double l = std::sqrt(dx * dx + dy * dy);
+  ASSERT_GT(l, 1e-6);
+  dx /= l;
+  dy /= l;
+  t.move(cx + dx * 40, cy + dy * 40);
+  EXPECT_EQ("m0", t.ed.hotHandle());
+  const size_t commits = t.commits.size();
+  t.drag(cx + dx * 40, cy + dy * 40, cx + dx * 100, cy + dy * 100);
+  EXPECT_EQ(commits + 1, t.commits.size());
+  Vec3 p1 = cameraPosition(t.ed.model().cameras[0]);
+  EXPECT_GT(p1[0], p0[0] + 0.05);
+  EXPECT_NEAR(p0[1], p1[1], 1e-6);
+  EXPECT_NEAR(p0[2], p1[2], 1e-6);
+
+  // picking: a click on the camera selects it in Pose Mode
+  t.ed.selectCamera(0);
+  t.at(cameraPosition(t.ed.model().cameras[0]), cx, cy);
+  t.click(cx, cy);
+  EXPECT_EQ(1, t.ed.selectedCamera());
+
+  // with a bone posing, G/R/S and the gizmo are the bone's, not the camera's
+  const Vec3 before = cameraPosition(t.ed.model().cameras[0]);
+  t.ed.selectBones({1}, 1);
+  t.move(200, 150);
+  t.key("g");
+  t.move(240, 150);
+  t.click(240, 150);
+  const Vec3 after = cameraPosition(t.ed.model().cameras[0]);
+  for (int i = 0; i < 3; ++i) EXPECT_NEAR(before[i], after[i], 1e-9) << i;
+
+  // keyframes in Pose Mode: the whole camera state at frames 1 and 5
+  t.ed.selectCamera(1);
+  t.ed.setFrame(1);
+  t.ed.sideSet("cam.loc", 0, 1);
+  ASSERT_TRUE(t.ed.runAction("camset:type=ortho"));
+  t.ed.sideSet("cam.clipStart", -1, 0.25);
+  t.ed.sideSet("cam.clipEnd", -1, 9);
+  t.key("i");
+  const Camera& c1 = t.ed.model().cameras[0];
+  ASSERT_EQ(1u, c1.keys.size());
+  EXPECT_EQ(1, c1.keys[0].frame);
+  EXPECT_NEAR(1, c1.keys[0].pos[0], 1e-9);
+  EXPECT_TRUE(c1.keys[0].ortho);
+  EXPECT_NEAR(0.25, c1.keys[0].clipStart, 1e-9);
+  EXPECT_NEAR(9, c1.keys[0].clipEnd, 1e-9);
+
+  t.ed.setFrame(5);
+  t.ed.sideSet("cam.loc", 0, 3);
+  ASSERT_TRUE(t.ed.runAction("camset:type=persp"));
+  t.ed.sideSet("cam.clipStart", -1, 0.5);
+  t.key("i");
+  ASSERT_EQ(2u, c1.keys.size());
+  EXPECT_EQ(5, c1.keys[1].frame);
+  EXPECT_NEAR(3, c1.keys[1].pos[0], 1e-9);
+  EXPECT_FALSE(c1.keys[1].ortho);
+  EXPECT_NEAR(0.5, c1.keys[1].clipStart, 1e-9);
+
+  // between the keys: eased location/clips, the type steps in at its keyframe
+  t.ed.setFrame(3);
+  EXPECT_NEAR(2, cameraPosition(c1)[0], 1e-9);
+  EXPECT_TRUE(c1.ortho);
+  EXPECT_NEAR(0.375, c1.clipStart, 1e-9);
+  t.ed.setFrame(5);
+  EXPECT_NEAR(3, cameraPosition(c1)[0], 1e-9);
+  EXPECT_FALSE(c1.ortho);
+
+  // Auto Keying: a sidebar edit in Pose Mode rekeys the camera at this frame
+  t.ed.autoKey = true;
+  t.ed.sideSet("cam.loc", 0, 4);
+  ASSERT_EQ(2u, c1.keys.size());
+  EXPECT_NEAR(4, c1.keys[1].pos[0], 1e-9);
+  t.ed.autoKey = false;
+
+  // the keys (type and clips included) survive a serialize round trip
+  Mesh back;
+  ASSERT_TRUE(deserialize(serialize(t.ed.model()), back));
+  ASSERT_EQ(1u, back.cameras.size());
+  ASSERT_EQ(2u, back.cameras[0].keys.size());
+  EXPECT_TRUE(back.cameras[0].keys[0].ortho);
+  EXPECT_NEAR(0.25, back.cameras[0].keys[0].clipStart, 1e-9);
+  EXPECT_FALSE(back.cameras[0].keys[1].ortho);
+  EXPECT_NEAR(0.5, back.cameras[0].keys[1].clipStart, 1e-9);
+}
+
 TEST(Model3dEditor, RecalculatesNormalsInsideAndOutside)
 {
   Fixture t;

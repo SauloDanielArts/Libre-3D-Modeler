@@ -40,6 +40,11 @@ TEST(Model3dSerialize, FullFileRoundTrip)
   EXPECT_EQ(0.3, m.cameras[0].roll);
   ASSERT_EQ(2u, m.cameras[0].keys.size());
   EXPECT_EQ(7, m.cameras[0].keys[1].frame);
+  EXPECT_FALSE(m.cameras[0].keys[0].ortho);   // key type and clips round-trip too
+  EXPECT_EQ(-1, m.cameras[0].keys[0].clipStart);
+  EXPECT_TRUE(m.cameras[0].keys[1].ortho);
+  EXPECT_EQ(0.5, m.cameras[0].keys[1].clipStart);
+  EXPECT_EQ(80, m.cameras[0].keys[1].clipEnd);
   EXPECT_EQ("Side cam 2", m.cameras[1].name);
   EXPECT_TRUE(m.cameras[1].ortho);
   EXPECT_EQ(100, m.cameras[1].clipEnd);

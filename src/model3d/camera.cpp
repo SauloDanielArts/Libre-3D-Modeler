@@ -83,6 +83,9 @@ CameraKey cameraState(const Camera& c)
   k.lens = c.lens;
   k.shiftX = c.shiftX;
   k.shiftY = c.shiftY;
+  k.ortho = c.ortho;
+  k.clipStart = c.clipStart;
+  k.clipEnd = c.clipEnd;
   return k;
 }
 
@@ -95,6 +98,9 @@ void setCameraState(Camera& c, const CameraKey& k)
   c.lens = k.lens;
   c.shiftX = k.shiftX;
   c.shiftY = k.shiftY;
+  c.ortho = k.ortho;
+  c.clipStart = k.clipStart;
+  c.clipEnd = k.clipEnd;
   setCameraPosition(c, k.pos);
 }
 
@@ -135,6 +141,9 @@ bool evalCameraKeys(const Camera& c, double f, CameraKey& out)
   out.lens = L(a->lens, b->lens);
   out.shiftX = L(a->shiftX, b->shiftX);
   out.shiftY = L(a->shiftY, b->shiftY);
+  out.ortho = t >= 1 ? b->ortho : a->ortho;   // the type steps in at its keyframe
+  out.clipStart = L(a->clipStart, b->clipStart);
+  out.clipEnd = L(a->clipEnd, b->clipEnd);
   return true;
 }
 
@@ -164,8 +173,11 @@ bool syncCameras(Mesh& m, int f)
     const CameraKey before = cameraState(c);
     setCameraState(c, k);
     const CameraKey after = cameraState(c);
-    if (std::abs(before.yaw - after.yaw) + std::abs(before.pitch - after.pitch) + std::abs(before.roll - after.roll) +
+    if (before.ortho != after.ortho ||
+        std::abs(before.yaw - after.yaw) + std::abs(before.pitch - after.pitch) + std::abs(before.roll - after.roll) +
             std::abs(before.dist - after.dist) + std::abs(before.lens - after.lens) +
+            std::abs(before.shiftX - after.shiftX) + std::abs(before.shiftY - after.shiftY) +
+            std::abs(before.clipStart - after.clipStart) + std::abs(before.clipEnd - after.clipEnd) +
             std::abs(before.pos[0] - after.pos[0]) + std::abs(before.pos[1] - after.pos[1]) +
             std::abs(before.pos[2] - after.pos[2]) >
         1e-12)

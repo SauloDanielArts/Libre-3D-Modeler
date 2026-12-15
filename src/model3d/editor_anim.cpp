@@ -231,10 +231,19 @@ void Editor::insertKeys()
   // lose the other one's keyframes.)
   const bool matTab = sideTab == "mat" && activeMaterial();
   if (matTab) materialAction("artKey");
+  // a selected camera keys too (its whole state: location, rotation, lens,
+  // type, clips), alone or beside the pose of the selected objects/bones
+  const bool cam = m_selCam >= 1 && m_selCam <= int(model().cameras.size()) &&
+                   (m_animMode == AnimMode::None || m_animMode == AnimMode::Pose);
   if (owners().empty()) {
-    if (!matTab) say("Insert Keyframe: select objects or bones");
+    if (cam)
+      cameraInsertKey();
+    else if (!matTab)
+      say("Insert Keyframe: select objects, bones or a camera");
     return;
   }
+  if (cam)
+    putCameraKey(camModel().cameras[m_selCam - 1], m_frame);
   insertPoseKeys();
 }
 
@@ -445,6 +454,10 @@ void Editor::deleteKeys()
   if (owners().empty()) slots.clear(), visObjs.clear();
   if (sideTab == "face" && !m.anim.slots.empty())
     slots.insert(std::max(1, std::min(int(m.anim.slots.size()), activeSlot)));
+  if (m_selCam >= 1 && m_selCam <= int(m.cameras.size()) &&
+      (m_animMode == AnimMode::None || m_animMode == AnimMode::Pose) &&
+      deleteCameraKey(m.cameras[m_selCam - 1], m_frame))
+    ++n;
   for (int s : slots)
     if (delStep(m.anim.slots[s - 1].keys, m_frame)) ++n;
   for (int id : visObjs)
@@ -1426,6 +1439,8 @@ bool Editor::animMouseDown(const MouseEvent& ev)
   ensureRender();
   // the gizmo moves, rotates and scales the bones, the joints and the objects
   if (tool == ToolAction::Model && m_animMode != AnimMode::Weight && gizmoBegin(ev)) return true;
+  // Pose Mode: a click on a camera selects it (missing it clears it, below)
+  if (m_animMode == AnimMode::Pose && cameraMouseDown(ev)) return true;
   if (m_animMode == AnimMode::Bones) {
     std::pair<int, int> j;
     if (pickJoint(ev.x, ev.y, j)) {

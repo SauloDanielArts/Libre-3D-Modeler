@@ -190,7 +190,8 @@ std::string serialize(const Mesh& m)
     for (const CameraKey& k : c.keys)
       out.push_back("ck " + str(k.frame) + " " + F(k.yaw) + " " + F(k.pitch) + " " + F(k.roll) + " " +
                     F(k.dist) + " " + F(k.lens) + " " + F(k.shiftX) + " " + F(k.shiftY) + " " +
-                    F(k.pos[0]) + " " + F(k.pos[1]) + " " + F(k.pos[2]));
+                    F(k.pos[0]) + " " + F(k.pos[1]) + " " + F(k.pos[2]) + " " + (k.ortho ? "1" : "0") + " " +
+                    F(k.clipStart) + " " + F(k.clipEnd));
   }
   if (m.hasRender || !m.cameras.empty()) {
     const RenderOutput& r = m.render;
@@ -282,6 +283,10 @@ bool deserialize(const std::string& text, Mesh& out)
       k.yaw = nums[1]; k.pitch = nums[2]; k.roll = nums[3]; k.dist = nums[4]; k.lens = std::max(1.0, std::min(500.0, nums[5]));
       k.shiftX = nums[6]; k.shiftY = nums[7];
       k.pos = Vec3{{nums[8], nums[9], nums[10]}};
+      // type and clips: appended after pos; old files inherit the camera's own
+      k.ortho = nn >= 12 ? nums[11] == 1 : m.cameras.back().ortho;
+      k.clipStart = nn >= 13 ? nums[12] : m.cameras.back().clipStart;
+      k.clipEnd = nn >= 14 ? nums[13] : m.cameras.back().clipEnd;
       m.cameras.back().keys.push_back(k);
     }
     else if (tag == "pd" && nn >= 1) {

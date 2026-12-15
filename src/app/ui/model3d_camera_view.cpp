@@ -58,6 +58,13 @@ void Model3dCameraView::ownerClosed()
   close();
 }
 
+void Model3dCameraView::rebind(Model3dView* owner)
+{
+  if (!owner || m_owner == owner || m_closing) return;
+  m_owner = owner;   // buttons and preview read the owner on every paint
+  invalidate();
+}
+
 std::string Model3dCameraView::getTabText()
 {
   return m_owner ? m_owner->document()->name() + " (" + app::m3d::tr("Camera") + ")" : app::m3d::tr("Camera");

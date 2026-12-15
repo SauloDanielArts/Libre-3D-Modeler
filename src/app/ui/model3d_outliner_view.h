@@ -38,6 +38,8 @@ namespace app {
     ~Model3dOutlinerView();
 
     void ownerClosed();
+    // the panels follow the focus: another 3D view takes this panel over
+    void rebind(Model3dView* owner);
     Model3dView* owner() const { return m_owner; }
     model3d::Outliner* outliner() { return m_ol.get(); }
     // after a change of the model or of the selection

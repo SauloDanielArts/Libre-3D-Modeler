@@ -77,6 +77,16 @@ void Model3dUvView::ownerClosed()
   close();
 }
 
+void Model3dUvView::rebind(Model3dView* owner)
+{
+  if (!owner || m_owner == owner || m_closing) return;
+  dropDocView();   // the old owner's 2D editor goes (still its fallback if active)
+  m_owner = owner;
+  if (m_paintOn)
+    makeDocView(owner->uvDocument());
+  invalidate();
+}
+
 int Model3dUvView::headerHeight() const
 {
   return m_owner ? m_owner->editor().ui(model3d::Editor::kHeaderH) + 6 : 24;

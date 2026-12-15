@@ -57,9 +57,11 @@
 #include "doc/site.h"
 #include "doc/sprite.h"
 #include "model3d/anim.h"
+#include "app/file_selector.h"
 #include "model3d/camera.h"
 #include "model3d/serialize.h"
 #include "model3d/uv.h"
+#include "model3d/video.h"
 #include "render/render.h"
 #include "she/font.h"
 #include "she/surface.h"
@@ -78,6 +80,19 @@
 
 #include <algorithm>
 #include "app/ui/model3d_i18n.h"
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <csignal>
+#include <fcntl.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 #include <cmath>
 #include <functional>
@@ -582,6 +597,70 @@ void Model3dView::closePanels()
   dropMatBoundView(false);
 }
 
+// The open panels follow the focus: switching to another 3D model moves the
+// previous view's panels (UV Editing, Outliner, Camera Preview) to this view,
+// same widgets rebinded to this model, so they never show the unfocused project.
+void Model3dView::adoptPanels()
+{
+  static bool adopting = false;
+  if (adopting || m_closing) return;
+  adopting = true;
+  bool changed = false;
+  try {
+    const std::vector<Model3dView*> views = g_views;   // a copy: closing a panel may select a view
+    for (Model3dView* other : views) {
+      if (!other || other == this || other->m_closing) continue;
+      if (other->m_uvView) {
+        Model3dUvView* v = other->m_uvView;
+        other->m_uvView = nullptr;
+        other->m_ed.uvShown = false;
+        changed = true;
+        if (m_uvView)
+          v->ownerClosed();   // this view already has its own UV Editing open
+        else {
+          m_uvView = v;
+          m_ed.uvShown = true;
+          v->rebind(this);
+        }
+      }
+      if (other->m_olView) {
+        Model3dOutlinerView* v = other->m_olView;
+        other->m_olView = nullptr;
+        other->m_ed.outlinerShown = false;
+        changed = true;
+        if (m_olView)
+          v->ownerClosed();
+        else {
+          m_olView = v;
+          m_ed.outlinerShown = true;
+          v->rebind(this);
+        }
+      }
+      if (other->m_camView) {
+        Model3dCameraView* v = other->m_camView;
+        other->m_camView = nullptr;
+        other->m_ed.cameraPreviewShown = false;
+        changed = true;
+        if (m_camView)
+          v->ownerClosed();
+        else {
+          m_camView = v;
+          m_ed.cameraPreviewShown = true;
+          v->rebind(this);
+        }
+      }
+    }
+  }
+  catch (...) {
+  }
+  adopting = false;
+  if (changed) {
+    if (Workspace* ws = App::instance() ? App::instance()->workspace() : nullptr)
+      ws->updateTabs();
+    invalidate();
+  }
+}
+
 void Model3dView::toggleCameraView()
 {
   if (m_camView) {
@@ -628,9 +707,343 @@ void Model3dView::spriteTexture(int frame, std::vector<uint32_t>& px, int& w, in
     std::memcpy(&px[size_t(y) * w], img->getPixelAddress(0, y), size_t(w) * 4);
 }
 
+namespace {
+
+// the lowercase extension of a path (with dot), "" when there is none
+std::string extOfLower(const std::string& path)
+{
+  const size_t slash = path.find_last_of("/\\");
+  const size_t dot = path.find_last_of('.');
+  if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) return "";
+  std::string ext = path.substr(dot);
+  for (char& c : ext)
+    if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+  return ext;
+}
+
+// the folder of this executable (where a bundled ffmpeg.exe may sit)
+std::string exeFolder()
+{
+#ifdef _WIN32
+  char buf[MAX_PATH] = {};
+  const DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
+  if (!n) return "";
+  const std::string s(buf, n);
+#else
+  char buf[4096] = {};
+  const ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+  if (n <= 0) return "";
+  const std::string s(buf, size_t(n));
+#endif
+  const size_t slash = s.find_last_of("/\\");
+  return slash == std::string::npos ? std::string() : s.substr(0, slash);
+}
+
+// ffmpeg candidates: beside the executable first, then the PATH
+std::vector<std::string> ffmpegCandidates()
+{
+  std::vector<std::string> out;
+  const std::string dir = exeFolder();
+  if (!dir.empty()) {
+#ifdef _WIN32
+    const std::string beside = dir + "\\ffmpeg.exe";
+    if (GetFileAttributesA(beside.c_str()) != INVALID_FILE_ATTRIBUTES) out.push_back(beside);
+#else
+    const std::string beside = dir + "/ffmpeg";
+    if (access(beside.c_str(), X_OK) == 0) out.push_back(beside);
+#endif
+  }
+  out.push_back(
+#ifdef _WIN32
+    "ffmpeg.exe"
+#else
+    "ffmpeg"
+#endif
+  );
+  return out;
+}
+
+#ifdef _WIN32
+std::string quoteArg(const std::string& s)
+{
+  if (s.find_first_of(" \t\"") == std::string::npos) return s;
+  std::string out = "\"";
+  for (char c : s) {
+    if (c == '"') out += "\\\"";
+    else out += c;
+  }
+  return out + "\"";
+}
+#endif
+
+// raw frames go in, a video file comes out: a pipe into an ffmpeg process
+struct FfmpegPipe {
+#ifdef _WIN32
+  HANDLE writeHandle = nullptr;
+  HANDLE process = nullptr;
+#else
+  int writeFd = -1;
+  pid_t pid = -1;
+#endif
+  bool ok = false;
+
+  bool writeAll(const void* data, size_t size)
+  {
+    const char* p = static_cast<const char*>(data);
+    while (size) {
+#ifdef _WIN32
+      DWORD done = 0;
+      if (!WriteFile(writeHandle, p, DWORD(std::min<size_t>(size, 1 << 20)), &done, nullptr) || !done) return false;
+#else
+      const ssize_t done = write(writeFd, p, size);
+      if (done <= 0) {
+        if (done < 0 && errno == EINTR) continue;
+        return false;
+      }
+#endif
+      p += done;
+      size -= size_t(done);
+    }
+    return true;
+  }
+
+  // close the pipe and wait: true when ffmpeg exited happily
+  bool finish()
+  {
+    bool good = false;
+#ifdef _WIN32
+    if (writeHandle) CloseHandle(writeHandle);
+    writeHandle = nullptr;
+    if (process) {
+      WaitForSingleObject(process, INFINITE);
+      DWORD code = 1;
+      GetExitCodeProcess(process, &code);
+      good = code == 0;
+      CloseHandle(process);
+      process = nullptr;
+    }
+#else
+    if (writeFd >= 0) close(writeFd);
+    writeFd = -1;
+    if (pid > 0) {
+      int status = 0;
+      while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+      }
+      good = WIFEXITED(status) && WEXITSTATUS(status) == 0;
+      pid = -1;
+    }
+#endif
+    ok = false;
+    return good;
+  }
+
+  void abandon()
+  {
+#ifdef _WIN32
+    if (writeHandle) CloseHandle(writeHandle);
+    writeHandle = nullptr;
+    if (process) CloseHandle(process);
+    process = nullptr;
+#else
+    if (writeFd >= 0) close(writeFd);
+    writeFd = -1;
+    pid = -1;
+#endif
+    ok = false;
+  }
+
+  ~FfmpegPipe()
+  {
+    if (ok) abandon();
+  }
+};
+
+bool startFfmpeg(const std::string& exe, const std::vector<std::string>& args, FfmpegPipe& pipe)
+{
+#ifdef _WIN32
+  SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+  HANDLE inR = nullptr, inW = nullptr;
+  if (!CreatePipe(&inR, &inW, &sa, 0)) return false;
+  SetHandleInformation(inW, HANDLE_FLAG_INHERIT, 0);   // ours: the child gets inR
+  HANDLE nul = CreateFileA("NUL", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+  STARTUPINFOA si{};
+  si.cb = sizeof(si);
+  si.dwFlags = STARTF_USESTDHANDLES;
+  si.hStdInput = inR;
+  si.hStdOutput = nul ? nul : GetStdHandle(STD_OUTPUT_HANDLE);
+  si.hStdError = nul ? nul : GetStdHandle(STD_ERROR_HANDLE);
+  std::string cmd = quoteArg(exe);
+  for (const std::string& a : args) cmd += " " + quoteArg(a);
+  std::vector<char> mutableCmd(cmd.begin(), cmd.end());
+  mutableCmd.push_back('\0');
+  PROCESS_INFORMATION pi{};
+  const BOOL spawned = CreateProcessA(nullptr, mutableCmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
+                                      nullptr, nullptr, &si, &pi);
+  CloseHandle(inR);
+  if (nul) CloseHandle(nul);
+  if (!spawned) {
+    CloseHandle(inW);
+    return false;
+  }
+  CloseHandle(pi.hThread);
+  pipe.writeHandle = inW;
+  pipe.process = pi.hProcess;
+  pipe.ok = true;
+  return true;
+#else
+  int fds[2];
+  if (::pipe(fds) != 0) return false;
+  std::signal(SIGPIPE, SIG_IGN);   // a dead ffmpeg reads as a failed write
+  const pid_t pid = fork();
+  if (pid == 0) {
+    dup2(fds[0], STDIN_FILENO);
+    const int nul = open("/dev/null", O_WRONLY);
+    if (nul >= 0) {
+      dup2(nul, STDOUT_FILENO);
+      dup2(nul, STDERR_FILENO);
+    }
+    close(fds[0]);
+    close(fds[1]);
+    std::vector<std::string> all{exe};
+    all.insert(all.end(), args.begin(), args.end());
+    std::vector<char*> argv;
+    for (std::string& s : all) argv.push_back(s.data());
+    argv.push_back(nullptr);
+    if (exe.find('/') != std::string::npos)
+      execv(exe.c_str(), argv.data());
+    else
+      execvp(exe.c_str(), argv.data());
+    _exit(127);
+  }
+  close(fds[0]);
+  if (pid < 0) {
+    close(fds[1]);
+    return false;
+  }
+  pipe.writeFd = fds[1];
+  pipe.pid = pid;
+  pipe.ok = true;
+  return true;
+#endif
+}
+
+} // namespace
+
+// Render Animation: a video of the render camera over the whole 3D timeline
+// (every frame, posed and camera-keyed as it goes). MP4 through ffmpeg when
+// one is around (beside the executable or in the PATH), else uncompressed AVI.
+// ffmpeg is external free software (LGPL/GPL; its libx264 and native mpeg4
+// encoders are free software whose licenses permit distribution): it is only
+// invoked as a separate process, never linked nor distributed with the app.
+std::string Model3dView::renderAnimationVideo(const std::string& path)
+{
+  if (m_closing) return "Render Animation: the view is closing";
+  doc::Sprite* spr = m_doc->sprite();
+  const int nf = std::max(1, m_ed.frameCount());   // every frame of the 3D timeline
+  int ms = int(spr->frameDuration(doc::frame_t(0)));
+  if (ms < 1) ms = 83;   // the new-model default (12 fps)
+  const int fpsNum = 1000, fpsDen = ms;
+  const std::string cam = m_ed.renderCameraName();
+
+  int W = 0, H = 0;
+  auto frameAt = [&](int i, std::vector<uint32_t>& px) {
+    const int f = i + 1;
+    std::vector<uint32_t> tex;
+    int tw = 0, th = 0;
+    spriteTexture(f - 1, tex, tw, th);
+    const model3d::Texture t{tex.data(), tw, th};
+    const std::vector<model3d::Editor::MaterialTexture> matPx = materialPixels(f - 1, f);
+    const std::vector<model3d::Texture> matTex = m_ed.materialTextures(matPx);
+    int w = 0, h = 0;
+    std::vector<uint32_t> img = m_ed.renderFrame(f, false, &t, w, h, 0, 0, &matTex);
+    if (w <= 0 || h <= 0) return false;
+    if (i == 0) {
+      W = w;
+      H = h;
+      px = std::move(img);
+      return true;
+    }
+    if (w == W && h == H) {
+      px = std::move(img);
+      return true;
+    }
+    px.assign(size_t(W) * H, 0);   // anchor any other size at the top-left
+    for (int y = 0; y < std::min(h, H); ++y)
+      std::memcpy(&px[size_t(y) * W], &img[size_t(y) * w], size_t(std::min(w, W)) * 4);
+    return true;
+  };
+  {
+    std::vector<uint32_t> first;
+    if (!frameAt(0, first) || W <= 0 || H <= 0) return "Render Animation: nothing was rendered";
+  }
+
+  auto done = [&](const std::string& file, const std::string& kind) {
+    return "Rendered animation video (" + kind + ") " + file + ": " + std::to_string(W) + "x" +
+           std::to_string(H) + ", " + std::to_string(nf) + " frame(s) through " +
+           (cam.empty() ? std::string("the 3D view") : cam);
+  };
+  auto writeFallbackAvi = [&](const std::string& aviPath) {
+    std::string error;
+    if (model3d::writeAvi(aviPath, W, H, fpsNum, fpsDen, nf, frameAt, error))
+      return done(aviPath, "avi, uncompressed (ffmpeg not available)");
+    return "Render Animation failed: " + error;
+  };
+  auto aviPathOf = [&](const std::string& p) {
+    const std::string ext = extOfLower(p);
+    if (ext.empty()) return p + ".avi";
+    return p.substr(0, p.size() - ext.size()) + ".avi";
+  };
+
+  if (extOfLower(path) == ".avi") return writeFallbackAvi(path);
+
+  const std::string sizeArg = std::to_string(W) + "x" + std::to_string(H);
+  const std::string rateArg = std::to_string(fpsNum) + "/" + std::to_string(fpsDen);
+  for (const char* encoder : {"libx264", "mpeg4"}) {
+    for (const std::string& exe : ffmpegCandidates()) {
+      FfmpegPipe pipe;
+      const std::vector<std::string> args = {"-y",          "-hide_banner", "-loglevel", "error",
+                                             "-f",          "rawvideo",     "-pix_fmt",  "rgba",
+                                             "-s",          sizeArg,        "-r",        rateArg,
+                                             "-i",          "-",            "-an",       "-vf",
+                                             "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v",     encoder,
+                                             "-pix_fmt",    "yuv420p",      "-movflags", "+faststart",
+                                             path};
+      if (!startFfmpeg(exe, args, pipe)) continue;
+      std::vector<uint32_t> px;
+      bool wrote = true;
+      for (int i = 0; i < nf && wrote; ++i)
+        wrote = frameAt(i, px) && pipe.writeAll(px.data(), size_t(W) * H * 4);
+      if (wrote && pipe.finish())
+        return done(path, std::string("mp4, ") + encoder);
+      pipe.abandon();
+      std::remove(path.c_str());   // a partial file from the failed attempt
+    }
+  }
+  return writeFallbackAvi(aviPathOf(path));
+}
+
 void Model3dView::renderTo(const std::string& mode)
 {
   if (m_closing) return;
+  if (mode == "animation") {
+    // the whole 3D timeline as a video through the render camera
+    if (!App::instance() || !App::instance()->isGui()) {
+      m_ed.say("Render Animation: it saves a video file (scripts: renderanim|<path>)");
+      return;
+    }
+    std::string name = m_doc->name();
+    const size_t dot = name.rfind('.');
+    if (dot != std::string::npos && dot > 0) name = name.substr(0, dot);
+    const std::string cam = m_ed.renderCameraName();
+    name += "-" + (cam.empty() ? std::string("view") : cam) + ".mp4";
+    std::string path = app::show_file_selector(app::m3d::tr("Render Animation"), name, "mp4,avi",
+                                                FileSelectorType::Save);
+    if (path.empty()) return;
+    if (extOfLower(path).empty()) path += ".mp4";
+    m_ed.say(renderAnimationVideo(path));
+    invalidate();
+    return;
+  }
   doc::Sprite* spr = m_doc->sprite();
   const int nf = std::max(1, int(spr->totalFrames()));
   const bool current = mode == "image";
@@ -848,6 +1261,7 @@ void Model3dView::onWorkspaceViewSelected()
 void Model3dView::onWorkspaceViewSelectedImpl()
 {
   requestFocus();
+  adoptPanels();   // the open panels come with the focus to this project
   syncModel();
   syncTexture(false);
   syncMaterialBoundView();

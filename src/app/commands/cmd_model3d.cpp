@@ -27,6 +27,8 @@
 #include "app/modules/palettes.h"
 #include "app/transaction.h"
 #include "app/ui/model3d_i18n.h"
+#include "app/ui/model3d_camera_view.h"
+#include "app/ui/model3d_outliner_view.h"
 #include "app/ui/model3d_uv_view.h"
 #include "app/ui_context.h"
 #include "app/script/api/storage_internal.h"
@@ -1082,6 +1084,30 @@ protected:
         std::printf("texprobe %s\n", out.c_str());
         std::fflush(stdout);
         script::setStorage(JSON::Value(out), "texprobe", script::defaultStorageDomain());
+        return;
+      }
+      // panelprobe: the panels the active model view owns, for tests:
+      // storage.get("panelprobe") = "<uv>,<outliner>,<camera>" (1: open, owned by this view)
+      if (m_action == "panelprobe") {
+        std::string out = "0,0,0";
+        if (view) {
+          auto own = [](auto* panel, Model3dView* v) { return panel && panel->owner() == v ? 1 : 0; };
+          out = std::to_string(own(view->uvView(), view)) + "," +
+                std::to_string(own(view->outlinerView(), view)) + "," +
+                std::to_string(own(view->cameraView(), view));
+        }
+        std::printf("panelprobe %s\n", out.c_str());
+        std::fflush(stdout);
+        script::setStorage(JSON::Value(out), "panelprobe", script::defaultStorageDomain());
+        return;
+      }
+      // renderanim|<path>: Render Animation to a video file (for tests; the button asks)
+      if (m_action.rfind("renderanim|", 0) == 0) {
+        const std::string out = view ? view->renderAnimationVideo(m_action.substr(11))
+                                     : "Render Animation: no 3D view";
+        std::printf("renderanim %s\n", out.c_str());
+        std::fflush(stdout);
+        script::setStorage(JSON::Value(out), "renderanim", script::defaultStorageDomain());
         return;
       }
       // uvlayer:<name>: the layer UV Editing shows (uvlayer: alone, all of them)

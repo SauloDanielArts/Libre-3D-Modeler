@@ -74,6 +74,9 @@ A visão 3D abre numa aba ao lado do editor do sprite.
   a grade de snap pode ser maior ou menor ou ter um tamanho escolhido. O piso à frente de um modelo
   (um modelo que passa abaixo do chão) é desenhado por cima dele, e o modelo fica "dentro" do piso.
 - As opções da vista ficam salvas nas preferências.
+- **Os painéis abertos seguem o foco**: ao trocar para outro modelo 3D, os painéis abertos de UV
+  Editing, Outliner e Camera Preview passam para ele (os mesmos painéis, novo modelo), então
+  mostram sempre o projeto em foco.
 
 ## 4. Seleção
 
@@ -459,7 +462,11 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
 - **Camera View** (Numpad 0) com moldura, nome, resolução e passepartout.
   **Ctrl+Numpad 0** torna a câmera selecionada a ativa; **Ctrl+Alt+Numpad 0** alinha a ativa à vista.
 - **Lock Camera to View**: navegar na Camera View move a câmera.
-- **Keyframes de câmera** (I / Alt+I): posição, rotação e lente, com transição suave.
+- **Keyframes de câmera** (I / Alt+I): posição, rotação, lente, tipo (perspectiva/ortográfica) e
+  clips, com transição suave. Com o Auto Keying ligado, mover a câmera (inclusive os campos do
+  painel) a chaveia sozinha.
+- **Câmeras no Pose Mode**: um clique também seleciona a câmera lá, e sem nada posando o gizmo e
+  o G / R / S são dela (ossos/objetos posando ficam com eles); o I chaveia a câmera junto do pose.
 - **Render Region**: Ctrl+B marca, Ctrl+Alt+B apaga; recortar ou não a imagem.
 - **Camera Preview** (**Ver > 3D Camera Preview** ou aba View): painel à direita com **Capture
   Image** e **Render Animation**, o tamanho da saída, a **lista das câmeras da cena** (um clique
@@ -470,9 +477,13 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   1080x2400, tablet 2048x1536) e redes sociais (1080x1080, 1080x1350), ou o tamanho do sprite.
 - **Ver > Duplicate View** abre uma segunda visão 3D do mesmo modelo, com a mesma vista; as duas
   acompanham todas as edições.
-- **Render** para um sprite novo: a imagem do quadro atual, a animação inteira ou só os quadros
-  com keyframes, na resolução da saída, com a posição e a lente da câmera em cada quadro e a
-  duração dos quadros do sprite.
+- **Render** para um sprite novo: a imagem do quadro atual ou só os quadros com keyframes.
+  O **Render Animation** grava um **vídeo** da timeline inteira pela câmera do render (cada quadro
+  posado como vai, na cadência do sprite): MP4 quando há ffmpeg ao lado do programa ou no PATH,
+  senão um AVI sem compressão gravado pelo próprio programa — na resolução da saída, com posição
+  e lente da câmera em cada quadro. O FFmpeg é software livre (LGPL/GPL, e seus encoders
+  libx264/mpeg4 são software livre com licença que permite a distribuição); o programa apenas o
+  chama como processo externo e não o distribui.
 - **Render Turntable** (aba View > Output): uma órbita completa de 24 quadros em volta do modelo
   (15° por quadro), com o enquadramento da vista atual, num sprite novo — a pose do quadro atual.
 

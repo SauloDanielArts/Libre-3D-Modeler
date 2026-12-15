@@ -96,5 +96,17 @@ OUT16=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --sc
 echo "$OUT16" | grep -E '^(ok|FAILED) |^done'
 echo "$OUT16" | grep -q '^done' && ! echo "$OUT16" | grep -q '^FAILED' || OUT="$OUT
 FAILED close fresh model"
+# the open panels (UV Editing, Outliner, Camera Preview) follow the focus to the new model
+OUT17=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_panels_follow.js" 2>&1)
+echo "$OUT17" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT17" | grep -q '^done' && ! echo "$OUT17" | grep -q '^FAILED' || OUT="$OUT
+FAILED panels follow focus"
+# Render Animation records a video of the whole timeline (mp4 via ffmpeg, else avi)
+TMPD5=$(mktemp -d)
+OUT18=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --set "out=$TMPD5" --script "$HERE/app_render_video.js" 2>&1)
+echo "$OUT18" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT18" | grep -q '^done' && ! echo "$OUT18" | grep -q '^FAILED' || OUT="$OUT
+FAILED render animation video"
+rm -rf "$TMPD5"
 echo "$OUT" | grep -q '^done' && ! echo "$OUT" | grep -q '^FAILED' && echo "PASSED" && exit 0
 echo "FAILED"; exit 1

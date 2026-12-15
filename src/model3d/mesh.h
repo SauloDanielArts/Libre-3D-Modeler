@@ -65,6 +65,8 @@ struct CameraKey {
   int frame = 1;
   double yaw = 0, pitch = 0, roll = 0, dist = 5, lens = 50;
   double shiftX = 0, shiftY = 0;
+  bool ortho = false;
+  double clipStart = -1, clipEnd = -1;   // < 0: the ones of the view
   Vec3 pos{{0, 0, 0}};
 };
 

@@ -71,6 +71,8 @@ void Editor::selectCamera(int i)
     m_selArm = false;
     m_selF.clear();
     m_selV.clear();
+    m_selBones.clear();   // the camera is the selection (Pose Mode posing lets go)
+    m_joints.clear();
     updateSelectionForObjects();
   }
   m_dirty = true;
@@ -233,7 +235,8 @@ void Editor::cameraInsertKey()
   }
   Camera& c = camModel().cameras[m_selCam - 1];
   putCameraKey(c, m_frame);
-  say("Keyframe of " + c.name + " at frame " + std::to_string(m_frame) + " (location, rotation, lens)");
+  say("Keyframe of " + c.name + " at frame " + std::to_string(m_frame) +
+      " (location, rotation, lens, type, clips)");
   changed("Camera Keyframe");
 }
 
@@ -327,7 +330,9 @@ void Editor::cameraAfterEvent()
 
 std::optional<Axes> Editor::cameraAxesFor(Orientation o) const
 {
-  if (!m_objMode || m_animMode != AnimMode::None) return std::nullopt;
+  // Pose Mode too: with no bones/objects posing (see cameraGizmoCenter), the
+  // camera transforms like an object there
+  if (!m_objMode || (m_animMode != AnimMode::None && m_animMode != AnimMode::Pose)) return std::nullopt;
   const int i = m_cd.on ? m_cd.i : m_selCam;
   if (i < 1 || i > int(model().cameras.size()) || (m_cd.on && m_cd.region)) return std::nullopt;
   if (o == Orientation::Parent) return kGlobalAxes;   // cameras have no parent
@@ -345,8 +350,10 @@ bool Editor::cameraGizmoCenter(Vec3& c) const
     c = m_cd.gzC;
     return true;
   }
-  if (!m_selCam || m_selCam > int(model().cameras.size()) || !m_objMode || m_animMode != AnimMode::None ||
-      m_camView == m_selCam)
+  // in Pose Mode the gizmo belongs to the camera only with nothing posing
+  const bool poseCam = m_animMode == AnimMode::Pose && owners().empty();
+  if (!m_selCam || m_selCam > int(model().cameras.size()) || !m_objMode ||
+      (m_animMode != AnimMode::None && !poseCam) || m_camView == m_selCam)
     return false;
   c = cameraPosition(model().cameras[m_selCam - 1]);
   return true;
@@ -624,7 +631,8 @@ bool Editor::cameraMouseDown(const MouseEvent& ev)
     m_cd = d;
     return true;
   }
-  if (!m_objMode || m_animMode != AnimMode::None || tool != ToolAction::Model) return false;
+  if (!m_objMode || (m_animMode != AnimMode::None && m_animMode != AnimMode::Pose) || tool != ToolAction::Model)
+    return false;
   if (const int i = pickCamera(ev.x, ev.y)) {
     if (m_drag.type != DragType::None) return false;
     selectCamera(i);
@@ -700,7 +708,10 @@ bool Editor::cameraKeyDown(const KeyEvent& ev)
   }
   // the numpad views leave Camera View keeping the view
   if (m_camView && (k == "1" || k == "3" || k == "7" || k == "9")) exitCameraView(false);
-  if (m_selCam && m_selCam <= int(model().cameras.size()) && m_objMode && m_animMode == AnimMode::None && !ctrl) {
+  // Pose Mode too, but only as the selection: with bones/objects posing, G/R/S
+  // and I are theirs (and never mid pose drag)
+  if (m_selCam && m_selCam <= int(model().cameras.size()) && m_objMode && !m_ad.on && !ctrl &&
+      (m_animMode == AnimMode::None || (m_animMode == AnimMode::Pose && owners().empty()))) {
     if ((k == "g" || k == "r" || k == "s") && !shift && !alt) {
       startCameraTransform(k == "g" ? 0 : k == "r" ? 1 : 2);
       return true;
@@ -1020,6 +1031,7 @@ void Editor::cameraSideSet(const std::string& id, int i, double v)
 {
   if (!(v == v)) return;
   std::string label = "Camera";
+  bool camEdited = false;   // a camera field changed: Auto Keying keys it below
   if (id == "outW" || id == "outH") {
     Mesh& m = camModel();
     m.hasRender = true;
@@ -1060,8 +1072,11 @@ void Editor::cameraSideSet(const std::string& id, int i, double v)
     else if (id == "clipEnd") c.clipEnd = std::max(1e-3, v);
     else if (id == "size") c.size = std::max(0.01, v);
     else return;
+    camEdited = true;
     if (m_camView == m_selCam) applyCameraToView(c);
   }
+  if (autoKey && camEdited && m_selCam >= 1 && m_selCam <= int(camModel().cameras.size()))
+    putCameraKey(camModel().cameras[m_selCam - 1], m_frame);
   m_dirty = true;
   if (m_sideEditing)
     m_sideLabel = label;

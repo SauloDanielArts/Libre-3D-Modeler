@@ -87,6 +87,7 @@ namespace app {
     // renders what the camera sees into a new sprite: "image" (the current
     // frame), "animation" (every frame) or "keyframes" (the keyed frames)
     void renderTo(const std::string& mode);
+    std::string renderAnimationVideo(const std::string& path);   // mp4 via ffmpeg, else avi
     // the texture of the 3D view (the sprite at the current frame)
     model3d::Texture texture() const { return {m_tex.data(), m_texW, m_texH}; }
     void showMenu(const std::string& menu, const gfx::Point& screenPos);
@@ -96,6 +97,9 @@ namespace app {
     void prepareInput() { updateTool(); }
     void dragChanged();
     Model3dUvView* uvView() const { return m_uvView; }
+    Model3dOutlinerView* outlinerView() const { return m_olView; }
+    Model3dCameraView* cameraView() const { return m_camView; }
+    void adoptPanels();   // open panels of other 3D views come to this one (focus)
     // after a change in one of the views: both are drawn again
     void viewsChanged();
     static model3d::KeyEvent keyEventOf(const ui::KeyMessage* msg);

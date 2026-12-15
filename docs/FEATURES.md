@@ -209,8 +209,9 @@ The 3D view opens in a tab next to the sprite editor.
     selected faces in orange). Every tool works as in the sprite editor: pencil, eraser, line,
     curve, rectangle, ellipse, contour, polygon, spray, blur, jumble, paint bucket, eyedropper,
     selections, move, text, symmetry, the brushes and inks, zoom, scroll and the timeline. Each
-    stroke is one undo step and the 3D view shows it while it is drawn. The mode is remembered.
-    Once the panel is clicked its 2D editor takes the keyboard: the tools' shortcuts (B, E, G, U,
+    stroke is one undo step and the 3D view shows it while it is drawn. The panel always opens
+    in UV mode: only the **Mode** button switches to Paint. Once the panel is clicked its 2D
+    editor takes the keyboard: the tools' shortcuts (B, E, G, U,
     L...), Alt, Shift, Space, the arrows and Enter work as in the sprite tab (the UV keys only in
     UV mode). A layer with the eye off is hidden here too and is not painted (as in the 3D view);
     the texture sprite keeps the palette the program shows (never one made from its art, which

@@ -74,5 +74,10 @@ else
 FAILED material maps"
 fi
 rm -rf "$TMPD3"
+# the UV panel stays in UV mode unless its Mode button (or uvmode action) switches it
+OUT13=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_uv_mode.js" 2>&1)
+echo "$OUT13" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT13" | grep -q '^done' && ! echo "$OUT13" | grep -q '^FAILED' || OUT="$OUT
+FAILED uv mode persistence"
 echo "$OUT" | grep -q '^done' && ! echo "$OUT" | grep -q '^FAILED' && echo "PASSED" && exit 0
 echo "FAILED"; exit 1

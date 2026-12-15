@@ -52,7 +52,7 @@ Model3dUvView::Model3dUvView(Model3dView* owner)
 {
   setFocusStop(true);
   setExpansive(true);
-  if (get_config_bool("Model3D", "UvPaintMode", false)) setPaintMode(true);
+  // the panel always opens in UV mode: Paint is entered only through the Mode button
 }
 
 Model3dUvView::~Model3dUvView()
@@ -98,7 +98,6 @@ void Model3dUvView::dropDocView()
 void Model3dUvView::setPaintMode(bool on)
 {
   if (on == paintMode() || !m_owner) return;
-  set_config_bool("Model3D", "UvPaintMode", on);
   m_paintOn = on;
   if (!on) {
     dropDocView();

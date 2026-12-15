@@ -396,7 +396,8 @@ Model3dView::Model3dView(Document* document)
     const auto& mats = m_ed.model().materials;
     if (mat < 1 || mat > int(mats.size())) return;
     const model3d::Material& mt = mats[size_t(mat - 1)];
-    if (m_uvView && !m_uvView->paintMode()) m_uvView->setPaintMode(true);
+    // (the UV panel's mode is only changed by its Mode button: picking or
+    //  assigning a material follows it without switching UV <-> Paint)
     // Bind 2D timeline/editor to this material's sprite (without opening a tab).
     syncMaterialBoundView();
     if (!mt.sprite.empty()) {

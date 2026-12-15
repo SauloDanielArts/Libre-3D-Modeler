@@ -220,7 +220,8 @@ A visão 3D abre numa aba ao lado do editor do sprite.
     sprites: lápis, borracha, linha, curva, retângulo, elipse, contorno, polígono, spray, blur,
     jumble, balde, conta-gotas, seleções, mover, texto, simetria, pincéis e tintas, zoom, rolagem
     e a timeline. Cada traço é um passo de desfazer e a visão 3D mostra o traço enquanto ele é
-    desenhado. O modo fica lembrado. Depois de um clique no painel, o editor 2D recebe o teclado:
+    desenhado. O painel abre sempre no modo UV: só o botão **Mode** troca para Paint. Depois de
+    um clique no painel, o editor 2D recebe o teclado:
     os atalhos das ferramentas (B, E, G, U, L...), Alt, Shift, Espaço, as setas e Enter funcionam
     como na aba do sprite (as teclas de UV só no modo UV). Uma layer com o olho desligado também
     fica oculta aqui e não é pintada (como na visão 3D); o sprite de textura mantém a paleta que o

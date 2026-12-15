@@ -2063,6 +2063,8 @@ bool Model3dView::onProcessMessage(Message* msg)
           viewsChanged();
           return true;
         }
+        m_primEditId.clear();
+        m_primEditText.clear();
         m_ed.deactivatePrimAdjust();   // a click elsewhere ends the adjust panel
       }
       if (!m_ed.dragging() && mm->left() && m_ed.sideContains(p.x, p.y)) {
@@ -2213,7 +2215,45 @@ bool Model3dView::onProcessMessage(Message* msg)
         invalidate();
         return true;
       }
+      if (!m_primEditId.empty()) {
+        // typing a value into the floating panel: Enter applies it, Esc cancels the edit
+        if (e.key == "enter") {
+          const std::string id = m_primEditId;
+          const double v = std::atof(m_primEditText.c_str());
+          m_primEditId.clear();
+          m_primEditText.clear();
+          model3d::PrimitiveParams next = m_ed.primParams();
+          applyPrimField(id, v, next);
+          m_ed.adjustPrimitive(next);
+          invalidate();
+          return true;
+        }
+        if (e.key == "escape") {
+          m_primEditId.clear();
+          m_primEditText.clear();
+          invalidate();
+          return true;
+        }
+        if (e.key == "backspace") {
+          if (!m_primEditText.empty()) m_primEditText.pop_back();
+          m_primEditFresh = false;
+          invalidate();
+          return true;
+        }
+        if (e.key.size() == 1 && (std::isdigit((unsigned char)e.key[0]) || e.key == "." || e.key == "-")) {
+          if (m_primEditFresh) {
+            m_primEditText.clear();
+            m_primEditFresh = false;
+          }
+          if (!(e.key == "." && m_primEditText.find('.') != std::string::npos))
+            m_primEditText += e.key;
+          invalidate();
+          return true;
+        }
+      }
       if (e.key == "escape" && m_ed.primAdjustActive() && !m_ed.dragging()) {
+        m_primEditId.clear();
+        m_primEditText.clear();
         m_ed.deactivatePrimAdjust();
         invalidate();
         return true;
@@ -3168,14 +3208,27 @@ void Model3dView::drawPrimPanel(Graphics* g, const gfx::Rect& rc)
   drawStr(title, text, x + pad, y, titleH);
   m_primCloseRc = gfx::Rect(x + pw - titleH, y, titleH, titleH);
   drawStr("x", dim, m_primCloseRc.x + (titleH - 8 * scale) / 2, y, titleH);
+  const gfx::Color field = gfx::rgba(80, 80, 90), on = gfx::rgba(71, 114, 179);
   int ry = y + titleH;
   for (const PrimField& f : fields) {
     const gfx::Rect row(x + pad / 2, ry, pw - pad, rowH);
     drawStr(app::m3d::tr(f.label), dim, row.x + pad / 2, ry, rowH);
-    const std::string val = primValueText(f.value, f.integer);
-    const int vw = font() ? font()->textLength(val) : int(val.size()) * 6;
-    drawStr(val, text, row.x + row.w - pad / 2 - vw, ry, rowH);
-    m_primRows.push_back({f.id, row});
+    // the value in a field box, like the sidebar numbers; the edited one is highlighted
+    const int fw = std::max(56 * scale, pw / 3);
+    const gfx::Rect fr(row.x + row.w - fw, ry + 2 * scale, fw - pad / 2, rowH - 4 * scale);
+    const bool editing = (f.id == m_primEditId);
+    g->fillRect(editing ? on : field, fr);
+    if (editing) {
+      const std::string shown = m_primEditText + "_";
+      const int vw = font() ? font()->textLength(shown) : int(shown.size()) * 6;
+      drawStr(shown, text, fr.x + std::max(2 * scale, fr.w - pad / 2 - vw), fr.y, fr.h);
+    }
+    else {
+      const std::string val = primValueText(f.value, f.integer);
+      const int vw = font() ? font()->textLength(val) : int(val.size()) * 6;
+      drawStr(val, text, fr.x + std::max(2 * scale, fr.w - pad / 2 - vw), fr.y, fr.h);
+    }
+    m_primRows.push_back({f.id, row, fr});
     ry += rowH;
   }
 }
@@ -3184,26 +3237,23 @@ bool Model3dView::primPanelMouseDown(const gfx::Point& p)
 {
   if (!m_primPanelRc.contains(p)) return false;
   if (m_primCloseRc.contains(p)) {
+    m_primEditId.clear();
+    m_primEditText.clear();
     m_ed.deactivatePrimAdjust();
     invalidate();
     return true;
   }
   for (const PrimRow& row : m_primRows) {
     if (!row.rc.contains(p)) continue;
+    // edit the value right here in the panel (no secondary dialog)
     const model3d::PrimitiveParams pr = m_ed.primParams();
     const std::vector<PrimField> fields = primFields(m_ed.primKind(), pr);
-    const PrimField* field = nullptr;
     for (const PrimField& f : fields)
-      if (f.id == row.id) field = &f;
-    if (!field) return true;
-    std::string value = primValueText(field->value, field->integer);
-    const std::string title = app::m3d::tr("Add") + " " +
-                              app::m3d::tr(model3d::primitiveName(m_ed.primKind()));
-    if (askTextDialog(title, app::m3d::tr(field->label), value)) {
-      model3d::PrimitiveParams next = pr;
-      applyPrimField(field->id, std::atof(value.c_str()), next);
-      m_ed.adjustPrimitive(next);
-    }
+      if (f.id == row.id) {
+        m_primEditId = f.id;
+        m_primEditText = primValueText(f.value, f.integer);
+        m_primEditFresh = true;
+      }
     requestFocus();
     invalidate();
     return true;

@@ -198,9 +198,11 @@ namespace app {
     int m_ticks = 0;
     int m_playMs = 0;                      // time on the current frame while playing
     std::string m_hotButton;    // the bar button under the mouse
-    struct PrimRow { std::string id; gfx::Rect rc; };
+    struct PrimRow { std::string id; gfx::Rect rc, fieldRc; };
     std::vector<PrimRow> m_primRows;
     gfx::Rect m_primPanelRc, m_primCloseRc;
+    std::string m_primEditId, m_primEditText;   // the value being typed in the panel ("" = none)
+    bool m_primEditFresh = false;               // the next typed char replaces the text
     int m_hotSince = 0;
     int m_msgSerial = 0;        // the last editor message sent to the program's status bar
     std::string m_lastStatus;   // the state of the view last shown in the status bar

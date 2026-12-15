@@ -577,6 +577,9 @@ void Model3dView::closePanels()
     m_camView = nullptr;
     v->ownerClosed();
   }
+  // the hidden material editor goes with the panels: leaving it alive would
+  // outlive its texture document when the documents are destroyed (crash at exit)
+  dropMatBoundView(false);
 }
 
 void Model3dView::toggleCameraView()
@@ -738,6 +741,16 @@ Model3dView::~Model3dView()
 {
   unwatchPixels();
   closePanels();
+  if (m_boundView && UIContext::instance()) {
+    UIContext* ctx = UIContext::instance();
+    const bool docAlive = m_doc &&
+                          std::find(ctx->documents().begin(), ctx->documents().end(), m_doc) != ctx->documents().end();
+    if (docAlive) {
+      if (ctx->activeView() == m_boundView) ctx->setActiveView(nullptr);
+      delete m_boundView;
+    }
+    m_boundView = nullptr;
+  }
   saveSettings();
   m_timer.stop();
   UIContext::instance()->documents().removeObserver(this);
@@ -1070,16 +1083,21 @@ void Model3dView::dropMatBoundView(bool destroyDoc)
   m_matBoundView = nullptr;
   m_matBoundKey.clear();
   app::Document* td = dv->document();
-  if (td && td->textureOwner() == m_doc) {
+  UIContext* ctx = UIContext::instance();
+  auto alive = [&](app::Document* d) {
+    return d && ctx && std::find(ctx->documents().begin(), ctx->documents().end(), d) != ctx->documents().end();
+  };
+  if (!alive(td)) return;   // both already gone: leaking the view beats touching freed documents
+  if (alive(m_doc) && td->textureOwner() == m_doc) {
     m3dtex::flush(td);
     // move the program's active editor off it first (timeline/preview keep its Editor,
     // which would dangle after the delete)
-    if (DocumentView* mv = m_boundView ? m_boundView : UIContext::instance()->getFirstDocumentView(m_doc))
-      UIContext::instance()->setActiveView(mv);
+    if (DocumentView* mv = m_boundView ? m_boundView : ctx->getFirstDocumentView(m_doc))
+      ctx->setActiveView(mv);
     delete dv;
     if (destroyDoc) {
       try {
-        DocumentDestroyer(UIContext::instance(), td, 500).destroyDocument();
+        DocumentDestroyer(ctx, td, 500).destroyDocument();
       }
       catch (...) {
       }

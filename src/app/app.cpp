@@ -18,6 +18,7 @@
 #include "app/commands/commands.h"
 #include "app/commands/params.h"
 #include "app/console.h"
+#include "app/crash_log.h"
 #include "app/crash/data_recovery.h"
 #include "app/document_exporter.h"
 #include "app/document_undo.h"
@@ -807,6 +808,7 @@ App::~App()
     m_instance = nullptr;
   }
   catch (const std::exception& e) {
+    dumpCrashLog(e.what());
     she::error_message(e.what());
 
     // no re-throw

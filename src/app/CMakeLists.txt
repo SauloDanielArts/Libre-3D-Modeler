@@ -94,6 +94,7 @@ set(file_formats
 
 add_library(app-lib
   app.cpp
+  crash_log.cpp
   app_brushes.cpp
   app_menus.cpp
   app_options.cpp

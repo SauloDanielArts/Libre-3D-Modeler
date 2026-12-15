@@ -12,6 +12,7 @@
 #include "app/app.h"
 #include "app/app_options.h"
 #include "app/console.h"
+#include "app/crash_log.h"
 #include "app/resource_finder.h"
 #include "app/send_crash.h"
 #include "base/exception.h"
@@ -23,6 +24,7 @@
 #include "she/system.h"
 
 #include <clocale>
+#include <exception>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
@@ -60,6 +62,13 @@ int app_main(int argc, char* argv[])
   std::setlocale(LC_ALL, "en-US");
   ASSERT(std::strtod("10.32", nullptr) == 10.32);
 
+  // Last-resort crash report (uncaught exceptions / terminate): keeps the
+  // stack frame RVAs so the failure can be located with addr2line.
+  std::set_terminate([] {
+    dumpCrashLog("std::terminate (uncaught exception)");
+    std::abort();
+  });
+
   // Initialize the random seed.
   std::srand(static_cast<unsigned int>(std::time(nullptr)));
 
@@ -92,6 +101,7 @@ int app_main(int argc, char* argv[])
 	app.run();
 	return 0;
       } catch (std::exception& e) {
+	dumpCrashLog(e.what());
 	std::cerr << e.what() << '\n';
 	she::error_message(e.what());
 	return 1;
@@ -99,6 +109,7 @@ int app_main(int argc, char* argv[])
     });
   }
   catch (std::exception& e) {
+    dumpCrashLog(e.what());
     std::cerr << e.what() << '\n';
     she::error_message(e.what());
     return 1;

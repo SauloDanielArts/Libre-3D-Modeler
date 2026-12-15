@@ -828,10 +828,9 @@ void Model3dView::onWorkspaceViewSelected()
 
 bool Model3dView::onCloseView(Workspace* workspace, bool quitting)
 {
+  // Ask first, tear down after (as DocumentView does): cancelling the close must
+  // leave this view fully working (timer, panels and observers intact).
   m_closing = true;
-  m_timer.stop();
-  unwatchPixels();
-  closePanels();   // before the document goes away
 
   // The model's sprite has no 2D tab: this view owns its lifecycle. Ask to save and
   // destroy the document here, as DocumentView does. Otherwise the document stays
@@ -875,7 +874,12 @@ bool Model3dView::onCloseView(Workspace* workspace, bool quitting)
       return false;
     }
 
+    m_timer.stop();
+    unwatchPixels();
+    closePanels();   // before the document goes away
     dropMatBoundView(true);
+    if (UIContext::instance()->activeView() == m_boundView)
+      UIContext::instance()->setActiveView(nullptr);
     delete m_boundView;
     m_boundView = nullptr;
     auto& docs = UIContext::instance()->documents();
@@ -891,7 +895,12 @@ bool Model3dView::onCloseView(Workspace* workspace, bool quitting)
   }
   else {
     // A normal DocumentView tab owns the document lifecycle.
+    m_timer.stop();
+    unwatchPixels();
+    closePanels();
     dropMatBoundView(true);
+    if (UIContext::instance()->activeView() == m_boundView)
+      UIContext::instance()->setActiveView(nullptr);
     delete m_boundView;
     m_boundView = nullptr;
   }
@@ -1089,6 +1098,8 @@ void Model3dView::close()
   closePanels();
   dropMatBoundView(false);
   // the model's 2D editor has no tab: it goes with this view, not with the document
+  if (UIContext::instance()->activeView() == m_boundView)
+    UIContext::instance()->setActiveView(nullptr);
   delete m_boundView;
   m_boundView = nullptr;
   if (MainWindow* win = App::instance()->mainWindow())

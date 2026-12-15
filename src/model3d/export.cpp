@@ -777,7 +777,10 @@ void writeFbxNode(std::string& out, const FbxOut& n)
   out += n.name;
   out += n.props;
   for (const FbxOut& k : n.kids) writeFbxNode(out, k);
-  if (!n.kids.empty() || n.count == 0) out.append(13, '\0');
+  // the FBX SDK needs the end-of-block record on the animation stacks and layers
+  // even without children, else it drops every animation (Blender does the same)
+  const bool alwaysBlock = n.name == "AnimationStack" || n.name == "AnimationLayer";
+  if (!n.kids.empty() || n.count == 0 || alwaysBlock) out.append(13, '\0');
   const uint32_t end = uint32_t(out.size());
   std::memcpy(&out[start], &end, 4);
 }
@@ -810,7 +813,8 @@ constexpr long long kFbxSecond = 46186158000LL;
 
 class FbxWriter {
 public:
-  FbxWriter(const Mesh& m, const ExportOptions& o, const std::string& stem) : m_m(m), m_o(o), m_stem(stem) { }
+  // dir: the folder of the model (ends with a slash, or empty)
+  FbxWriter(const Mesh& m, const ExportOptions& o, const std::string& dir) : m_m(m), m_o(o), m_dir(dir) { }
 
   std::string write()
   {
@@ -878,7 +882,9 @@ public:
       FbxOut& tp = t.add("Properties70");
       pInt(tp, "UseMaterial", 1);
       t.add("Media").str(fbxName(file, "Video"));
-      t.add("FileName").str(file);
+      // the full path and the name, as Blender writes them: the importers that miss the
+      // file next to the model then take the embedded copy (Content)
+      t.add("FileName").str(m_dir + file);
       t.add("RelativeFilename").str(file);
       t.add("ModelUVTranslation").f64(0).f64(0);
       t.add("ModelUVScaling").f64(1).f64(1);
@@ -887,9 +893,10 @@ public:
       FbxOut& v = objects.add("Video").i64(vidId).str(fbxName(file, "Video")).str("Clip");
       v.add("Type").str("Clip");
       FbxOut& vp = v.add("Properties70");
-      pStr(vp, "Path", "KString", "XRefUrl", file);
+      pStr(vp, "Path", "KString", "XRefUrl", m_dir + file);
+      pStr(vp, "RelPath", "KString", "XRefUrl", file);
       v.add("UseMipMap").i32(0);
-      v.add("Filename").str(file);
+      v.add("Filename").str(m_dir + file);
       v.add("RelativeFilename").str(file);
       if (!png.empty()) v.add("Content").raw(std::string(png.begin(), png.end()));
       count("Texture");
@@ -1219,8 +1226,17 @@ public:
     for (const auto& kv : m_counts) d.add("ObjectType").str(kv.first).add("Count").i32(kv.second);
     root.kids.push_back(objects);
     root.kids.push_back(conns);
+    // one take per action: importers (Unity, Sketchfab) make their clips from these
     FbxOut& takes = root.add("Takes");
     takes.add("Current").str("");
+    if (m_o.animation)
+      for (const Baked& b : baked) {
+        const long long stop = (long long)((b.frames - 1) / std::max(1.0, m_o.fps) * kFbxSecond);
+        FbxOut& take = takes.add("Take").str(b.name);
+        take.add("FileName").str(b.name + ".tak");
+        take.add("LocalTime").i64(0).i64(stop);
+        take.add("ReferenceTime").i64(0).i64(stop);
+      }
 
     std::string out = std::string("Kaydara FBX Binary  ", 20);
     out += '\0';
@@ -1274,7 +1290,7 @@ private:
   const Mesh& m_m;
   const ExportOptions& m_o;
   OutMats m_out;
-  std::string m_stem;
+  std::string m_dir;
   long long m_nextId = 1000000;
   std::map<std::string, int> m_counts;
   FbxOut m_objects, m_conns;
@@ -1380,10 +1396,12 @@ std::string toDAE(const Mesh& m, const ExportOptions& o)
     std::vector<int> local(m.verts.size(), -1), back;
     struct Part { std::string vcount, p; int npoly = 0; };
     std::map<int, Part> parts;   // by material written
-    std::string uvs;
+    std::string uvs, normals;
     int nuv = 0;
     auto poly = [&](Part& part, const Face& f, bool rev) {
       const size_t k = f.v.size();
+      const Vec3 n = faceNormal(m, f);
+      const double sign = rev ? -1 : 1;
       part.vcount += std::to_string(k) + " ";
       for (size_t i = 0; i < k; ++i) {
         const size_t c = rev ? k - 1 - i : i;
@@ -1394,6 +1412,8 @@ std::string toDAE(const Mesh& m, const ExportOptions& o)
         }
         const UV t = c < f.uv.size() ? f.uv[c] : UV();
         uvs += num(t.u / std::max(1, o.tw)) + " " + num(1 - t.v / std::max(1, o.th)) + " ";
+        // a flat normal per corner: it shares the index (and offset) of the UV
+        normals += num(sign * n[0]) + " " + num(sign * n[1]) + " " + num(sign * n[2]) + " ";
         part.p += std::to_string(l) + " " + std::to_string(nuv++) + " ";
       }
       ++part.npoly;
@@ -1416,12 +1436,17 @@ std::string toDAE(const Mesh& m, const ExportOptions& o)
       << uvs << "</float_array><technique_common><accessor source=\"#" << gid << "-uv-array\" count=\"" << nuv
       << "\" stride=\"2\"><param name=\"S\" type=\"float\"/><param name=\"T\" type=\"float\"/></accessor>"
          "</technique_common></source>\n"
+      << "      <source id=\"" << gid << "-nrm\"><float_array id=\"" << gid << "-nrm-array\" count=\"" << nuv * 3 << "\">"
+      << normals << "</float_array><technique_common><accessor source=\"#" << gid << "-nrm-array\" count=\"" << nuv
+      << "\" stride=\"3\"><param name=\"X\" type=\"float\"/><param name=\"Y\" type=\"float\"/>"
+         "<param name=\"Z\" type=\"float\"/></accessor></technique_common></source>\n"
       << "      <vertices id=\"" << gid << "-vtx\"><input semantic=\"POSITION\" source=\"#" << gid << "-pos\"/></vertices>\n";
     for (const auto& pk : parts) {
       if (o.materials) usedBy[id].push_back(pk.first);
       x << "      <polylist count=\"" << pk.second.npoly << "\""
         << (o.materials ? " material=\"" + matId(pk.first) + "\"" : std::string()) << ">"
         << "<input semantic=\"VERTEX\" source=\"#" << gid << "-vtx\" offset=\"0\"/>"
+        << "<input semantic=\"NORMAL\" source=\"#" << gid << "-nrm\" offset=\"1\"/>"
         << "<input semantic=\"TEXCOORD\" source=\"#" << gid << "-uv\" offset=\"1\" set=\"0\"/>"
         << "<vcount>" << pk.second.vcount << "</vcount><p>" << pk.second.p << "</p></polylist>\n";
     }
@@ -1624,7 +1649,7 @@ bool exportModel(const Mesh& src, const std::string& path, const ExportOptions& 
     else
       f.mat = 0;
   if (e == "gltf" || e == "glb") files.push_back({path, GltfWriter(m, o, e == "glb").write()});
-  else if (e == "fbx") files.push_back({path, FbxWriter(m, o, stemOf(path)).write()});
+  else if (e == "fbx") files.push_back({path, FbxWriter(m, o, dirPrefix(path)).write()});
   else if (e == "dae") files.push_back({path, toDAE(m, o)});
   else if (e == "stl") files.push_back({path, toSTL(m)});
   else if (e == "ply") files.push_back({path, toPLY(m, o)});

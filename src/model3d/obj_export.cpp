@@ -31,13 +31,29 @@ ObjFiles toOBJ(const Mesh& m, int tw, int th, const std::string& mtlName, const 
     for (const UV& t : f.uv)
       out += "vt " + formatNumber(t.u / tw) + " " + formatNumber(1 - t.v / th) + "\n";
   }
+  // flat normals, one per face side (engines recompute smooth ones when the file has none)
+  std::vector<int> front(m.faces.size()), back(m.faces.size());
+  int nn = 0;
+  auto addNormal = [&](const Vec3& n) {
+    // "+ 0.0" turns -0 into 0
+    out += "vn " + formatNumber(n[0] + 0.0) + " " + formatNumber(n[1] + 0.0) + " " + formatNumber(n[2] + 0.0) + "\n";
+    return ++nn;
+  };
+  for (int fi : order) {
+    const Face& f = m.faces[fi];
+    const Vec3 n = faceNormal(m, f);
+    front[fi] = addNormal(n);
+    if (f.doubleSided) back[fi] = addNormal({{-n[0], -n[1], -n[2]}});
+  }
   int t = 0;
   auto faceLine = [&](const Face& f, bool rev) {
+    const int fi = int(&f - m.faces.data());
+    const std::string ni = std::to_string(rev ? back[fi] : front[fi]);
     std::string s = "f";
     const int n = int(f.v.size());
     for (int i = 0; i < n; ++i) {
       const int k = rev ? n - 1 - i : i;
-      s += " " + std::to_string(f.v[k] + 1) + "/" + std::to_string(t + k + 1);
+      s += " " + std::to_string(f.v[k] + 1) + "/" + std::to_string(t + k + 1) + "/" + ni;
     }
     return s + "\n";
   };

@@ -57,10 +57,16 @@ Model3dUvView::Model3dUvView(Model3dView* owner)
 
 Model3dUvView::~Model3dUvView()
 {
+  // deferred deletion runs outside any command: never let a failure here
+  // escape to the top-level handler (fatal dialog + app exit)
+  try {
   if (ui::Manager* man = ui::Manager::getDefault()) man->removeMessageFilterFor(this);
   dropDocView();
   if (m_owner) m_owner->uvViewClosed(this);
   if (m_surface) m_surface->dispose();
+  }
+  catch (...) {
+  }
 }
 
 void Model3dUvView::ownerClosed()
@@ -77,6 +83,15 @@ int Model3dUvView::headerHeight() const
 }
 
 void Model3dUvView::dropDocView()
+{
+  try {
+    dropDocViewImpl();
+  }
+  catch (...) {
+  }
+}
+
+void Model3dUvView::dropDocViewImpl()
 {
   if (!m_docView) return;
   if (ui::Manager* man = ui::Manager::getDefault()) man->removeMessageFilter(kMouseUpMessage, this);

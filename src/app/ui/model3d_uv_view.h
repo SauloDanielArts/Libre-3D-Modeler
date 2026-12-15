@@ -81,6 +81,7 @@ namespace app {
   private:
     void close();
     void dropDocView();
+    void dropDocViewImpl();
     int headerHeight() const;
     void drawWire(ui::Graphics* g);
 

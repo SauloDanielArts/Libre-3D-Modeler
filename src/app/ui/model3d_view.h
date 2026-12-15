@@ -107,6 +107,7 @@ namespace app {
     // WorkspaceView
     ui::Widget* getContentWidget() override { return this; }
     void onWorkspaceViewSelected() override;
+    void onWorkspaceViewSelectedImpl();
     bool onCloseView(Workspace* workspace, bool quitting) override;
     bool onCloseViewImpl(Workspace* workspace, bool quitting);
     void closeImpl();

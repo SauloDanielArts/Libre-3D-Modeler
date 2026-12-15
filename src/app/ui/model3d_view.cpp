@@ -837,6 +837,16 @@ TabIcon Model3dView::getTabIcon()
 
 void Model3dView::onWorkspaceViewSelected()
 {
+  try {
+    onWorkspaceViewSelectedImpl();
+  }
+  catch (...) {
+    // switching to this view must not take the program down
+  }
+}
+
+void Model3dView::onWorkspaceViewSelectedImpl()
+{
   requestFocus();
   syncModel();
   syncTexture(false);

@@ -124,7 +124,7 @@ The 3D view opens in a tab next to the sprite editor.
   adjustable number of sides. Adding one opens a **floating panel** (like Blender's operator
   panel) to adjust its properties right away — Size; for cylinder/cone/prism, Vertices, Radius
   and Depth (on the cone, Radius 2 truncates the tip); for the sphere, Segments, Ring Count and
-  Radius — until the next edit closes it.
+  Radius — until the next edit closes it. Values are edited in the panel itself (click, type, Enter).
 - **Extrude** (E), **Loop Cut** (Ctrl+R) with sliding, **Fill** (F), **Delete** (X),
   **Duplicate** (Shift+D or Ctrl+D), **Join** (Ctrl+J), **Separate** (P).
 - **Extrude variants** (Alt+E): Extrude Region, Region Along Normals, Individual Faces, Edges
@@ -148,7 +148,11 @@ The 3D view opens in a tab next to the sprite editor.
   - **Rip** (V) and **Rip Fill** (Alt+V): the selection tears apart (the side nearer to the
     mouse moves), with Rip Fill a face closes the gap.
 - Faces that are not convex (after a knife cut) are drawn and exported correctly.
-- **Merge at Center**, **Weld by Distance**, **Flip Normals** (Shift+N), **Double Sided**.
+- **Merge menu** (like Blender's): **Merge at Center**, **Merge at Cursor** (the 3D cursor),
+  **Merge First** and **Merge Last** (the first/last selected vertex), **Collapse Edges and
+  Faces** (selected edges collapse to their midpoint, faces to their center) and **Weld by
+  Distance** (the distance is adjustable in the Tool tab). All honor the active mirror.
+  **Flip Normals** (Shift+N), **Double Sided**.
 - **Recalculate Normals Outside** (Alt+Shift+N) / **Inside**: each connected part gets one
   consistent winding, then all its faces point out of (or into) it; works on the selected faces or,
   in Object Mode, on the selected objects (Mesh and Object menus).

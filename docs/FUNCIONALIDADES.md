@@ -127,7 +127,7 @@ A visão 3D abre numa aba ao lado do editor do sprite.
   número de lados ajustável. Ao criar uma, um **painel flutuante** (como o painel do operador no
   Blender) permite ajustar na hora as propriedades dela — Size; em cilindro/cone/prisma,
   Vertices, Radius e Depth (no cone, Radius 2 trunca a ponta); na esfera, Segments, Ring Count e
-  Radius — até a próxima edição, que o fecha.
+  Radius — até a próxima edição, que o fecha. Os valores se editam no próprio painel (clique, digite, Enter).
 - **Extrudar** (E), **Loop Cut** (Ctrl+R) com deslize, **Preencher** (F), **Apagar** (X),
   **Duplicar** (Shift+D ou Ctrl+D), **Juntar** (Ctrl+J), **Separar** (P).
 - **Variantes da extrusão** (Alt+E): Extrude Region, Region Along Normals (ao longo das normais),
@@ -153,7 +153,11 @@ A visão 3D abre numa aba ao lado do editor do sprite.
   - **Rip** (V) e **Rip Fill** (Alt+V): a seleção se rasga (o lado mais perto do mouse se move);
     com Rip Fill uma face fecha a abertura.
 - Faces que não são convexas (depois de um corte da faca) são desenhadas e exportadas certas.
-- **Unir no centro**, **Soldar por distância**, **Inverter normais** (Shift+N), **Dupla face**.
+- **Menu Merge** (como o do Blender): **Merge at Center**, **Merge at Cursor** (o cursor 3D),
+  **Merge First** e **Merge Last** (o primeiro/último vértice selecionado), **Collapse Edges and
+  Faces** (arestas selecionadas colapsam ao ponto médio, faces ao centro) e **Weld by Distance**
+  (a distância é ajustável na aba Tool, em Weld Distance). Todos respeitam o espelho ativo.
+  **Inverter normais** (Shift+N), **Dupla face**.
 - **Recalcular normais para fora** (Alt+Shift+N) / **para dentro**: cada parte conectada recebe um
   sentido único e todas as suas faces passam a apontar para fora (ou para dentro); vale para as
   faces selecionadas ou, no Object Mode, para os objetos selecionados (menus Mesh e Object).

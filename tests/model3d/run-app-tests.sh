@@ -86,5 +86,10 @@ echo "$OUT14" | grep -E '^(ok|FAILED) |^done'
 echo "$OUT14" | grep -q '^done' && ! echo "$OUT14" | grep -q '^FAILED' || OUT="$OUT
 FAILED close material"
 rm -rf "$TMPD4"
+# close a 3D tab (material bound) and create new files right after
+OUT15=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_close_new.js" 2>&1)
+echo "$OUT15" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT15" | grep -q '^done' && ! echo "$OUT15" | grep -q '^FAILED' || OUT="$OUT
+FAILED close then new"
 echo "$OUT" | grep -q '^done' && ! echo "$OUT" | grep -q '^FAILED' && echo "PASSED" && exit 0
 echo "FAILED"; exit 1

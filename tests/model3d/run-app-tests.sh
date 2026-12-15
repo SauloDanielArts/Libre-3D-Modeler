@@ -91,5 +91,10 @@ OUT15=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --sc
 echo "$OUT15" | grep -E '^(ok|FAILED) |^done'
 echo "$OUT15" | grep -q '^done' && ! echo "$OUT15" | grep -q '^FAILED' || OUT="$OUT
 FAILED close then new"
+# close a fresh, never-saved 3D model (no material) and create new files right after
+OUT16=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_close_fresh.js" 2>&1)
+echo "$OUT16" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT16" | grep -q '^done' && ! echo "$OUT16" | grep -q '^FAILED' || OUT="$OUT
+FAILED close fresh model"
 echo "$OUT" | grep -q '^done' && ! echo "$OUT" | grep -q '^FAILED' && echo "PASSED" && exit 0
 echo "FAILED"; exit 1

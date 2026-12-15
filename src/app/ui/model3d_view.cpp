@@ -827,7 +827,7 @@ void Model3dView::onClonedFrom(WorkspaceView* from)
 
 std::string Model3dView::getTabText()
 {
-  return m_doc->name() + " (3D)";
+  return m_doc ? m_doc->name() + " (3D)" : std::string("(3D)");
 }
 
 TabIcon Model3dView::getTabIcon()
@@ -933,6 +933,10 @@ bool Model3dView::onCloseViewImpl(Workspace* workspace, bool quitting)
       UIContext::instance()->setActiveView(nullptr);
     delete m_boundView;
     m_boundView = nullptr;
+    // the tab goes before the document: removing it updates the tabs, which
+    // still asks this view for its tab text (read from the document)
+    if (workspace)
+      workspace->removeView(this);
     auto& docs = UIContext::instance()->documents();
     if (std::find(docs.begin(), docs.end(), m_doc) != docs.end()) {
       try {
@@ -943,6 +947,9 @@ bool Model3dView::onCloseViewImpl(Workspace* workspace, bool quitting)
         m_ed.say(e.what());
       }
     }
+    m_doc = nullptr;   // destroyed above: nothing may read it through this view
+    deferDelete();
+    return true;
   }
   else {
     // A normal DocumentView tab owns the document lifecycle.

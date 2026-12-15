@@ -35,3 +35,7 @@ add_library(model3d-lib
   outliner.cpp)
 
 target_link_libraries(model3d-lib ${TINYXML2_LIBRARY} ${ZLIB_LIBRARIES})
+if(WIN32)
+  # Media Foundation (part of Windows): the H.264 MP4 writer in video.cpp
+  target_link_libraries(model3d-lib mfplat mfreadwrite mfuuid ole32)
+endif()

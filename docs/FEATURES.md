@@ -473,7 +473,8 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
 - **Rendering** into a new sprite: the current frame or only the keyed frames. **Render Animation**
   records a **video** of the whole timeline through the render camera (every frame posed as it goes,
   at the sprite's frame rate). The chosen format is honored: MP4 (H.264, faststart — plays on the
-  web and uploads to YouTube) needs ffmpeg beside the program or in the PATH; AVI is encoded by
+  web and uploads to YouTube) is encoded by Windows itself (Media Foundation); on Linux it needs
+  ffmpeg beside the program or in the PATH; AVI is encoded by
   ffmpeg when around, else written uncompressed by the program itself. FFmpeg is free software
   (LGPL/GPL, and its libx264/mpeg4 encoders are free software whose licenses permit distribution);
   the program only calls it as an external process and does not distribute it. Choosing .ase

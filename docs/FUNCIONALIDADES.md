@@ -482,7 +482,8 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
 - **Render** para um sprite novo: a imagem do quadro atual ou só os quadros com keyframes.
   O **Render Animation** grava um **vídeo** da timeline inteira pela câmera do render (cada quadro
   posado como vai, na cadência do sprite). O formato escolhido é respeitado: MP4 (H.264,
-  faststart — roda na web e sobe no YouTube) precisa do ffmpeg ao lado do programa ou no PATH;
+  faststart — roda na web e sobe no YouTube) é codificado pelo próprio Windows (Media
+  Foundation); no Linux precisa do ffmpeg ao lado do programa ou no PATH;
   AVI é codificado pelo ffmpeg quando ele existe, senão gravado sem compressão pelo próprio
   programa — na resolução da saída, com posição e lente da câmera em cada quadro. O FFmpeg é
   software livre (LGPL/GPL, e seus encoders libx264/mpeg4 são software livre com licença que

@@ -87,7 +87,8 @@ namespace app {
     // renders what the camera sees into a new sprite: "image" (the current
     // frame), "animation" (every frame) or "keyframes" (the keyed frames)
     void renderTo(const std::string& mode);
-    std::string renderAnimationVideo(const std::string& path);   // mp4 via ffmpeg, else avi
+    // mp4 (Media Foundation or ffmpeg), avi or .ase; askedOverwrite: the file selector already asked
+    std::string renderAnimationVideo(const std::string& path, bool askedOverwrite = false);
     // the texture of the 3D view (the sprite at the current frame)
     model3d::Texture texture() const { return {m_tex.data(), m_texW, m_texH}; }
     void showMenu(const std::string& menu, const gfx::Point& screenPos);

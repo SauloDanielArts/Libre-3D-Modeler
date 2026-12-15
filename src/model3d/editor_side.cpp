@@ -164,7 +164,7 @@ const std::map<std::string, std::string>& sideHelp()
     {"cam.useRegion", "Renders only a part of the camera frame\n(drag its corners in Camera View)."},
     {"cam.crop", "The rendered image has the size\nof the region only."},
     {"cam.renderImage", "Renders this frame from the active camera\ninto a new sprite."},
-    {"cam.renderAnim", "Records a video of every frame through\nthe active camera: mp4 (needs ffmpeg),\navi, or frames into an .ase file."},
+    {"cam.renderAnim", "Records a video of every frame through\nthe active camera: mp4 (H.264),\navi, or frames into an .ase file."},
     {"cam.renderKeys", "Renders only the frames with keyframes."},
     {"cam.renderTurntable", "Renders a full orbit around the model\n(turntable, 24 frames) into a new sprite."},
     {"panel:outliner", "The tree of objects, bones, cameras\nand animations, in a tab."},

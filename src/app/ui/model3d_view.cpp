@@ -952,15 +952,16 @@ bool startFfmpeg(const std::string& exe, const std::vector<std::string>& args, F
 } // namespace
 
 // Render Animation: a video of the render camera over the whole 3D timeline
-// (every frame, posed and camera-keyed as it goes). MP4 through ffmpeg when
-// one is around (beside the executable or in the PATH), else uncompressed AVI.
+// (every frame, posed and camera-keyed as it goes). MP4 through Media Foundation
+// on Windows, else ffmpeg (beside the executable or in the PATH); AVI through
+// ffmpeg, else uncompressed.
 // ffmpeg is external free software (LGPL/GPL; its libx264 and native mpeg4
 // encoders are free software whose licenses permit distribution): it is only
 // invoked as a separate process, never linked nor distributed with the app.
-std::string Model3dView::renderAnimationVideo(const std::string& path)
+std::string Model3dView::renderAnimationVideo(const std::string& path, bool askedOverwrite)
 {
   if (m_closing) return "Render Animation: the view is closing";
-  if (!confirmOverwrite(path)) return "Render Animation cancelled";
+  if (!askedOverwrite && !confirmOverwrite(path)) return "Render Animation cancelled";
   m_renderingVideo = true;
   m_videoCancel = false;
   m_videoProgress = 0;
@@ -1144,14 +1145,25 @@ std::string Model3dView::renderAnimationVideo(const std::string& path)
     return done(path, "aseprite frames");
   }
 
+  // MP4: Windows encodes H.264 itself (Media Foundation), else ffmpeg
+  std::string mfError;
+  if (extOfLower(path) == ".mp4") {
+    if (model3d::writeMp4(path, W, H, fpsNum, fpsDen, nf, frameAt, mfError))
+      return done(path, "mp4, H.264");
+    if (m_videoCancel) return "Render Animation cancelled";
+  }
   if (std::string r = tryFfmpeg(path, true); !r.empty() || m_videoCancel)
     return m_videoCancel ? std::string("Render Animation cancelled") : r;
   if (extOfLower(path).empty())   // no format chosen (scripts): the AVI fallback
     return writeFallbackAvi(aviPathOf(path));
-  // an explicit format was chosen and ffmpeg could not write it: say so
+  // an explicit format was chosen and could not be written: say so
   // instead of silently producing a file with another format's name
+#ifdef _WIN32
+  return "Render Animation: MP4 failed: " + mfError + "; nothing was written (choose AVI or .ase instead)";
+#else
   return "Render Animation: MP4 needs FFmpeg (free software) beside the program or in the PATH; "
          "nothing was written (choose AVI or .ase to export without it)";
+#endif
 }
 
 void Model3dView::renderTo(const std::string& mode)
@@ -1171,8 +1183,10 @@ void Model3dView::renderTo(const std::string& mode)
     std::string path = app::show_file_selector(app::m3d::tr("Render Animation"), name, "mp4,avi,ase",
                                                 FileSelectorType::Save);
     if (path.empty()) return;
-    if (extOfLower(path).empty()) path += ".mp4";
-    m_ed.say(renderAnimationVideo(path));
+    // the selector asks about an existing file (it adds the extension too)
+    const bool asked = !extOfLower(path).empty();
+    if (!asked) path += ".mp4";
+    m_ed.say(renderAnimationVideo(path, asked));
     invalidate();
     return;
   }

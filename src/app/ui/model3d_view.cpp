@@ -1797,6 +1797,17 @@ void Model3dView::showUvLayerMenu(const gfx::Point& screenPos)
 
 void Model3dView::onTick()
 {
+  // ticks run during modals and deferred deletions too: a failure here must
+  // never escape to the top-level handler (fatal dialog + app exit)
+  try {
+    onTickImpl();
+  }
+  catch (...) {
+  }
+}
+
+void Model3dView::onTickImpl()
+{
   if (m_closing) return;
   ++m_ticks;
   // the material of the selected object (or faces) becomes the active one
@@ -2391,6 +2402,15 @@ bool Model3dView::onProcessMessage(Message* msg)
 }
 
 void Model3dView::onPaint(PaintEvent& ev)
+{
+  try {
+    onPaintImpl(ev);
+  }
+  catch (...) {
+  }
+}
+
+void Model3dView::onPaintImpl(PaintEvent& ev)
 {
   Graphics* g = ev.graphics();
   const gfx::Rect rc = clientBounds();

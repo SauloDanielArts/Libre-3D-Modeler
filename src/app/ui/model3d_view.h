@@ -123,9 +123,11 @@ namespace app {
   protected:
     bool onProcessMessage(ui::Message* msg) override;
     void onPaint(ui::PaintEvent& ev) override;
+    void onPaintImpl(ui::PaintEvent& ev);
 
   private:
     void onTick();
+    void onTickImpl();
     void onCommit(const model3d::Editor::Commit& c);
     void syncModel();
     void syncTexture(bool force);

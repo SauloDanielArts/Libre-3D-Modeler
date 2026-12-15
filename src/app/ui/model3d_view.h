@@ -139,6 +139,7 @@ namespace app {
     int sideLabelW(const model3d::SideItem& it) const;
   void drawSidebar(ui::Graphics* g, const gfx::Rect& rc);
     void drawPrimPanel(ui::Graphics* g, const gfx::Rect& rc);
+    void dropMatBoundView(bool destroyDoc);   // flush + delete the material bound editor (and its doc)
     bool primPanelMouseDown(const gfx::Point& p);   // a click on the floating primitive panel
     bool sideMouseDown(const gfx::Point& p);
     void loadSettings();

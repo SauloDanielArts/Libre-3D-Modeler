@@ -362,6 +362,9 @@ namespace {
 class OwnerContext : public app::Context {
 public:
   doc::Site site;
+  bool isUIAvailable() const override {
+    return App::instance() && (App::instance()->isGui() || App::instance()->isHeadless());
+  }
 protected:
   void onGetActiveSite(doc::Site* s) const override { *s = site; }
 };

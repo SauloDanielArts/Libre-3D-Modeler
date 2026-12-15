@@ -875,6 +875,7 @@ bool Model3dView::onCloseView(Workspace* workspace, bool quitting)
       return false;
     }
 
+    dropMatBoundView(true);
     delete m_boundView;
     m_boundView = nullptr;
     auto& docs = UIContext::instance()->documents();
@@ -890,6 +891,7 @@ bool Model3dView::onCloseView(Workspace* workspace, bool quitting)
   }
   else {
     // A normal DocumentView tab owns the document lifecycle.
+    dropMatBoundView(true);
     delete m_boundView;
     m_boundView = nullptr;
   }
@@ -1052,6 +1054,32 @@ void Model3dView::onRemoveDocument(doc::Document* doc)
   if (doc == m_doc) close();
 }
 
+void Model3dView::dropMatBoundView(bool destroyDoc)
+{
+  DocumentView* dv = m_matBoundView;
+  if (!dv) return;
+  m_matBoundView = nullptr;
+  m_matBoundKey.clear();
+  app::Document* td = dv->document();
+  if (td && td->textureOwner() == m_doc) {
+    m3dtex::flush(td);
+    // move the program's active editor off it first (timeline/preview keep its Editor,
+    // which would dangle after the delete)
+    if (DocumentView* mv = m_boundView ? m_boundView : UIContext::instance()->getFirstDocumentView(m_doc))
+      UIContext::instance()->setActiveView(mv);
+    delete dv;
+    if (destroyDoc) {
+      try {
+        DocumentDestroyer(UIContext::instance(), td, 500).destroyDocument();
+      }
+      catch (...) {
+      }
+    }
+  }
+  else
+    delete dv;
+}
+
 void Model3dView::close()
 {
   if (m_closing) return;
@@ -1059,6 +1087,7 @@ void Model3dView::close()
   m_timer.stop();
   unwatchPixels();
   closePanels();
+  dropMatBoundView(false);
   // the model's 2D editor has no tab: it goes with this view, not with the document
   delete m_boundView;
   m_boundView = nullptr;

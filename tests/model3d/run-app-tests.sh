@@ -79,5 +79,12 @@ OUT13=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --sc
 echo "$OUT13" | grep -E '^(ok|FAILED) |^done'
 echo "$OUT13" | grep -q '^done' && ! echo "$OUT13" | grep -q '^FAILED' || OUT="$OUT
 FAILED uv mode persistence"
+# closing a 3D model with its material sprite bound (hidden editor, no tab)
+TMPD4=$(mktemp -d)
+OUT14=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --set "out=$TMPD4" --script "$HERE/app_close_material.js" 2>&1)
+echo "$OUT14" | grep -E '^(ok|FAILED) |^done'
+echo "$OUT14" | grep -q '^done' && ! echo "$OUT14" | grep -q '^FAILED' || OUT="$OUT
+FAILED close material"
+rm -rf "$TMPD4"
 echo "$OUT" | grep -q '^done' && ! echo "$OUT" | grep -q '^FAILED' && echo "PASSED" && exit 0
 echo "FAILED"; exit 1

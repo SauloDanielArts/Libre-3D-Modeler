@@ -10,6 +10,12 @@ ferramentas de pixel art e animar modelos 3D sem sair do programa. Baseado no
 pixel-art tools and animate 3D models without leaving the program. Based on
 [LibreSprite](https://github.com/LibreSprite/LibreSprite), under the GPLv2 license.
 
+## Instalação / Install
+
+Como baixar, instalar e executar no Windows e no Linux: [docs/INSTALL.md](docs/INSTALL.md#português).
+
+How to download, install and run on Windows and Linux: [docs/INSTALL.md](docs/INSTALL.md#english).
+
 ## Manual / User manual
 
 Como usar o editor 3D, com tutoriais: [docs/MANUAL-DO-USUARIO.md](docs/MANUAL-DO-USUARIO.md).

@@ -6,7 +6,7 @@
 
 **How to install and run Libre 3D Modeler**
 
-There is no installer. Just extract the downloaded file and run the program.
+On Windows and Linux there is no installer. Just extract the downloaded file and run the program. On Android, install the APK.
 
 ### Windows (10 or 11, 64-bit)
 
@@ -35,16 +35,26 @@ You don't need to install any other library or program. Keep the **app** folder 
    ```
 5. Optional: to add the program to your system menu, use the `app/libre3dmodeler.desktop` file.
 
+### Android (experimental)
+
+For tablets with Android 8.0 or newer and a 64-bit ARM processor.
+
+1. On the tablet, download `Libre3DModeler-…-android.apk`.
+2. Open the downloaded file. Android asks to allow installs from the browser or the file manager: allow it, go back and tap **Install**.
+3. Open **Libre 3D Modeler** from the app list.
+
+The APK is not from the Play Store, so Play Protect may show a warning: tap **Install anyway**. Files are opened and saved through the Android file picker. The touch gestures, the stylus and the key bar are described in [FEATURES.md](FEATURES.md#18-android-tablets-experimental).
+
 ### Notes
 
-- To export MP4 video on Linux, you need **ffmpeg** (`sudo apt install ffmpeg`). On Windows, MP4 export works with no extra programs.
+- To export MP4 video on Linux, you need **ffmpeg** (`sudo apt install ffmpeg`). On Windows and Android, MP4 export works with no extra programs.
 - To change the language, go to **Edit > Preferences > General > Language** and restart the program.
 
 ## Português
 
 **Como instalar e executar o Libre 3D Modeler**
 
-O programa não tem instalador. Basta extrair o arquivo baixado e executar.
+No Windows e no Linux o programa não tem instalador. Basta extrair o arquivo baixado e executar. No Android, instale o APK.
 
 ### Windows (10 ou 11, 64 bits)
 
@@ -73,7 +83,17 @@ Não precisa instalar nenhuma outra biblioteca ou programa. Mantenha a pasta **a
    ```
 5. Opcional: para colocar o programa no menu do sistema, use o arquivo `app/libre3dmodeler.desktop`.
 
+### Android (experimental)
+
+Para tablets com Android 8.0 ou mais novo e processador ARM de 64 bits.
+
+1. No tablet, baixe o arquivo `Libre3DModeler-…-android.apk`.
+2. Abra o arquivo baixado. O Android pede para permitir instalações pelo navegador ou pelo gerenciador de arquivos: permita, volte e toque em **Instalar**.
+3. Abra o **Libre 3D Modeler** na lista de apps.
+
+O APK não vem da Play Store, por isso o Play Protect pode mostrar um aviso: toque em **Instalar mesmo assim**. Os arquivos são abertos e salvos pelo seletor de arquivos do Android. Os gestos de toque, a caneta e a barra de teclas estão em [FUNCIONALIDADES.md](FUNCIONALIDADES.md#18-tablets-android-experimental).
+
 ### Observações
 
-- Para exportar vídeo em MP4 no Linux, é preciso ter o **ffmpeg** instalado (`sudo apt install ffmpeg`). No Windows, o MP4 funciona sem programas extras.
+- Para exportar vídeo em MP4 no Linux, é preciso ter o **ffmpeg** instalado (`sudo apt install ffmpeg`). No Windows e no Android, o MP4 funciona sem programas extras.
 - Para mudar o idioma, vá em **Editar > Preferências > Geral > Idioma** e reinicie o programa.

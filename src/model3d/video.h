@@ -17,9 +17,9 @@ namespace model3d {
 bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int frames,
               const std::function<bool(int, std::vector<uint32_t>&)>& frameAt, std::string& error);
 
-// Writes an H.264 (High profile, BT.709) MP4 through Windows Media Foundation,
-// which web players and YouTube accept. Same arguments as writeAvi. Returns
-// false with an error on other systems or when Windows has no H.264 encoder.
+// Writes an H.264 (BT.709) MP4 through Windows Media Foundation or Android
+// MediaCodec, which web players and YouTube accept. Same arguments as writeAvi.
+// Returns false with an error on other systems or when there is no H.264 encoder.
 bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int frames,
               const std::function<bool(int, std::vector<uint32_t>&)>& frameAt, std::string& error);
 

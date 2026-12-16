@@ -54,8 +54,14 @@ namespace ui {
   }
 }
 
+#ifdef ANDROID
+#include "she/android/android_system.h"
+#include <functional>
+#endif
+
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
+#include <functional>
 extern "C" {
     void onPointerEvent(int isPen, float pressure) {
 	if (isPen) {
@@ -148,6 +154,9 @@ static std::unordered_map<SDL_Keycode, Modifier> keyCodeMapping = {
   {SDLK_F11, she::kKeyF11},
   {SDLK_F12, she::kKeyF12},
   {SDLK_ESCAPE, she::kKeyEsc},
+#ifdef ANDROID
+  {SDLK_AC_BACK, she::kKeyEsc},  // the Back button closes menus and dialogs
+#endif
   {SDLK_QUOTE, she::kKeyTilde},
   {SDLK_MINUS, she::kKeyMinus},
   {SDLK_EQUALS, she::kKeyEquals},
@@ -396,14 +405,15 @@ static void patchEventListeners() {
 static std::deque<she::Event> keybuffer;
 static bool display_has_mouse = false;
 
-#ifdef __EMSCRIPTEN__
-// Touch, stylus and on-screen keyboards on the web.
+#if defined(__EMSCRIPTEN__) || defined(ANDROID)
+// Touch, stylus and on-screen keyboards on the web and on Android.
 //
 // A tablet's browser reports fingers and styluses as pointer events. SDL would turn every
 // finger into a mouse, so a finger always draws and there is no way to zoom or scroll by
 // touch. Instead they come here (onTouchPointer) and become the events the desktop interface
 // already understands:
-//   stylus       draws, with its pressure, and hovers;
+//   stylus       draws, with its pressure, and hovers. Its eraser end erases (Android), and
+//                with its side button held it is a right click (Android);
 //   one finger   a tap clicks. It draws only until a stylus has been seen, so a resting hand
 //                leaves no marks;
 //   two fingers  pinch to zoom (TouchMagnify) or slide to scroll (a precise wheel), whichever
@@ -411,10 +421,14 @@ static bool display_has_mouse = false;
 //   three        a quick tap is Ctrl+Y.
 // What's typed on an on-screen keyboard arrives in a hidden text box and comes here as text
 // (onTypedText) and keys (onTypedKey).
+// On Android the touches come from the Java view (she/android), and also:
+//   one finger   a long press without a move is a right click;
+//   three        slide to move (pan) the 3D view (a precise wheel with Shift).
+// SDL's own keyboard events carry what is typed there.
 namespace {
   enum { kPointerDown, kPointerMove, kPointerUp, kPointerCancel };
   constexpr double kTapMs = 300;        // a tap is shorter than this...
-  constexpr double kTapPx = 12;         // ...and moves less than this (CSS pixels)
+  double kTapPx = 12;                   // ...and moves less than this (CSS pixels; Android: scaled to the screen density)
   constexpr double kHoldMs = 120;       // a lone finger draws only once it has been down this long
   constexpr double kDoubleTapMs = 300;  // two taps this close are a double click
 
@@ -422,13 +436,15 @@ namespace {
   std::map<int, Finger> fingers;
   bool stylusSeen = false;
   bool penDown = false;
+  she::PointerType penPointer = she::PointerType::Pen;
+  she::Event::MouseButton penButton = she::Event::LeftButton;
 
   // From the first finger down to the last one up.
   struct Gesture {
     double t0, x0, y0, lx, ly;  // when and where it started; where the first finger is now
     int max = 1;                // the most fingers down at once
     bool moved = false, drawing = false, drew = false, done = false;
-    enum { Undecided, Zoom, Scroll } mode = Undecided;
+    enum { Undecided, Zoom, Scroll, Pan } mode = Undecided;
     double cx, cy, d0;          // two fingers: their centre and spread when the second landed
     double dRef;                // the spread at the last zoom step
     double px, py;              // the centre at the last scroll step
@@ -440,6 +456,50 @@ namespace {
 
   int displayScale() {
     return she::unique_display ? she::unique_display->scale() : 1;
+  }
+
+  double nowMs() {
+#ifdef __EMSCRIPTEN__
+    return emscripten_get_now();
+#else
+    return double(SDL_GetTicks64());
+#endif
+  }
+
+  // Calls fn after ms milliseconds, on the thread that reads the events.
+#ifdef __EMSCRIPTEN__
+  void later(int ms, std::function<void()> fn) {
+    emscripten_async_call([](void* arg) {
+      std::unique_ptr<std::function<void()>> f(static_cast<std::function<void()>*>(arg));
+      (*f)();
+    }, new std::function<void()>(std::move(fn)), ms);
+  }
+#else
+  std::vector<std::pair<double, std::function<void()>>> laterCalls;
+  void later(int ms, std::function<void()> fn) {
+    laterCalls.emplace_back(nowMs() + ms, std::move(fn));
+  }
+  void runLaterCalls() {
+    const double now = nowMs();
+    for (size_t i = 0; i < laterCalls.size(); ) {
+      if (laterCalls[i].first <= now) {
+        auto fn = std::move(laterCalls[i].second);
+        laterCalls.erase(laterCalls.begin() + i);
+        fn();
+      }
+      else
+        ++i;
+    }
+  }
+#endif
+
+  // Shift, Ctrl and Alt held on the Android key bar apply to taps and strokes too.
+  she::KeyModifiers touchModifiers() {
+#ifdef ANDROID
+    return getSheModifiers();
+#else
+    return she::kKeyNoneModifier;
+#endif
   }
 
   void post(she::Event::Type type, double x, double y,
@@ -455,7 +515,7 @@ namespace {
     she::Event ev;
     ev.setType(type);
     ev.setPosition(gfx::Point(int(x) / displayScale(), int(y) / displayScale()));
-    ev.setModifiers(she::kKeyNoneModifier);
+    ev.setModifiers(touchModifiers());
     ev.setPointerType(pointer);
     ev.setPressure(pressure);
     ev.setButton(button);
@@ -479,17 +539,20 @@ namespace {
   // A finger can't hover: once it lifts, nothing is under the pointer (no brush preview, no
   // highlighted button left behind). It waits for a pause, so the click before it lands first.
   void leaveSoon() {
-    emscripten_async_call([](void* events) {
-      if (uintptr_t(events) == pointerEvents && fingers.empty() && !penDown)
+    const unsigned events = pointerEvents;
+    later(300, [events] {
+      if (events == pointerEvents && fingers.empty() && !penDown)
         post(she::Event::MouseLeave, 0, 0);
-    }, (void*)uintptr_t(pointerEvents), 300);
+    });
   }
 
-  void click(double x, double y) {
+  void click(double x, double y, she::Event::MouseButton button = she::Event::LeftButton) {
     post(she::Event::MouseMove, x, y);
-    post(she::Event::MouseDown, x, y, she::PointerType::Mouse, 1, she::Event::LeftButton);
-    post(she::Event::MouseUp, x, y, she::PointerType::Mouse, 0, she::Event::LeftButton);
-    double now = emscripten_get_now();
+    post(she::Event::MouseDown, x, y, she::PointerType::Mouse, 1, button);
+    post(she::Event::MouseUp, x, y, she::PointerType::Mouse, 0, button);
+    if (button != she::Event::LeftButton)
+      return;
+    double now = nowMs();
     if (now - lastTap < kDoubleTapMs && std::hypot(x - lastTapX, y - lastTapY) < 2 * kTapPx) {
       post(she::Event::MouseDoubleClick, x, y, she::PointerType::Mouse, 0, she::Event::LeftButton);
       lastTap = -1e9;
@@ -520,7 +583,13 @@ namespace {
       return;
     stopDrawing();
     if (lifted && !g->moved && !g->drew) {
-      bool quick = emscripten_get_now() - g->t0 < kTapMs;
+      bool quick = nowMs() - g->t0 < kTapMs;
+#ifdef ANDROID
+      // A long press is a right click (menus), until a stylus has been seen.
+      if (g->max == 1 && !quick && !stylusSeen)
+        click(g->x0, g->y0, she::Event::RightButton);
+      else
+#endif
       // A long press clicks too, until a stylus has been seen: then it's a hand resting.
       if (g->max == 1 && (quick || !stylusSeen))
         click(g->x0, g->y0);
@@ -539,38 +608,43 @@ namespace {
     return {(a.x + b.x) / 2, (a.y + b.y) / 2, std::hypot(a.x - b.x, a.y - b.y)};
   }
 
-  void onPen(int type, double x, double y, float pressure) {
+  // kind: 1 stylus, 2 its eraser end, 3 stylus with its side button held
+  void onPen(int type, int kind, double x, double y, float pressure) {
     stylusSeen = true;
+    // The tip in use is kept from the down to the up
+    if (!penDown)
+      penPointer = (kind == 2 ? she::PointerType::Eraser : she::PointerType::Pen);
     if (type == kPointerDown) {
       endGesture(false);
       fingers.clear();  // whatever was touching (a palm, say) is forgotten until it lifts
       penDown = true;
+      penButton = (kind == 3 ? she::Event::RightButton : she::Event::LeftButton);
     }
     if (penDown && type != kPointerUp && type != kPointerCancel) {
       // A stylus that reports no pressure draws at full size.
       penPressure = pressure > 0 ? pressure : 1;
       if (type == kPointerDown) {
-        post(she::Event::MouseMove, x, y, she::PointerType::Pen, penPressure);
-        post(she::Event::MouseDown, x, y, she::PointerType::Pen, penPressure, she::Event::LeftButton);
+        post(she::Event::MouseMove, x, y, penPointer, penPressure);
+        post(she::Event::MouseDown, x, y, penPointer, penPressure, penButton);
       }
       else
-        post(she::Event::MouseMove, x, y, she::PointerType::Pen, penPressure);
+        post(she::Event::MouseMove, x, y, penPointer, penPressure);
     }
     else if (penDown) {
       // The stroke ends at the pressure it had (a lifted stylus reports none).
       penDown = false;
-      post(she::Event::MouseUp, x, y, she::PointerType::Pen, penPressure, she::Event::LeftButton);
+      post(she::Event::MouseUp, x, y, penPointer, penPressure, penButton);
       penPressure = 0;
       leaveSoon();
     }
     else {
       penPressure = 0;
-      post(she::Event::MouseMove, x, y, she::PointerType::Pen, 0);  // hovering
+      post(she::Event::MouseMove, x, y, penPointer, 0);  // hovering
     }
   }
 
   void onFinger(int type, int id, double x, double y) {
-    double now = emscripten_get_now();
+    double now = nowMs();
 
     if (type == kPointerDown) {
       if (penDown)
@@ -624,11 +698,15 @@ namespace {
             return;
           g->moved = true;
           g->mode = (spread > slide ? Gesture::Zoom : Gesture::Scroll);
+#ifdef ANDROID
+          if (fingers.size() >= 3)
+            g->mode = Gesture::Pan;
+#endif
           g->px = g->cx;
           g->py = g->cy;
           post(she::Event::MouseMove, c.x, c.y);  // the editor under the fingers takes the gesture
         }
-        if (g->mode == Gesture::Scroll) {
+        if (g->mode == Gesture::Scroll || g->mode == Gesture::Pan) {
           // The canvas follows the fingers.
           g->sx += g->px - c.x;
           g->sy += g->py - c.y;
@@ -642,7 +720,10 @@ namespace {
             she::Event ev;
             ev.setType(she::Event::MouseWheel);
             ev.setPosition(gfx::Point(int(c.x) / scale, int(c.y) / scale));
-            ev.setModifiers(she::kKeyNoneModifier);
+            int mods = touchModifiers();
+            if (g->mode == Gesture::Pan)
+              mods |= she::kKeyShiftModifier;
+            ev.setModifiers(she::KeyModifiers(mods));
             ev.setPointerType(she::PointerType::Multitouch);
             ev.setWheelDelta(delta);
             ev.setPreciseWheel(true);
@@ -653,7 +734,7 @@ namespace {
           she::Event ev;
           ev.setType(she::Event::TouchMagnify);
           ev.setPosition(gfx::Point(int(c.x) / displayScale(), int(c.y) / displayScale()));
-          ev.setModifiers(she::kKeyNoneModifier);
+          ev.setModifiers(touchModifiers());
           ev.setMagnification(c.d / g->dRef - 1);
           she::EventQueue::instance()->queueEvent(ev);
           g->dRef = c.d;
@@ -674,6 +755,7 @@ namespace {
       g->done = true;  // the rest just waits to lift
   }
 
+#ifdef __EMSCRIPTEN__
   she::KeyScancode scancodeFromKeyCode(int keyCode) {
     if (keyCode >= 'A' && keyCode <= 'Z')
       return she::KeyScancode(she::kKeyA + keyCode - 'A');
@@ -694,17 +776,19 @@ namespace {
     }
     return she::kKeyNil;
   }
+#endif
 }
 
 extern "C" {
   void onTouchPointer(int type, int id, int isPen, double x, double y, float pressure) {
     ++pointerEvents;
     if (isPen)
-      onPen(type, x, y, pressure);
+      onPen(type, isPen, x, y, pressure);
     else
       onFinger(type, id, x, y);
   }
 
+#ifdef __EMSCRIPTEN__
   // Text from the on-screen keyboard: letters, autocorrect, dictation. It goes straight to the
   // queue, one key at a time and in order, rather than through SDL's text input.
   void onTypedText(const char* text) {
@@ -735,6 +819,7 @@ extern "C" {
       key(she::Event::KeyUp, she::KeyScancode(packed & 0xffff), she::KeyModifiers(packed >> 16));
     }, (void*)(uintptr_t(scancode) | uintptr_t(modifiers) << 16), 50);
   }
+#endif
 }
 
 #endif
@@ -803,6 +888,11 @@ namespace she {
     }
 
     void getEventInternal(Event& event, bool) {
+#ifdef ANDROID
+      for (const auto& t : android::takeTouches())
+        onTouchPointer(t.type, t.id, t.pen, t.x, t.y, t.pressure);
+      runLaterCalls();
+#endif
       SDL_Event sdlEvent;
       while (SDL_PollEvent(&sdlEvent)) {
         switch (sdlEvent.type) {
@@ -1451,9 +1541,14 @@ int main(const int argc, char* argv[]) {
   // https://wiki.libsdl.org/SDL2/SDL_HINT_WINDOWS_DPI_AWARENESS
   SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
 
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(ANDROID)
   // Fingers become gestures (onTouchPointer), not a mouse.
   SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+#endif
+#ifdef ANDROID
+  // The Back button comes as a key (Esc), it does not close the program.
+  SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+  kTapPx = 12 * she::android::density();
 #endif
 
   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {

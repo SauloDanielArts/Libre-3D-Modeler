@@ -30,6 +30,7 @@ Este catálogo lista o que a **versão 1.0** faz. O andamento detalhado está em
 15. [Brush Manager](#15-brush-manager)
 16. [Idiomas](#16-idiomas)
 17. [Qualidade e testes](#17-qualidade-e-testes)
+18. [Tablets Android (experimental)](#18-tablets-android-experimental)
 
 ## 1. Editor de pixel art (2D)
 
@@ -483,7 +484,7 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   O **Render Animation** grava um **vídeo** da timeline inteira pela câmera do render (cada quadro
   posado como vai, na cadência do sprite). O formato escolhido é respeitado: MP4 (H.264,
   faststart — roda na web e sobe no YouTube) é codificado pelo próprio Windows (Media
-  Foundation); no Linux precisa do ffmpeg ao lado do programa ou no PATH;
+  Foundation) e pelo próprio Android (MediaCodec); no Linux precisa do ffmpeg ao lado do programa ou no PATH;
   AVI é codificado pelo ffmpeg quando ele existe, senão gravado sem compressão pelo próprio
   programa — na resolução da saída, com posição e lente da câmera em cada quadro. O FFmpeg é
   software livre (LGPL/GPL, e seus encoders libx264/mpeg4 são software livre com licença que
@@ -669,6 +670,31 @@ indonésio, italiano, japonês, coreano, polonês, português, russo e espanhol*
   textos).
 - O **V** (valor) do seletor de cores agora usa a escala HSV de 0 a 100 nos sliders, na roda de
   cores, no espectro e no editor de paleta (antes recebia o brilho de 0 a 255).
+
+## 18. Tablets Android (experimental)
+
+O mesmo programa roda em tablets com Android 8.0 ou mais novo (ARM de 64 bits). Instalação e
+compilação em [INSTALL.md](INSTALL.md#android-experimental-1) e
+[android/README.md](../android/README.md).
+
+- **Toque:** um dedo toca e clica; um toque longo é o clique direito; dois dedos fazem pinça
+  (zoom) e deslizam para rolar a tela ou girar a vista 3D; três dedos deslizam para mover a vista
+  3D; um toque rápido com dois dedos desfaz e com três refaz.
+- **Caneta:** desenha com pressão e mostra o pincel ao pairar; a ponta de borracha apaga; com o
+  botão lateral pressionado faz o clique direito.
+- **Rejeição de palma:** depois que a caneta é usada, um dedo sozinho não desenha mais. Um contato
+  maior que um dedo, um contato que o Android marca como palma e os dedos que tocam enquanto a
+  caneta está perto da tela (e até 0,6 s depois) são ignorados.
+- **Barra de teclas** na borda direita: Shift, Ctrl e Alt ficam presos até um novo toque; Esc,
+  Tab, Del, desfazer, refazer e o teclado da tela. A seta no topo recolhe a barra.
+- **Arquivos:** abrir, salvar, importar e exportar usam o seletor de arquivos do Android (qualquer
+  pasta, Google Drive e outros provedores). **Arquivo > Compartilhar** envia o arquivo pelo menu
+  de compartilhamento do Android.
+- **Vídeo MP4 (H.264)** do Render Animation pelo codificador do próprio Android (MediaCodec).
+- **Tela cheia:** as barras do sistema ficam escondidas; deslize da borda para vê-las.
+- Limites: uma exportação que grava arquivos extras ao lado do escolhido (a textura PNG do FBX,
+  OBJ ou DAE) deixa esses arquivos só na pasta do app (use GLB); o `fetch()` de scripts não
+  acessa https.
 
 ## Créditos e inspiração
 

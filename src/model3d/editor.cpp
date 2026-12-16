@@ -3118,6 +3118,25 @@ bool Editor::wheel(const MouseEvent& ev, double dx, double dy)
   return r;
 }
 
+void Editor::touchZoom(double f)
+{
+  if (!(f > 0)) return;
+  if (m_camView && !lockCamera) {
+    m_view.camZoom = std::max(0.1, std::min(8.0, m_view.camZoom * f));
+    m_dirty = true;
+    return;
+  }
+  zoomBy(f);
+  cameraAfterEvent();
+}
+
+void Editor::touchSlide(double dx, double dy, bool pan)
+{
+  if (pan) panBy(dx, dy);
+  else orbitBy(dx, dy);
+  cameraAfterEvent();
+}
+
 bool Editor::wheelImpl(const MouseEvent&, double, double dy)
 {
   if (dy == 0) return false;

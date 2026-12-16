@@ -39,3 +39,9 @@ if(WIN32)
   # Media Foundation (part of Windows): the H.264 MP4 writer in video.cpp
   target_link_libraries(model3d-lib mfplat mfreadwrite mfuuid ole32)
 endif()
+if(ANDROID)
+  # MediaCodec and MediaMuxer (part of Android): the H.264 MP4 writer in video.cpp.
+  # Calls newer than the lowest Android version are checked at run time.
+  target_link_libraries(model3d-lib mediandk)
+  target_compile_definitions(model3d-lib PRIVATE __ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__)
+endif()

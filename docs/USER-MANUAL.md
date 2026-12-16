@@ -15,6 +15,7 @@ On macOS, use **Cmd** where this manual says **Ctrl**.
 1. [Getting started](#1-getting-started)
 2. [The 3D view](#2-the-3d-view)
 3. [Moving around](#3-moving-around)
+   - [On an Android tablet](#on-an-android-tablet)
 4. [Objects and modeling](#4-objects-and-modeling)
 5. [UVs and painting](#5-uvs-and-painting)
 6. [Sidebar (N) and Outliner](#6-sidebar-n-and-outliner)
@@ -105,6 +106,26 @@ red. A closed model should look all blue from outside; red shows a face turned t
 | Place the 3D cursor | Shift + right button (Shift+C sends it back to the origin) |
 
 The 3D cursor is where new shapes, bones and cameras appear.
+
+### On an Android tablet
+
+The experimental Android version ([INSTALL.md](INSTALL.md#android-experimental)) works by touch:
+
+| Action | How |
+|---|---|
+| Click / select | Tap with one finger |
+| Right click (menus) | Long press, or the stylus with its side button held |
+| Orbit (3D view) / scroll (canvas) | Slide two fingers |
+| Zoom | Pinch with two fingers |
+| Pan (3D view) | Slide three fingers |
+| Undo / redo | Quick tap with two / three fingers, or ↶ / ↷ on the key bar |
+| Draw and paint | The stylus, with pressure; its eraser end erases |
+| Shift, Ctrl, Alt, Esc, Tab, Del | The key bar on the right edge (Shift, Ctrl and Alt stay held until tapped again) |
+| On-screen keyboard | ⌨ on the key bar |
+
+Once the stylus has been used, a lone finger no longer draws, and the hand resting on the screen
+is ignored (palm rejection). Files are opened and saved through the Android file picker, and
+**File > Share** sends the file to other apps.
 
 ---
 
@@ -686,3 +707,11 @@ that do not make sense put back in their limits.
 
 **The program does not start on Windows.**
 Start it with **Libre3DModeler.exe** and keep the `app` folder next to it, with all its files.
+
+**On Android, my finger does not draw.**
+After the stylus has been used, a lone finger only taps and clicks, so a resting hand leaves no
+marks. Draw with the stylus, or restart the app to draw with a finger again.
+
+**On Android, the system bars cover the app.**
+Swipe from the edge shows them for a moment; they hide again by themselves. Coming back from the
+file picker also hides them.

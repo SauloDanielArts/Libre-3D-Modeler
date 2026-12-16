@@ -28,8 +28,13 @@ std::string show_file_selector(
   FileSelectorType type,
   FileSelectorDelegate* delegate)
 {
-  if (Preferences::instance().experimental.useNativeFileDialog() &&
-      she::instance()->nativeDialogs()) {
+#ifdef ANDROID
+  // The program's own file browser sees only the app's folders: Android uses the system picker
+  const bool native = true;
+#else
+  const bool native = Preferences::instance().experimental.useNativeFileDialog();
+#endif
+  if (native && she::instance()->nativeDialogs()) {
     she::FileDialog* dlg =
       she::instance()->nativeDialogs()->createFileDialog();
 

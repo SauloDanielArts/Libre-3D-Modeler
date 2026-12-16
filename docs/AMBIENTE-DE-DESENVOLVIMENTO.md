@@ -1,7 +1,7 @@
 # Ambiente de desenvolvimento do Libre 3D Modeler
 
 Como preparar o computador, compilar, testar e empacotar o Libre 3D Modeler no **Windows**
-(MSYS2) e no **Linux** (Ubuntu/Debian, inclusive pelo WSL).
+(MSYS2) e no **Linux** (Ubuntu/Debian, inclusive pelo WSL), e o APK para **Android** (experimental).
 
 ## Sumário
 
@@ -19,6 +19,7 @@ Como preparar o computador, compilar, testar e empacotar o Libre 3D Modeler no *
 6. [Organização do código](#6-organização-do-código)
 7. [Editor e depuração](#7-editor-e-depuração)
 8. [Problemas comuns](#8-problemas-comuns)
+9. [Android (experimental)](#9-android-experimental)
 
 ---
 
@@ -265,6 +266,11 @@ O `build-windows.bat` já gera tudo. Por dentro ele:
 Há também um script do [Inno Setup](https://jrsoftware.org/isinfo.php) para um instalador:
 `packaging/windows/WindowsInstaller.iss`.
 
+### Android
+
+`RELEASE_VERSION=1.2.3 android/build.sh` gera `android/out/Libre3DModeler-1.2.3-android.apk`
+(veja a [seção 9](#9-android-experimental)).
+
 ### Linux
 
 ```sh
@@ -295,6 +301,8 @@ AppImage, veja `packaging/linux/package_linux.sh`.
 | `tests/` | testes do programa inteiro (scripts `.js` + `run-*.sh`) |
 | `docs/` | manuais (`MANUAL-DO-USUARIO.md`, `FUNCIONALIDADES.md` e as versões em inglês) |
 | `packaging/` | empacotamento para Windows e Linux |
+| `android/` | o projeto Gradle do Android, os scripts que compilam as dependências e a parte Java (toque, caneta, seletor de arquivos) |
+| `src/she/android/` | a ponte nativa com o Android (JNI): pastas, toques, seletor de arquivos, compartilhar |
 | `third_party/` | bibliotecas embutidas (QuickJS, simpleini, etc.) |
 
 O núcleo em `src/model3d` não depende da interface: dá para testar quase tudo pelos testes
@@ -327,3 +335,72 @@ GoogleTest, sem abrir o programa.
 | Os submódulos estão vazios | `git submodule update --init --recursive` |
 | Teste do programa falha uma vez e passa na seguinte | os testes sem tela dependem de tempo; rode de novo, um de cada vez |
 | `windres` ou `gcc` não acha o arquivo do lançador | rode o `.bat` da raiz do projeto (ele entra na própria pasta) |
+| Android: `The C compiler ... is not able to compile` no `host-gen` | o compilador do MSYS2 não acha as DLLs dele; o `env.sh` põe `C:\msys64\ucrt64\bin` no PATH. Se o MSYS2 estiver em outro lugar, ponha a pasta `ucrt64\bin` no PATH e apague `android/.cache/host-gen` |
+| Android: `SDK location not found` ou `NDK not found` | defina `ANDROID_HOME` e `ANDROID_NDK_HOME` (o `env.sh` só procura o Android Studio e o Unity) |
+| Android: `adb` não vê o aparelho | ative **Opções do desenvolvedor > Depuração USB** no tablet e aceite a chave do computador |
+| Android: o APK release não instala sobre o de depuração | as assinaturas são diferentes: desinstale o outro antes (`adb uninstall org.libre3dmodeler.android`) |
+
+---
+
+## 9. Android (experimental)
+
+O APK para tablets sai do mesmo código. Os detalhes (etapas, assinatura, organização) estão em
+[android/README.md](../android/README.md).
+
+### 9.1 Ferramentas
+
+| Item | Uso |
+|---|---|
+| **Android SDK** (plataforma 35, build-tools 36) | monta o APK |
+| **Android NDK r27** | compila o C++ para arm64-v8a e x86_64 |
+| **JDK 17** | roda o Gradle (o wrapper `android/gradlew` baixa o Gradle 8.11) |
+| **CMake 4.1+** e **Ninja** | os mesmos do desktop |
+| **MSYS2 UCRT64** (Windows) ou **g++** (Linux) | compila o `gen` para o computador |
+| **bash** | os scripts (`Git Bash` no Windows) |
+
+O jeito mais simples é instalar o [Android Studio](https://developer.android.com/studio) e, no SDK
+Manager, marcar *Android SDK Platform 35*, *Build-Tools 36*, *NDK (Side by side) 27* e
+*Command-line Tools*. O `android/scripts/env.sh` acha o SDK em `%LOCALAPPDATA%\Android\Sdk` (ou
+`~/Android/Sdk`) e o JDK do Android Studio; uma instalação do Unity com o módulo Android também
+serve. Para outros lugares, defina `ANDROID_HOME`, `ANDROID_NDK_HOME`, `JAVA_HOME`, `CMAKE` e
+`NINJA`.
+
+### 9.2 Compilar
+
+```sh
+cd android
+./build.sh debug                        # APK de depuração
+RELEASE_VERSION=1.2.3 ./build.sh        # APK release em android/out/
+ABIS=x86_64 bash scripts/build-native.sh && ./gradlew assembleDebug   # só o emulador, mais rápido
+```
+
+A primeira vez baixa e compila as dependências (SDL2, SDL2_image, libpng, libjpeg-turbo, giflib,
+freetype, libarchive) em `android/.cache` — uns 10 minutos. Depois só o programa é recompilado.
+
+### 9.3 Testar no emulador ou no tablet
+
+```sh
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n org.libre3dmodeler.android/.L3DActivity
+adb logcat -s SDL SDL/APP Libre3DModeler
+```
+
+Para o emulador, crie no Android Studio (Device Manager) um tablet com imagem *x86_64* e API 35.
+Com `adb root`, gestos de vários dedos e a caneta podem ser simulados com `sendevent` no
+dispositivo `virtio_input_multi_touch_1` (`ABS_MT_TOOL_TYPE` 0 dedo, 1 caneta, 2 palma).
+
+### 9.4 Assinatura
+
+O APK release usa a chave de `~/.android/libre3dmodeler-keystore.properties` (ou do arquivo em
+`L3D_KEYSTORE_PROPERTIES`), com `storeFile`, `storePassword`, `keyAlias` e `keyPassword`. Crie a
+chave uma vez:
+
+```sh
+keytool -genkeypair -v -keystore ~/.android/libre3dmodeler.jks -alias libre3dmodeler \
+  -keyalg RSA -keysize 4096 -validity 36500
+```
+
+**Guarde uma cópia da chave e das senhas fora do computador**: sem a mesma chave, uma versão nova
+não instala por cima da antiga. No GitHub Actions (`.github/workflows/cmakeAndroid.yml`), a chave
+vem dos secrets `ANDROID_KEYSTORE_B64` (o .jks em base64), `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_ALIAS` e
+`ANDROID_KEY_PASS`; sem eles o APK sai com a chave de depuração.

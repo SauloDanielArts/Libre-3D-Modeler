@@ -30,6 +30,7 @@ Detailed progress is in [model3d/PLANO-MIGRACAO.md](model3d/PLANO-MIGRACAO.md) (
 15. [Brush Manager](#15-brush-manager)
 16. [Languages](#16-languages)
 17. [Quality and tests](#17-quality-and-tests)
+18. [Android tablets (experimental)](#18-android-tablets-experimental)
 
 ## 1. Pixel art editor (2D)
 
@@ -473,7 +474,7 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
 - **Rendering** into a new sprite: the current frame or only the keyed frames. **Render Animation**
   records a **video** of the whole timeline through the render camera (every frame posed as it goes,
   at the sprite's frame rate). The chosen format is honored: MP4 (H.264, faststart — plays on the
-  web and uploads to YouTube) is encoded by Windows itself (Media Foundation); on Linux it needs
+  web and uploads to YouTube) is encoded by Windows itself (Media Foundation) and by Android itself (MediaCodec); on Linux it needs
   ffmpeg beside the program or in the PATH; AVI is encoded by
   ffmpeg when around, else written uncompressed by the program itself. FFmpeg is free software
   (LGPL/GPL, and its libx264/mpeg4 encoders are free software whose licenses permit distribution);
@@ -656,6 +657,28 @@ language in **Edit > Preferences > General > Language** and restart the program.
   inherited base libraries (images, sprites, palettes, rendering, colors, files, text).
 - The color selector's **V** (value) now uses the HSV scale from 0 to 100 in the sliders, the
   color wheel, the spectrum and the palette editor (it used to receive the brightness from 0 to 255).
+
+## 18. Android tablets (experimental)
+
+The same program runs on Android 8.0 or newer tablets (64-bit ARM). Install and build details are
+in [INSTALL.md](INSTALL.md#android-experimental) and [android/README.md](../android/README.md).
+
+- **Touch:** one finger taps and clicks; a long press is a right click; two fingers pinch to zoom
+  and slide to scroll the canvas or turn the 3D view; three fingers slide to move (pan) the 3D
+  view; a quick two-finger tap undoes and a three-finger tap redoes.
+- **Stylus:** draws with pressure and shows the brush while it hovers; the eraser end erases; with
+  the side button held it makes a right click.
+- **Palm rejection:** once the stylus has been used, a lone finger no longer draws. A contact larger
+  than a finger, a contact that Android marks as a palm, and fingers that touch while the stylus is
+  near the screen (and up to 0.6 s after) are ignored.
+- **Key bar** on the right edge: Shift, Ctrl and Alt stay held until tapped again; Esc, Tab, Del,
+  undo, redo and the on-screen keyboard. The arrow at its top folds it.
+- **Files:** open, save, import and export use the Android file picker (any folder, Google Drive
+  and other providers). **File > Share** sends the file through the Android share sheet.
+- **MP4 video (H.264)** of Render Animation through Android's own encoder (MediaCodec).
+- **Full screen:** the system bars stay hidden; swipe from the edge to show them.
+- Limits: an export that writes extra files next to the chosen one (the PNG texture of FBX, OBJ or
+  DAE) keeps those files in the app's folder only (use GLB); script `fetch()` cannot reach https.
 
 ## Credits and inspiration
 

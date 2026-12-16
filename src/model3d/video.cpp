@@ -16,6 +16,12 @@
   #include <mferror.h>
   #include <mfidl.h>
   #include <mfreadwrite.h>
+#elif defined(__ANDROID__)
+  #include <fcntl.h>
+  #include <unistd.h>
+  #include <media/NdkMediaCodec.h>
+  #include <media/NdkMediaFormat.h>
+  #include <media/NdkMediaMuxer.h>
 #endif
 
 namespace model3d {
@@ -100,7 +106,7 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   put32(f, 0);
   put32(f, 0);
   put32(f, 0);
-  patchSize(f, avihAt, avihAt + 4);
+  patchSize(f, avihAt, avihAt + std::streamoff(4));
 
   fourcc(f, "LIST");
   const std::streampos strlSizeAt = f.tellp();
@@ -125,7 +131,7 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   put16(f, 0);
   put16(f, uint32_t(w));
   put16(f, uint32_t(h));
-  patchSize(f, strhAt, strhAt + 4);
+  patchSize(f, strhAt, strhAt + std::streamoff(4));
 
   const std::streampos strfAt = chunkHead(f, "strf");            // BITMAPINFOHEADER
   put32(f, 40);
@@ -139,10 +145,10 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   put32(f, 0);
   put32(f, 0);
   put32(f, 0);
-  patchSize(f, strfAt, strfAt + 4);
+  patchSize(f, strfAt, strfAt + std::streamoff(4));
 
-  patchSize(f, strlSizeAt, strlSizeAt + 4);
-  patchSize(f, hdrlSizeAt, hdrlSizeAt + 4);
+  patchSize(f, strlSizeAt, strlSizeAt + std::streamoff(4));
+  patchSize(f, hdrlSizeAt, hdrlSizeAt + std::streamoff(4));
 
   // ---- movie list ----
   fourcc(f, "LIST");
@@ -182,7 +188,7 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
       return false;
     }
   }
-  patchSize(f, moviSizeAt, moviSizeAt + 4);
+  patchSize(f, moviSizeAt, moviSizeAt + std::streamoff(4));
 
   // ---- index ----
   const std::streampos idxAt = chunkHead(f, "idx1");
@@ -192,7 +198,7 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
     put32(f, off);
     put32(f, frameBytes);
   }
-  patchSize(f, idxAt, idxAt + 4);
+  patchSize(f, idxAt, idxAt + std::streamoff(4));
 
   const std::streampos end = f.tellp();
   f.seekp(riffSizeAt);
@@ -206,22 +212,11 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   return true;
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__ANDROID__)
 
 namespace {
 
-// releases a COM pointer at the end of its scope
-template <typename T>
-struct ComPtr {
-  T* p = nullptr;
-  ~ComPtr()
-  {
-    if (p) p->Release();
-  }
-  T** operator&() { return &p; }
-  T* operator->() const { return p; }
-};
-
+#ifdef _WIN32
 std::wstring widen(const std::string& s)
 {
   const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0);
@@ -231,14 +226,18 @@ std::wstring widen(const std::string& s)
   out.resize(size_t(n - 1));
   return out;
 }
+#endif
 
-// RGBA (red in the low byte) to NV12, BT.709 limited range. w and h are even;
-// rows and columns past the source repeat its last ones.
-void toNv12(const std::vector<uint32_t>& px, int srcW, int srcH, int w, int h, uint8_t* out)
+// RGBA (red in the low byte) to YUV 4:2:0, BT.709 limited range. w and h are even;
+// rows and columns past the source repeat its last ones. A luma row takes stride
+// bytes and the luma plane rows rows; planar puts U then V (I420), else UV pairs (NV12).
+void toYuv420(const std::vector<uint32_t>& px, int srcW, int srcH, int w, int h, uint8_t* out,
+              int stride, int rows, bool planar)
 {
   auto at = [&](int x, int y) { return px[size_t(std::min(y, srcH - 1)) * srcW + std::min(x, srcW - 1)]; };
   uint8_t* luma = out;
-  uint8_t* chroma = out + size_t(w) * h;
+  uint8_t* chroma = out + size_t(stride) * rows;
+  uint8_t* chromaV = chroma + size_t(stride / 2) * (rows / 2);
   for (int y = 0; y < h; y += 2) {
     for (int x = 0; x < w; x += 2) {
       int sr = 0, sg = 0, sb = 0;
@@ -246,15 +245,23 @@ void toNv12(const std::vector<uint32_t>& px, int srcW, int srcH, int w, int h, u
         for (int dx = 0; dx < 2; ++dx) {
           const uint32_t c = at(x + dx, y + dy);
           const int r = int(c & 255), g = int((c >> 8) & 255), b = int((c >> 16) & 255);
-          luma[size_t(y + dy) * w + x + dx] = uint8_t(16 + ((47 * r + 157 * g + 16 * b + 128) >> 8));
+          luma[size_t(y + dy) * stride + x + dx] = uint8_t(16 + ((47 * r + 157 * g + 16 * b + 128) >> 8));
           sr += r;
           sg += g;
           sb += b;
         }
       // the 2x2 average: the sums are 4x, so shift by 10 instead of 8
-      uint8_t* uv = chroma + size_t(y / 2) * w + x;
-      uv[0] = uint8_t(128 + ((-26 * sr - 86 * sg + 112 * sb + 512) >> 10));
-      uv[1] = uint8_t(128 + ((112 * sr - 102 * sg - 10 * sb + 512) >> 10));
+      const uint8_t u = uint8_t(128 + ((-26 * sr - 86 * sg + 112 * sb + 512) >> 10));
+      const uint8_t v = uint8_t(128 + ((112 * sr - 102 * sg - 10 * sb + 512) >> 10));
+      if (planar) {
+        chroma[size_t(y / 2) * (stride / 2) + x / 2] = u;
+        chromaV[size_t(y / 2) * (stride / 2) + x / 2] = v;
+      }
+      else {
+        uint8_t* uv = chroma + size_t(y / 2) * stride + x;
+        uv[0] = u;
+        uv[1] = v;
+      }
     }
   }
 }
@@ -347,9 +354,40 @@ void moveMoovFirst(const std::string& path)
   std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
   f.write(out.data(), std::streamsize(out.size()));
   f.close();
-  if (!f || !MoveFileExW(widen(tmp).c_str(), widen(path).c_str(), MOVEFILE_REPLACE_EXISTING))
+#ifdef _WIN32
+  const bool moved = f && MoveFileExW(widen(tmp).c_str(), widen(path).c_str(), MOVEFILE_REPLACE_EXISTING);
+#else
+  const bool moved = f && std::rename(tmp.c_str(), path.c_str()) == 0;
+#endif
+  if (!moved)
     std::remove(tmp.c_str());
 }
+
+// about 0.15 bit per pixel, kept between 2 and 50 Mbit/s
+double bitrateFor(int w, int h, double fps)
+{
+  return std::clamp(double(w) * h * fps * 0.15, 2e6, 5e7);
+}
+
+} // namespace
+
+#endif
+
+#ifdef _WIN32
+
+namespace {
+
+// releases a COM pointer at the end of its scope
+template <typename T>
+struct ComPtr {
+  T* p = nullptr;
+  ~ComPtr()
+  {
+    if (p) p->Release();
+  }
+  T** operator&() { return &p; }
+  T* operator->() const { return p; }
+};
 
 void setBt709(IMFMediaType* t)
 {
@@ -395,9 +433,7 @@ bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
     if (FAILED(hr)) return fail(("cannot create " + path).c_str(), hr);
     started = true;
 
-    // about 0.15 bit per pixel, kept between 2 and 50 Mbit/s
-    const double fps = double(fpsNum) / fpsDen;
-    const UINT32 bitrate = UINT32(std::clamp(double(ew) * eh * fps * 0.15, 2e6, 5e7));
+    const UINT32 bitrate = UINT32(bitrateFor(ew, eh, double(fpsNum) / fpsDen));
     ComPtr<IMFMediaType> outType;
     if (FAILED(hr = MFCreateMediaType(&outType))) return fail("cannot create the video type", hr);
     outType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
@@ -440,7 +476,7 @@ bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
       if (FAILED(hr = MFCreateMemoryBuffer(frameBytes, &buffer))) return fail("out of memory", hr);
       BYTE* data = nullptr;
       if (FAILED(hr = buffer->Lock(&data, nullptr, nullptr))) return fail("cannot lock a frame buffer", hr);
-      toNv12(px, w, h, ew, eh, data);
+      toYuv420(px, w, h, ew, eh, data, ew, eh, false);
       buffer->Unlock();
       buffer->SetCurrentLength(frameBytes);
       ComPtr<IMFSample> sample;
@@ -463,12 +499,178 @@ bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   return ok;
 }
 
+#elif defined(__ANDROID__)
+
+namespace {
+
+// MediaCodec color formats for byte-buffer input
+constexpr int32_t kColorNv12 = 21;   // COLOR_FormatYUV420SemiPlanar
+constexpr int32_t kColorI420 = 19;   // COLOR_FormatYUV420Planar
+
+} // namespace
+
+bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int frames,
+              const std::function<bool(int, std::vector<uint32_t>&)>& frameAt, std::string& error)
+{
+  if (w < 1 || h < 1 || frames < 1 || fpsNum < 1 || fpsDen < 1) {
+    error = "invalid video size or frame rate";
+    return false;
+  }
+  // H.264 with 4:2:0 color needs an even size: pad by one row/column
+  const int ew = (w + 1) & ~1, eh = (h + 1) & ~1;
+  const double fps = double(fpsNum) / fpsDen;
+  AMediaCodec* codec = AMediaCodec_createEncoderByType("video/avc");
+  if (!codec) {
+    error = "this device has no H.264 encoder";
+    return false;
+  }
+
+  // the encoder takes NV12 or I420, depending on the device
+  bool planar = false;
+  bool configured = false;
+  for (int32_t color : {kColorNv12, kColorI420}) {
+    AMediaFormat* f = AMediaFormat_new();
+    AMediaFormat_setString(f, AMEDIAFORMAT_KEY_MIME, "video/avc");
+    AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_WIDTH, ew);
+    AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_HEIGHT, eh);
+    AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_BIT_RATE, int32_t(bitrateFor(ew, eh, fps)));
+    AMediaFormat_setFloat(f, AMEDIAFORMAT_KEY_FRAME_RATE, float(fps));
+    AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_I_FRAME_INTERVAL, 1);
+    AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_COLOR_FORMAT, color);
+    // BT.709, limited range, SDR
+    AMediaFormat_setInt32(f, "color-standard", 1);
+    AMediaFormat_setInt32(f, "color-range", 2);
+    AMediaFormat_setInt32(f, "color-transfer", 3);
+    configured = AMediaCodec_configure(codec, f, nullptr, nullptr, AMEDIACODEC_CONFIGURE_FLAG_ENCODE) == AMEDIA_OK;
+    AMediaFormat_delete(f);
+    if (configured) {
+      planar = color == kColorI420;
+      break;
+    }
+  }
+  if (!configured || AMediaCodec_start(codec) != AMEDIA_OK) {
+    AMediaCodec_delete(codec);
+    error = "the H.264 encoder refused the video format";
+    return false;
+  }
+
+  // the buffer layout the encoder expects (Android 9 and newer tell it)
+  int stride = ew, rows = eh;
+  if (__builtin_available(android 28, *)) {
+    if (AMediaFormat* in = AMediaCodec_getInputFormat(codec)) {
+      int32_t v = 0;
+      if (AMediaFormat_getInt32(in, "stride", &v) && v >= ew) stride = v;
+      if (AMediaFormat_getInt32(in, "slice-height", &v) && v >= eh) rows = v;
+      AMediaFormat_delete(in);
+    }
+  }
+
+  const int fd = open(path.c_str(), O_CREAT | O_TRUNC | O_RDWR, 0644);
+  AMediaMuxer* muxer = fd >= 0 ? AMediaMuxer_new(fd, AMEDIAMUXER_OUTPUT_FORMAT_MPEG_4) : nullptr;
+  if (!muxer) {
+    if (fd >= 0) close(fd);
+    AMediaCodec_stop(codec);
+    AMediaCodec_delete(codec);
+    error = "cannot create " + path;
+    return false;
+  }
+
+  ssize_t track = -1;
+  bool muxing = false, ended = false;
+  // moves the encoded frames to the file; at the end, waits for the last one
+  auto drain = [&](bool last) -> bool {
+    for (;;) {
+      AMediaCodecBufferInfo info;
+      const ssize_t idx = AMediaCodec_dequeueOutputBuffer(codec, &info, last ? 10000 : 0);
+      if (idx == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
+        AMediaFormat* of = AMediaCodec_getOutputFormat(codec);
+        track = AMediaMuxer_addTrack(muxer, of);
+        AMediaFormat_delete(of);
+        if (track < 0 || AMediaMuxer_start(muxer) != AMEDIA_OK) {
+          error = "cannot start the MP4 file";
+          return false;
+        }
+        muxing = true;
+        continue;
+      }
+      if (idx == AMEDIACODEC_INFO_TRY_AGAIN_LATER) {
+        if (last && !ended) continue;
+        return true;
+      }
+      if (idx < 0) continue;   // output buffers changed
+      size_t size = 0;
+      uint8_t* data = AMediaCodec_getOutputBuffer(codec, size_t(idx), &size);
+      const bool config = (info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) != 0;
+      if (data && info.size > 0 && !config && muxing)
+        AMediaMuxer_writeSampleData(muxer, size_t(track), data + info.offset, &info);
+      AMediaCodec_releaseOutputBuffer(codec, size_t(idx), false);
+      if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
+        ended = true;
+        return true;
+      }
+    }
+  };
+
+  // frame times in microseconds, computed from the frame index (no drift)
+  auto timeOf = [&](int i) { return int64_t(1e6 * i * fpsDen / fpsNum + 0.5); };
+  const size_t frameBytes = size_t(stride) * rows * 3 / 2;
+  bool ok = true;
+  std::vector<uint32_t> px;
+  for (int i = 0; ok && i <= frames; ++i) {
+    if (i < frames && (!frameAt(i, px) || int(px.size()) != w * h)) {
+      error = "rendering frame " + std::to_string(i + 1) + " failed";
+      ok = false;
+      break;
+    }
+    ssize_t in = -1;
+    while (ok && (in = AMediaCodec_dequeueInputBuffer(codec, 10000)) < 0)
+      ok = drain(false);
+    if (!ok) break;
+    size_t cap = 0;
+    uint8_t* buf = AMediaCodec_getInputBuffer(codec, size_t(in), &cap);
+    if (i == frames) {
+      // no more frames: the end of the stream
+      AMediaCodec_queueInputBuffer(codec, size_t(in), 0, 0, uint64_t(timeOf(i)), AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+      break;
+    }
+    if (!buf || cap < frameBytes) {
+      error = "the H.264 encoder's buffer is too small";
+      ok = false;
+      break;
+    }
+    toYuv420(px, w, h, ew, eh, buf, stride, rows, planar);
+    if (AMediaCodec_queueInputBuffer(codec, size_t(in), 0, frameBytes, uint64_t(timeOf(i)), 0) != AMEDIA_OK) {
+      error = "encoding frame " + std::to_string(i + 1) + " failed";
+      ok = false;
+    }
+    else
+      ok = drain(false);
+  }
+  if (ok) ok = drain(true);
+  if (ok && !muxing) {
+    error = "the H.264 encoder wrote no frames";
+    ok = false;
+  }
+
+  if (muxing) AMediaMuxer_stop(muxer);
+  AMediaMuxer_delete(muxer);
+  close(fd);
+  AMediaCodec_stop(codec);
+  AMediaCodec_delete(codec);
+  if (!ok) {
+    std::remove(path.c_str());   // a partial file
+    return false;
+  }
+  moveMoovFirst(path);
+  return true;
+}
+
 #else
 
 bool writeMp4(const std::string&, int, int, int, int, int, const std::function<bool(int, std::vector<uint32_t>&)>&,
               std::string& error)
 {
-  error = "MP4 without ffmpeg needs Windows (Media Foundation)";
+  error = "MP4 without ffmpeg needs Windows (Media Foundation) or Android (MediaCodec)";
   return false;
 }
 

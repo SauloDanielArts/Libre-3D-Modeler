@@ -622,6 +622,9 @@ std::function<bool(int& w, int& h)> onMaterialSize;
   bool mouseMove(const MouseEvent& ev);
   bool mouseUp(const MouseEvent& ev);
   bool wheel(const MouseEvent& ev, double dx, double dy);
+  // Touch: a pinch zooms by f, a slide of the fingers turns (orbit) or moves (pan) the view
+  void touchZoom(double f);
+  void touchSlide(double dx, double dy, bool pan);
   bool keyDown(const KeyEvent& ev);
   // Ctrl (without Alt) + a letter the 3D view has no use for: left to the program (Ctrl+S...)
   static bool isProgramShortcut(const KeyEvent& ev);

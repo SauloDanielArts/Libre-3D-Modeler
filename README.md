@@ -12,9 +12,9 @@ pixel-art tools and animate 3D models without leaving the program. Based on
 
 ## Instalação / Install
 
-Como baixar, instalar e executar no Windows e no Linux: [docs/INSTALL.md](docs/INSTALL.md#português).
+Como baixar, instalar e executar no Windows, no Linux e em tablets Android (experimental): [docs/INSTALL.md](docs/INSTALL.md#português).
 
-How to download, install and run on Windows and Linux: [docs/INSTALL.md](docs/INSTALL.md#english).
+How to download, install and run on Windows, Linux and Android tablets (experimental): [docs/INSTALL.md](docs/INSTALL.md#english).
 
 ## Manual / User manual
 
@@ -40,7 +40,11 @@ The core lives in [src/model3d/](src/model3d/). See the plan and progress in
 
 ## Compilar / Building
 
-See [INSTALL.md](INSTALL.md).
+Windows e Linux: [docs/AMBIENTE-DE-DESENVOLVIMENTO.md](docs/AMBIENTE-DE-DESENVOLVIMENTO.md).
+Android: [android/README.md](android/README.md).
+
+Windows and Linux: [docs/AMBIENTE-DE-DESENVOLVIMENTO.md](docs/AMBIENTE-DE-DESENVOLVIMENTO.md) (Portuguese).
+Android: [android/README.md](android/README.md).
 
 ## Autor / Author
 

@@ -73,7 +73,15 @@ add_subdirectory(base)
 # Directory where base/config.h file is located
 include_directories(${BASE_INCLUDE_DIR})
 
-add_subdirectory(gen)
+# The "gen" tool runs at build time. A cross build (Android) gets one built for the host.
+if(L3D_HOST_GEN)
+  set(L3D_GEN ${L3D_HOST_GEN})
+  set(L3D_GEN_DEP)
+else()
+  add_subdirectory(gen)
+  set(L3D_GEN ${CMAKE_BINARY_DIR}/bin/gen)
+  set(L3D_GEN_DEP gen)
+endif()
 add_subdirectory(app)
 if (NOT GEN_ONLY)
 add_subdirectory(cfg)
@@ -113,10 +121,16 @@ if(WIN32)
     main/settings.manifest)
 endif()
 
-add_executable(libre3dmodeler WIN32
-  main/main.cpp
-  ${win32_resources}
-  ${x11_resources})
+if(ANDROID)
+  # The Java activity loads the program as libmain.so
+  add_library(libre3dmodeler SHARED main/main.cpp)
+  set_target_properties(libre3dmodeler PROPERTIES OUTPUT_NAME main)
+else()
+  add_executable(libre3dmodeler WIN32
+    main/main.cpp
+    ${win32_resources}
+    ${x11_resources})
+endif()
 
 set(LIBRESPRITE_LIBS ${KEEP_INJECTIONS_BEGIN}
   app-lib

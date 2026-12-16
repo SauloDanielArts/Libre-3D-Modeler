@@ -15,6 +15,7 @@ No macOS, use **Cmd** onde este manual diz **Ctrl**.
 1. [Começando](#1-começando)
 2. [A tela da visão 3D](#2-a-tela-da-visão-3d)
 3. [Navegar na vista](#3-navegar-na-vista)
+   - [Num tablet Android](#num-tablet-android)
 4. [Objetos e modelagem](#4-objetos-e-modelagem)
 5. [UV e pintura](#5-uv-e-pintura)
 6. [Barra lateral (N) e Outliner](#6-barra-lateral-n-e-outliner)
@@ -108,6 +109,26 @@ lado errado.
 | Colocar o cursor 3D | Shift + botão direito (Shift+C volta à origem) |
 
 O cursor 3D é onde as formas novas, os ossos e as câmeras aparecem.
+
+### Num tablet Android
+
+A versão experimental para Android ([INSTALL.md](INSTALL.md#android-experimental-1)) funciona pelo toque:
+
+| Ação | Como |
+|---|---|
+| Clicar / selecionar | Toque com um dedo |
+| Clique direito (menus) | Toque longo, ou a caneta com o botão lateral pressionado |
+| Orbitar (vista 3D) / rolar (tela) | Deslize dois dedos |
+| Zoom | Pinça com dois dedos |
+| Arrastar a vista 3D | Deslize três dedos |
+| Desfazer / refazer | Toque rápido com dois / três dedos, ou ↶ / ↷ na barra de teclas |
+| Desenhar e pintar | A caneta, com pressão; a ponta de borracha apaga |
+| Shift, Ctrl, Alt, Esc, Tab, Del | A barra de teclas na borda direita (Shift, Ctrl e Alt ficam presos até um novo toque) |
+| Teclado da tela | ⌨ na barra de teclas |
+
+Depois que a caneta é usada, um dedo sozinho não desenha mais, e a mão apoiada na tela é ignorada
+(rejeição de palma). Os arquivos são abertos e salvos pelo seletor de arquivos do Android, e
+**Arquivo > Compartilhar** envia o arquivo para outros apps.
 
 ---
 
@@ -701,3 +722,11 @@ sem sentido trazidos de volta aos seus limites.
 
 **O programa não abre no Windows.**
 Abra pelo **Libre3DModeler.exe** e mantenha a pasta `app` junto dele, com todos os arquivos.
+
+**No Android, o dedo não desenha.**
+Depois que a caneta é usada, um dedo sozinho só toca e clica, para a mão apoiada não deixar
+marcas. Desenhe com a caneta, ou reabra o app para desenhar com o dedo de novo.
+
+**No Android, as barras do sistema cobrem o app.**
+Deslizar da borda mostra as barras por um momento; elas se escondem sozinhas. Voltar do seletor
+de arquivos também as esconde.

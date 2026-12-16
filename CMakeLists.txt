@@ -245,7 +245,13 @@ endif()
 
 # -- Unix --
 
-if(UNIX AND NOT APPLE AND NOT BEOS AND NOT GEN_ONLY)
+# -- Android --
+
+if(ANDROID)
+  list(APPEND PLATFORM_LIBS android log mediandk)
+endif()
+
+if(UNIX AND NOT APPLE AND NOT BEOS AND NOT ANDROID AND NOT GEN_ONLY)
   # Pthreads
   find_package(Threads REQUIRED)
   list(APPEND PLATFORM_LIBS m ${CMAKE_THREAD_LIBS_INIT})

@@ -953,7 +953,7 @@ bool startFfmpeg(const std::string& exe, const std::vector<std::string>& args, F
 
 // Render Animation: a video of the render camera over the whole 3D timeline
 // (every frame, posed and camera-keyed as it goes). MP4 through Media Foundation
-// on Windows, else ffmpeg (beside the executable or in the PATH); AVI through
+// on Windows or MediaCodec on Android, else ffmpeg (beside the executable or in the PATH); AVI through
 // ffmpeg, else uncompressed.
 // ffmpeg is external free software (LGPL/GPL; its libx264 and native mpeg4
 // encoders are free software whose licenses permit distribution): it is only
@@ -1145,7 +1145,7 @@ std::string Model3dView::renderAnimationVideo(const std::string& path, bool aske
     return done(path, "aseprite frames");
   }
 
-  // MP4: Windows encodes H.264 itself (Media Foundation), else ffmpeg
+  // MP4: Windows (Media Foundation) and Android (MediaCodec) encode H.264 themselves, else ffmpeg
   std::string mfError;
   if (extOfLower(path) == ".mp4") {
     if (model3d::writeMp4(path, W, H, fpsNum, fpsDen, nf, frameAt, mfError))
@@ -1158,7 +1158,7 @@ std::string Model3dView::renderAnimationVideo(const std::string& path, bool aske
     return writeFallbackAvi(aviPathOf(path));
   // an explicit format was chosen and could not be written: say so
   // instead of silently producing a file with another format's name
-#ifdef _WIN32
+#if defined(_WIN32) || defined(ANDROID)
   return "Render Animation: MP4 failed: " + mfError + "; nothing was written (choose AVI or .ase instead)";
 #else
   return "Render Animation: MP4 needs FFmpeg (free software) beside the program or in the PATH; "
@@ -2902,7 +2902,20 @@ bool Model3dView::onProcessMessage(Message* msg)
         invalidate();
         return true;
       }
+      // fingers sliding on a touch screen: two turn the view, three (sent with Shift) move it
+      if (mm->pointerType() == ui::PointerType::Multitouch && mm->preciseWheel()) {
+        m_ed.touchSlide(-d.x, -d.y, mm->shiftPressed());
+        invalidate();
+        return true;
+      }
       if (m_ed.wheel(e, d.x, d.y)) invalidate();
+      return true;
+    }
+
+    case kTouchMagnifyMessage: {
+      // a pinch on a touch screen zooms the view
+      m_ed.touchZoom(1 + static_cast<TouchMessage*>(msg)->magnification());
+      invalidate();
       return true;
     }
 

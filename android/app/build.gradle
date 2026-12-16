@@ -1,0 +1,78 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The version: -Pl3dVersion=1.2.3 (build.sh passes RELEASE_VERSION)
+def l3dVersion = project.findProperty('l3dVersion') ?: '1.0.0'
+def parts = l3dVersion.tokenize('.-').findAll { it.isInteger() }.collect { it.toInteger() } + [0, 0, 0]
+def l3dVersionCode = parts[0] * 10000 + parts[1] * 100 + parts[2]
+
+// The release key: a properties file with storeFile, storePassword, keyAlias and keyPassword.
+// Default: ~/.android/libre3dmodeler-keystore.properties. Without it, release builds use the debug key.
+def keyProps = new Properties()
+def keyFile = file(System.getenv('L3D_KEYSTORE_PROPERTIES') ?: "${System.getProperty('user.home')}/.android/libre3dmodeler-keystore.properties")
+if (keyFile.exists()) {
+    keyFile.withInputStream { keyProps.load(it) }
+}
+
+// SDL's Java classes come from the SDL source that scripts/fetch-deps.sh downloads
+def sdlJava = file('../.cache/src/SDL2-2.32.10/android-project/app/src/main/java')
+
+android {
+    namespace 'org.libre3dmodeler.android'
+    compileSdk 35
+    buildToolsVersion '36.0.0'
+
+    defaultConfig {
+        applicationId 'org.libre3dmodeler.android'
+        minSdk 26
+        targetSdk 35
+        versionCode l3dVersionCode
+        versionName l3dVersion
+        ndk {
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+    }
+
+    signingConfigs {
+        if (keyProps['storeFile']) {
+            release {
+                storeFile file(keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keyProps['storeFile'] ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs += sdlJava
+            // data/ staged by scripts/build-native.sh
+            assets.srcDirs = ['../.cache/assets']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        jniLibs {
+            // the libraries are already stripped by scripts/build-native.sh
+            keepDebugSymbols += ['**/*.so']
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+    }
+}

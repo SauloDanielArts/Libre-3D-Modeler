@@ -8,6 +8,8 @@
 
 #ifdef _WIN32
   #include "she/win/native_dialogs.h"
+#elif defined(ANDROID)
+  #include "she/android/native_dialogs.h"
 #elif defined(__APPLE__)
   #include "she/osx/native_dialogs.h"
 #elif defined(ASEPRITE_WITH_GTK_FILE_DIALOG_SUPPORT) && defined(__linux__)
@@ -48,6 +50,9 @@ public:
 #ifdef _WIN32
     if (!m_nativeDialogs)
       m_nativeDialogs = new NativeDialogsWin32();
+#elif defined(ANDROID)
+    if (!m_nativeDialogs)
+      m_nativeDialogs = new NativeDialogsAndroid();
 #elif defined(__APPLE__)
     if (!m_nativeDialogs)
       m_nativeDialogs = new NativeDialogsOSX();

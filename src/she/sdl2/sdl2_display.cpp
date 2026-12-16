@@ -70,12 +70,19 @@ namespace she {
     width = 800;
     height = 600;
 
+    Uint32 windowFlags = SDL_WINDOW_RESIZABLE;
+#ifdef ANDROID
+    // Hide the system bars: else they cover the menu bar and the status bar
+    windowFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+    m_isFullscreen = true;
+#endif
+
     instance()->gfx([&]{
       m_window = SDL_CreateWindow("",
 				  SDL_WINDOWPOS_UNDEFINED,
 				  SDL_WINDOWPOS_UNDEFINED,
 				  width, height,
-				  SDL_WINDOW_RESIZABLE);
+				  windowFlags);
       if (!m_window)
 	throw DisplayCreationException(SDL_GetError());
 

@@ -45,6 +45,12 @@ if(WIN32)
     win/native_dialogs.cpp)
 endif()
 
+if(ANDROID)
+  list(APPEND SHE_SOURCES
+    android/android_system.cpp
+    android/native_dialogs.cpp)
+endif()
+
 if(APPLE)
   list(APPEND SHE_SOURCES
     osx/logger.mm

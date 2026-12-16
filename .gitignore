@@ -26,4 +26,3 @@ builds/
 /snap/.snapcraft/
 /.cache/
 *~
-/android/

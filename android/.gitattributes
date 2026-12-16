@@ -1,0 +1,3 @@
+# gradlew runs in bash: LF line ends on every system
+gradlew text eol=lf
+*.jar binary

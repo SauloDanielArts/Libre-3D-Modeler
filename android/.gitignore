@@ -1,0 +1,9 @@
+# Downloaded sources, built libraries and staged assets (made by the scripts)
+/.cache/
+/local.properties
+/.gradle/
+/build/
+/app/build/
+/app/.cxx/
+/app/src/main/jniLibs/
+/out/

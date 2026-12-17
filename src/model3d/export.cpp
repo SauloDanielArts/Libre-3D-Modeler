@@ -359,6 +359,31 @@ std::vector<Baked> bake(const Mesh& m)
   return out;
 }
 
+// The motion of the skinned objects in an action, for the armature root: engines ignore
+// the transform of a skinned mesh's own node. Empty: they do not move, or they move apart.
+std::vector<Mat34> skinnedMotion(const Mesh& m, const Baked& b, const std::vector<int>& ids)
+{
+  std::vector<Mat34> out;
+  bool moves = false;
+  for (int id : ids) {
+    if (!objectSkinned(m, id)) continue;
+    std::vector<Mat34> mats;
+    for (const auto& fm : b.obj) {
+      auto it = fm.find(id);
+      mats.push_back(it != fm.end() ? it->second : matIdent());
+      if (!isIdentity(mats.back())) moves = true;
+    }
+    if (out.empty()) {
+      out = mats;
+      continue;
+    }
+    for (size_t f = 0; f < mats.size(); ++f)
+      for (int k = 0; k < 12; ++k)
+        if (std::abs(mats[f][k] - out[f][k]) > 1e-9) return {};
+  }
+  return moves ? out : std::vector<Mat34>();
+}
+
 // ===== glTF 2.0 =====
 
 class GltfWriter {
@@ -475,9 +500,14 @@ public:
                           ",\"skeleton\":" + std::to_string(rootJoint) + ",\"joints\":[" + joints + "]}");
     }
 
-    // the actions
-    if (m_o.animation)
-      for (const Baked& b : bake(m_m)) {
+    // the actions; the armature root carries the motion of the skinned objects
+    const std::vector<Baked> baked = m_o.animation ? bake(m_m) : std::vector<Baked>();
+    bool rootMoves = false;
+    for (const Baked& b : baked)
+      if (rig && !skinnedMotion(m_m, b, ids).empty()) rootMoves = true;
+    if (!baked.empty())
+      for (const Baked& b : baked) {
+        const std::vector<Mat34> skinMove = rig ? skinnedMotion(m_m, b, ids) : std::vector<Mat34>();
         std::string times;
         for (int f = 0; f < b.frames; ++f) put(times, float(f / std::max(1.0, m_o.fps)));
         const int input = accessor(view(times, 0), 5126, size_t(b.frames), "SCALAR",
@@ -508,6 +538,7 @@ public:
           }
         };
         for (int id : ids) {
+          if (!skinMove.empty() && objectSkinned(m_m, id)) continue;
           bool moves = false;
           std::vector<Mat34> mats;
           for (const auto& fm : b.obj) {
@@ -517,6 +548,8 @@ public:
           }
           if (moves) track(objNode[id], mats);
         }
+        if (rootMoves)
+          track(rootJoint, skinMove.empty() ? std::vector<Mat34>(size_t(b.frames), matIdent()) : skinMove);
         if (rig)
           for (size_t i = 0; i < bones.size(); ++i) {
             std::vector<Mat34> mats;
@@ -1137,13 +1170,19 @@ public:
     }
 
     // the actions: one stack and one layer each, curves per frame
+    bool rootMoves = false;
+    for (const Baked& b : baked)
+      if (rig && !skinnedMotion(m_m, b, ids).empty()) rootMoves = true;
     if (m_o.animation)
       for (const Baked& b : baked) {
         const long long stackId = newId(), layerId = newId();
         const long long stop = (long long)((b.frames - 1) / std::max(1.0, m_o.fps) * kFbxSecond);
         FbxOut& st = objects.add("AnimationStack").i64(stackId).str(fbxName(b.name, "AnimStack")).str("");
         FbxOut& sp = st.add("Properties70");
+        // ufbx (Godot) reads the time span only when both its start and its stop are present
+        sp.add("P").str("LocalStart").str("KTime").str("Time").str("").i64(0);
         sp.add("P").str("LocalStop").str("KTime").str("Time").str("").i64(stop);
+        sp.add("P").str("ReferenceStart").str("KTime").str("Time").str("").i64(0);
         sp.add("P").str("ReferenceStop").str("KTime").str("Time").str("").i64(stop);
         objects.add("AnimationLayer").i64(layerId).str(fbxName("BaseLayer", "AnimLayer")).str("");
         count("AnimationStack");
@@ -1198,7 +1237,9 @@ public:
             }
           }
         };
+        const std::vector<Mat34> skinMove = rig ? skinnedMotion(m_m, b, ids) : std::vector<Mat34>();
         for (int id : ids) {
+          if (!skinMove.empty() && objectSkinned(m_m, id)) continue;
           bool moves = false;
           std::vector<Mat34> mats;
           for (const auto& fm : b.obj) {
@@ -1208,6 +1249,9 @@ public:
           }
           if (moves) curves(objModel[id], mats, {{0, 0, 0}});
         }
+        // the armature root carries the motion of the skinned objects
+        if (rootMoves)
+          curves(armId, skinMove.empty() ? std::vector<Mat34>(size_t(b.frames), matIdent()) : skinMove, {{0, 0, 0}});
         if (rig)
           for (size_t i = 0; i < bones.size(); ++i) {
             std::vector<Mat34> mats;

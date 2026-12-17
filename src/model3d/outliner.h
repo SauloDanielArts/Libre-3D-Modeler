@@ -36,7 +36,8 @@ struct OutlinerRow {
   bool selected = false, active = false;
   bool dim = false;            // deleted or hidden
   int users = -1;              // Data Blocks / Orphan Data: the users (-1: none shown)
-  bool toggles = false;        // objects in View Layer: the eye, camera and arrow
+  bool toggles = false;        // objects, cameras and bones in View Layer: the eye, camera and arrow
+  bool renderToggle = true;    // bones never render: no camera toggle
   bool hidden = false, noRender = false, noSelect = false;
   bool activeCamera = false;
   bool fakeable = false, fake = false;   // tracks: the fake user shield (kept when unused)

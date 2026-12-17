@@ -320,6 +320,7 @@ protected:
                     gfx::Point(x, y + (rh - fh) / 2));
       if (r.toggles)
         for (char k : toggles) {
+          if (k == 'r' && !r.renderToggle) continue;
           const int cx = rc.x + ol->toggleCenter(k), cy = y + rh / 2;
           const bool off = k == 'h' ? r.hidden : k == 'r' ? r.noRender : r.noSelect;
           const gfx::Color c = off ? kDim : kText;
@@ -428,7 +429,7 @@ private:
     for (const model3d::OutlinerRow& r : ol->rows()) {
       if (!r.toggles || p.y < r.y || p.y >= r.y + rh) continue;
       for (char k : ol->toggleKinds())
-        if (std::abs(p.x - ol->toggleCenter(k)) <= model3d::Outliner::kTogW / 2) return std::string(1, k) + "#" + r.key;
+        if ((k != 'r' || r.renderToggle) && std::abs(p.x - ol->toggleCenter(k)) <= model3d::Outliner::kTogW / 2) return std::string(1, k) + "#" + r.key;
     }
     return "";
   }

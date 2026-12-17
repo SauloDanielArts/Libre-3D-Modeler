@@ -361,7 +361,9 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
 - **Arrastar** um item sobre outro cria o pai; sobre a cena, tira.
 - Os filhos da armature (Ctrl+P para a armature) aparecem **dentro da armature**, depois dos
   ossos; arrastar um objeto sobre a armature o torna filho dela.
-- Colunas de **olho** (esconder), **câmera de render** e seleção; Ctrl + olho isola.
+- Colunas de **olho** (esconder), **câmera de render** e seleção; Ctrl + olho isola. Câmeras têm as
+  três (a coluna da câmera é salva, mas câmeras nunca aparecem no render); ossos têm o olho e a seta
+  (o olho é o mesmo do H no Pose Mode, e é salvo com o arquivo).
 - **Fake user** nas faixas de animação.
 
 ## 10. Animação

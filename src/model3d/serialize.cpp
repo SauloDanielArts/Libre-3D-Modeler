@@ -187,6 +187,7 @@ std::string serialize(const Mesh& m)
                   F(c.size) + " " + F(c.target[0]) + " " + F(c.target[1]) + " " + F(c.target[2]) + " " +
                   oneLine(c.name));
     if (c.roll != 0) out.push_back("cx " + F(c.roll));
+    if (c.flags & kObjFlagBits) out.push_back("cf " + str(c.flags & kObjFlagBits));
     for (const CameraKey& k : c.keys)
       out.push_back("ck " + str(k.frame) + " " + F(k.yaw) + " " + F(k.pitch) + " " + F(k.roll) + " " +
                     F(k.dist) + " " + F(k.lens) + " " + F(k.shiftX) + " " + F(k.shiftY) + " " +
@@ -276,6 +277,9 @@ bool deserialize(const std::string& text, Mesh& out)
     }
     else if (tag == "cx" && nn >= 1 && !m.cameras.empty()) {
       m.cameras.back().roll = nums[0];
+    }
+    else if (tag == "cf" && nn >= 1 && !m.cameras.empty()) {
+      if (toInteger(nums[0], ia) && ia > 0) m.cameras.back().flags = ia & (kHidden | kNoRender | kNoSelect);
     }
     else if (tag == "ck" && nn >= 11 && !m.cameras.empty()) {
       CameraKey k;

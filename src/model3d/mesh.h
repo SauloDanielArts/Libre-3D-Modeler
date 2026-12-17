@@ -79,6 +79,7 @@ struct Camera {
   double clipStart = -1, clipEnd = -1;   // < 0: the ones of the view
   double shiftX = 0, shiftY = 0;
   double size = 0.5;                     // drawn size in the viewport
+  int flags = 0;                         // ObjFlag bits: kHidden, kNoRender, kNoSelect (the Outliner)
   Vec3 target{{0, 0, 0}};
   std::vector<CameraKey> keys;
 };
@@ -130,6 +131,7 @@ struct Bone {
   Vec3 head{{0, 0, 0}}, tail{{0, 1, 0}};
   int parent = 0;
   bool connect = false, deform = true;
+  int flags = 0;                          // ObjFlag bits: kHidden (H in Pose Mode), kNoSelect
   bool hasIK = false;
   BoneIK ik;
   std::array<IKLimit, 3> lim;             // rotation limits while IK moves the bone

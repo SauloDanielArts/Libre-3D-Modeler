@@ -1312,6 +1312,7 @@ void serializeAnim(const Mesh& m, std::vector<std::string>& out)
     s += " " + oneLine(b.name);
     out.push_back(s);
     for (const AnimKey& k : b.keys) out.push_back(nineLine("bk " + I(i), k));
+    if (b.flags & (kHidden | kNoSelect)) out.push_back("ar " + I(i) + " " + I(b.flags & (kHidden | kNoSelect)));
     const BoneIK& ik = b.ik;
     if (b.hasIK && (ik.pole || ik.poleAngle != 0 || ik.iter != 24 || ik.inf != 1 || ik.stretch != 0 || ik.plane))
       out.push_back("ag " + I(i) + " " + I(ik.pole ? ik.pole : -1) + " " + animNum(ik.poleAngle) + " " +
@@ -1476,7 +1477,7 @@ bool parseAnimLine(Mesh& m, const std::string& line)
   if (line.size() < 3 || line[2] != ' ') return false;
   const std::string tag = line.substr(0, 2);
   static const std::set<std::string> kTags{"ao", "ak", "ab", "bk", "aw", "as", "ac", "af", "aq", "av", "aa",
-                                           "ax", "ay", "ai", "aj", "ag", "al", "ae", "ah", "am", "an", "aL"};
+                                           "ax", "ay", "ai", "aj", "ag", "al", "ae", "ah", "am", "an", "aL", "ar"};
   if (!kTags.count(tag)) return false;
   const Tokens t(line);
   Anim& an = m.anim;
@@ -1558,10 +1559,13 @@ bool parseAnimLine(Mesh& m, const std::string& line)
       }
     }
   }
-  else if (tag == "ag" || tag == "al" || tag == "ae") {
+  else if (tag == "ag" || tag == "al" || tag == "ae" || tag == "ar") {
     if (t.integer(2, i) && i >= 1 && i <= kMaxAnimIndex && i <= int(an.bones.size())) {
       Bone& b = an.bones[i - 1];
-      if (tag == "ag" && b.hasIK) {
+      if (tag == "ar") {
+        if (t.integer(3, f) && f > 0) b.flags = f & (kHidden | kNoSelect);
+      }
+      else if (tag == "ag" && b.hasIK) {
         int pole = -1, pl = 0;
         t.integer(3, pole);
         b.ik.pole = pole >= 0 ? pole : 0;

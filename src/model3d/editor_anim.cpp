@@ -191,12 +191,39 @@ void Editor::animChanged(const std::string& label)
   changed(label);
 }
 
+bool Editor::boneFlag(int i, ObjFlag f) const
+{
+  const std::vector<Bone>& bones = model().anim.bones;
+  return i >= 1 && i <= int(bones.size()) && (bones[size_t(i - 1)].flags & f) != 0;
+}
+
+void Editor::setBonesFlag(const std::vector<int>& list, ObjFlag f, bool on)
+{
+  std::vector<Bone>& bones = editModelRef().anim.bones;
+  bool any = false;
+  for (int b : list)
+    if (b >= 1 && b <= int(bones.size()) && boneFlag(b, f) != on) {
+      int& bits = bones[size_t(b - 1)].flags;
+      bits = on ? bits | f : bits & ~f;
+      any = true;
+      if (on) {
+        // hidden or locked bones leave the selection
+        m_selBones.erase(b);
+        m_joints.erase({b, 0});
+        m_joints.erase({b, 1});
+      }
+    }
+  if (!any) return;
+  repose();
+  changed(f == kHidden ? (on ? "Hide Bones" : "Show Bones") : "Bone Selectability");
+}
+
 void Editor::selectBones(const std::set<int>& bones, int active)
 {
   m_selBones.clear();
   const int nb = int(model().anim.bones.size());
   for (int b : bones)
-    if (b >= 1 && b <= nb) m_selBones.insert(b);
+    if (b >= 1 && b <= nb && bonePickable(b)) m_selBones.insert(b);
   if (active >= 1 && active <= nb) m_activeBone = active;
   m_joints.clear();
   for (int b : m_selBones) {
@@ -680,7 +707,7 @@ int Editor::selectAllBones()
   m_selBones.clear();
   m_joints.clear();
   for (int i = 1; i <= nb; ++i) {
-    if (boneHidden(i)) continue;
+    if (!bonePickable(i)) continue;
     m_selBones.insert(i);
     if (m_animMode == AnimMode::Bones) {
       m_joints.insert({i, 0});
@@ -1103,7 +1130,7 @@ int Editor::pickBone(double x, double y) const
   int best = 0;
   double bd = 8;
   for (int i = 1; i <= int(model().anim.bones.size()); ++i) {
-    if (boneHidden(i)) continue;
+    if (!bonePickable(i)) continue;
     double hx, hy, tx, ty;
     if (!toScreen(jointPos(i, 0), hx, hy) || !toScreen(jointPos(i, 1), tx, ty)) continue;
     const double dx = tx - hx, dy = ty - hy, l2 = dx * dx + dy * dy;
@@ -1123,7 +1150,7 @@ bool Editor::pickJoint(double x, double y, std::pair<int, int>& out) const
   bool found = false;
   for (int i = 1; i <= int(model().anim.bones.size()); ++i)
     for (int w = 1; w >= 0; --w) {
-      if (boneHidden(i)) continue;
+      if (!bonePickable(i)) continue;
       double sx, sy;
       if (!toScreen(jointPos(i, w), sx, sy)) continue;
       const double d = std::hypot(x - sx, y - sy);
@@ -1770,7 +1797,7 @@ bool Editor::animKeyDown(const KeyEvent& ev)
       m_joints.clear();
       m_selBones.clear();
       for (int i = 1; i <= int(m_mesh.anim.bones.size()); ++i) {
-        if (boneHidden(i)) continue;
+        if (!bonePickable(i)) continue;
         m_joints.insert({i, 0});
         m_joints.insert({i, 1});
         m_selBones.insert(i);
@@ -1804,7 +1831,7 @@ bool Editor::animKeyDown(const KeyEvent& ev)
   }
   else if (k == "a") {
     for (int i = 1; i <= int(model().anim.bones.size()); ++i)
-      if (!boneHidden(i)) m_selBones.insert(i);
+      if (bonePickable(i)) m_selBones.insert(i);
     std::set<int> all;
     for (int id : objectIds()) all.insert(id);
     m_selF = facesOfObjects(all);
@@ -1814,21 +1841,23 @@ bool Editor::animKeyDown(const KeyEvent& ev)
   else if (k == "p" && alt) pendingMenu = "clearparent";
   else if (k == "l" && !ctrl && !alt && !shift) selectAllBones();
   else if (k == "h" && m_animMode == AnimMode::Pose) {
-    // as in Blender: H hides the selected bones, Alt+H shows them all again (the view only;
-    // objects are hidden by key with Hide from This Frame in the Face tab)
-    const size_t nb = model().anim.bones.size();
-    if (m_hideBonesN != nb) m_hideBones.clear(), m_hideBonesN = nb;
+    // as in Blender: H hides the selected bones, Alt+H shows them all again (the eye of the
+    // Outliner; objects are hidden by key with Hide from This Frame in the Face tab)
+    std::vector<int> list;
     if (alt) {
-      const size_t n = m_hideBones.size();
-      for (int b : m_hideBones) m_selBones.insert(b);
-      m_hideBones.clear();
-      say(n ? std::to_string(n) + " bone(s) shown" : "No hidden bones");
+      for (int i = 1; i <= int(model().anim.bones.size()); ++i)
+        if (boneHidden(i)) list.push_back(i);
+      setBonesFlag(list, kHidden, false);
+      for (int b : list)
+        if (bonePickable(b)) m_selBones.insert(b);
+      say(list.empty() ? "No hidden bones" : std::to_string(list.size()) + " bone(s) shown");
     }
     else if (m_selBones.empty())
       say("Hide: select bones (objects: Hide from This Frame, in the Face tab)");
     else {
-      for (int b : m_selBones) m_hideBones.insert(b);
-      say(std::to_string(m_selBones.size()) + " bone(s) hidden (Alt+H shows them)");
+      list.assign(m_selBones.begin(), m_selBones.end());
+      setBonesFlag(list, kHidden, true);
+      say(std::to_string(list.size()) + " bone(s) hidden (Alt+H shows them)");
       m_selBones.clear();
       m_joints.clear();
     }

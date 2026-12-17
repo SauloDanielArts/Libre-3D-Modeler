@@ -378,8 +378,18 @@ std::vector<OutlinerRow> Outliner::rows()
       r.noRender = m_ed.objectFlag(id, kNoRender);
       r.noSelect = m_ed.objectFlag(id, kNoSelect);
     }
+    if (n.kind == "cam") {
+      r.hidden = m_ed.cameraFlag(n.id, kHidden);
+      r.noRender = m_ed.cameraFlag(n.id, kNoRender);
+      r.noSelect = m_ed.cameraFlag(n.id, kNoSelect);
+    }
+    else if (n.kind == "bone") {
+      r.hidden = m_ed.boneHidden(n.id);
+      r.noSelect = m_ed.boneFlag(n.id, kNoSelect);
+      r.renderToggle = false;
+    }
     r.dim = n.dead || r.hidden;
-    r.toggles = mode == Mode::ViewLayer && n.kind == "obj";
+    r.toggles = mode == Mode::ViewLayer && (n.kind == "obj" || n.kind == "cam" || n.kind == "bone");
     r.fakeable = n.kind == "action" && n.users >= 0;
     r.fake = n.fake;
     r.drop = m_drag.on && m_drag.moved && n.key == m_drag.target;
@@ -879,15 +889,35 @@ void Outliner::remove(const std::string& key)
   say(std::to_string(n + objs.size() + cams.size()) + " item(s) deleted");
 }
 
-// the eye / camera / arrow of an object: Shift also its children, Ctrl+click on
-// the eye shows only this object
+// the eye / camera / arrow of an object, a camera or a bone: Shift also its children,
+// Ctrl+click on the eye of an object shows only this object
 void Outliner::toggleFlag(const std::string& key, char k, bool ctrl, bool shift)
 {
   build();
   const int n = find(key);
-  if (n < 0 || m_nodes[n].kind != "obj") return;
+  if (n < 0) return;
   const int id = m_nodes[n].id;
   const ObjFlag f = flagOf(k);
+  if (m_nodes[n].kind == "cam") {
+    m_ed.setCameraFlag(id, f, !m_ed.cameraFlag(id, f));
+    return;
+  }
+  if (m_nodes[n].kind == "bone") {
+    if (k == 'r') return;
+    std::vector<int> bones{id};
+    if (shift) {
+      std::function<void(int)> f2 = [&](int i) {
+        for (int c : m_nodes[i].kids) {
+          if (m_nodes[c].kind == "bone") bones.push_back(m_nodes[c].id);
+          f2(c);
+        }
+      };
+      f2(n);
+    }
+    m_ed.setBonesFlag(bones, f, !m_ed.boneFlag(id, f));
+    return;
+  }
+  if (m_nodes[n].kind != "obj") return;
   if (ctrl && k == 'h') {
     std::vector<int> others;
     for (int o : m_ed.objectIds())
@@ -1086,6 +1116,7 @@ std::string Outliner::partAt(const OutlinerRow& r, double x) const
   if (r.fakeable && x >= m_w - kUsersW - 16 && x < m_w - kUsersW + 4) return "fake";
   if (r.toggles)
     for (char k : toggleKinds()) {
+      if (k == 'r' && !r.renderToggle) continue;
       const int c = toggleCenter(k);
       if (x >= c - kTogW / 2 && x < c + kTogW / 2) return std::string("toggle:") + k;
     }

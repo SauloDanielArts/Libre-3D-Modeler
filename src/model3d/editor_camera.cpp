@@ -63,10 +63,29 @@ std::string num(double x, int dec)
 
 // ===== selection and Camera View =====
 
+bool Editor::cameraFlag(int i, ObjFlag f) const
+{
+  const std::vector<Camera>& cams = model().cameras;
+  return i >= 1 && i <= int(cams.size()) && (cams[size_t(i - 1)].flags & f) != 0;
+}
+
+void Editor::setCameraFlag(int i, ObjFlag f, bool on)
+{
+  std::vector<Camera>& cams = camModel().cameras;
+  if (i < 1 || i > int(cams.size()) || cameraFlag(i, f) == on) return;
+  int& bits = cams[size_t(i - 1)].flags;
+  bits = on ? bits | f : bits & ~f;
+  // a hidden or locked camera leaves the selection
+  if (on && (f == kHidden || f == kNoSelect) && m_selCam == i) m_selCam = 0;
+  repose();
+  changed(f == kHidden ? (on ? "Hide Camera" : "Show Camera")
+          : f == kNoRender ? "Render Visibility" : "Selectability");
+}
+
 void Editor::selectCamera(int i)
 {
   const int n = int(model().cameras.size());
-  m_selCam = i >= 1 && i <= n ? i : 0;
+  m_selCam = i >= 1 && i <= n && !cameraFlag(i, kHidden) && !cameraFlag(i, kNoSelect) ? i : 0;
   if (m_selCam) {
     m_selArm = false;
     m_selF.clear();
@@ -616,7 +635,7 @@ int Editor::pickCamera(double x, double y) const
 {
   const std::vector<Camera>& cams = model().cameras;
   for (int i = 1; i <= int(cams.size()); ++i) {
-    if (i == m_camView) continue;
+    if (i == m_camView || cameraFlag(i, kHidden) || cameraFlag(i, kNoSelect)) continue;
     std::vector<std::array<double, 2>> cs, ap, tr;
     if (!cameraShape(cams[i - 1], cs, ap, tr)) continue;
     for (const auto& p : ap)
@@ -743,7 +762,7 @@ void Editor::drawCameras(Canvas& cv) const
   const std::vector<Camera>& cams = model().cameras;
   const int active = activeCamera(model());
   for (int i = 1; i <= int(cams.size()); ++i) {
-    if (i == m_camView) continue;
+    if (i == m_camView || cameraFlag(i, kHidden)) continue;
     std::vector<std::array<double, 2>> cs, ap, tr;
     if (!cameraShape(cams[i - 1], cs, ap, tr)) continue;
     const bool sel = m_selCam == i;

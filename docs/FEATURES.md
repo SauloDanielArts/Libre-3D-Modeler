@@ -352,7 +352,9 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
 - **Dragging** an item onto another makes it the parent; onto the scene, clears the parent.
 - The armature's children (Ctrl+P to the armature) show **under the armature**, after its bones;
   dragging an object onto the armature makes it one of them.
-- **Eye** (hide), **render camera** and selection columns; Ctrl + eye isolates.
+- **Eye** (hide), **render camera** and selection columns; Ctrl + eye isolates. Cameras have all
+  three (the camera column is saved, but cameras never show in renders); bones have the eye and the
+  arrow (the eye is the same as H in Pose Mode, and it is saved with the file).
 - **Fake user** on animation tracks.
 
 ## 10. Animation

@@ -267,8 +267,11 @@ public:
   int autoIKLen = 0;                             // bones in the chain, 0 = the connected ones
   int autoIKPlane = 0;                           // 0 3D, 1 X, 2 Y, 3 Z (normal of the 2D plane)
   const std::set<int>& selectedBones() const { return m_selBones; }
-  // Pose Mode H hid it (the view only)
-  bool boneHidden(int i) const { return m_hideBonesN == model().anim.bones.size() && m_hideBones.count(i) > 0; }
+  // the eye and the arrow of the Outliner (H in Pose Mode hides too)
+  bool boneFlag(int i, ObjFlag f) const;
+  bool boneHidden(int i) const { return boneFlag(i, kHidden); }
+  bool bonePickable(int i) const { return !boneFlag(i, kHidden) && !boneFlag(i, kNoSelect); }
+  void setBonesFlag(const std::vector<int>& bones, ObjFlag f, bool on);
   int activeBone() const { return m_activeBone; }
   void selectBones(const std::set<int>& bones, int active);
   const AnimOverrides& overrides() const { return m_ov; }
@@ -418,6 +421,9 @@ std::vector<int> renderKeyFrames() const;
   void deleteObjects(const std::set<int>& objs);
   bool objectFlag(int id, ObjFlag f) const { return objFlag(m_mesh, id, f); }
   void setObjectsFlag(const std::vector<int>& ids, ObjFlag f, bool on);
+  // the eye, the camera and the arrow of a camera (1-based) in the Outliner
+  bool cameraFlag(int i, ObjFlag f) const;
+  void setCameraFlag(int i, ObjFlag f, bool on);
   void hideObjects(bool unselected);             // H / Shift+H in Object Mode
   void revealObjects();                          // Alt+H
   void hideElements(bool unselected);            // H / Shift+H in Edit Mode: faces, edges, vertices
@@ -932,9 +938,6 @@ private:
   std::map<int, Mat34> m_om;
   int m_frame = 1;
   std::set<int> m_selBones;
-  // Pose Mode H / Alt+H: bones hidden in the view (not saved; forgotten when bones change)
-  std::set<int> m_hideBones;
-  size_t m_hideBonesN = 0;
   int m_activeBone = 0;
   // a row of keys of the timeline: 0 object, 1 bone, 2 bone IK, 3 expression, 4 visibility,
   // 5 material art frames

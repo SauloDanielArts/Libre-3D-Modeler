@@ -667,7 +667,8 @@ in [INSTALL.md](INSTALL.md#android-experimental) and [android/README.md](../andr
   and slide to scroll the canvas or turn the 3D view; three fingers slide to move (pan) the 3D
   view; a quick two-finger tap undoes and a three-finger tap redoes.
 - **Stylus:** draws with pressure and shows the brush while it hovers; the eraser end erases; with
-  the side button held it makes a right click.
+  the side button held it makes a right click. In a move, rotate, scale, Extrude or mesh tool, the
+  stylus changes the mesh only while it touches, and lifting it confirms.
 - **Palm rejection:** once the stylus has been used, a lone finger no longer draws. A contact larger
   than a finger, a contact that Android marks as a palm, and fingers that touch while the stylus is
   near the screen (and up to 0.6 s after) are ignored.

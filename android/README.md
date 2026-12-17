@@ -7,7 +7,7 @@
 Esta pasta tem a versão experimental para tablets Android. É o mesmo programa do desktop, compilado para Android, com:
 
 - **Toque:** um dedo toca e clica; um toque longo é o clique direito (menus); dois dedos fazem pinça (zoom) e deslizam (rolam a tela, giram a vista 3D); três dedos deslizam para mover a vista 3D; dois toques rápidos com dois dedos desfazem e com três refazem.
-- **Caneta:** desenha com pressão e mostra o pincel ao pairar sobre a tela. A ponta de borracha apaga, e com o botão lateral pressionado a caneta faz o clique direito.
+- **Caneta:** desenha com pressão e mostra o pincel ao pairar sobre a tela. A ponta de borracha apaga, e com o botão lateral pressionado a caneta faz o clique direito. Ao mover, girar, escalar, Extrudar ou usar uma ferramenta de malha, a caneta só muda a malha enquanto toca a tela, e levantar confirma.
 - **Rejeição de palma:** depois que a caneta é usada, um dedo sozinho não desenha mais. Um contato maior que um dedo (a palma), um contato que o Android marca como palma e os dedos que tocam enquanto a caneta está perto da tela (e até 0,6 s depois) são ignorados.
 - **Tela cheia:** as barras do sistema ficam escondidas; deslize da borda para vê-las.
 - **Barra de teclas** na borda direita, ao lado da tela do programa (não a cobre): Shift, Ctrl e Alt ficam presos até um novo toque; Esc, Tab, Del, desfazer, refazer e o teclado da tela.
@@ -62,7 +62,7 @@ Assinatura: o APK release usa a chave descrita em `~/.android/libre3dmodeler-key
 This folder holds the experimental version for Android tablets. It is the desktop program compiled for Android, with:
 
 - **Touch:** one finger taps and clicks; a long press is a right click (menus); two fingers pinch (zoom) and slide (scroll the canvas, turn the 3D view); three fingers slide to move the 3D view; a quick two-finger tap undoes and a three-finger tap redoes.
-- **Stylus:** draws with pressure and shows the brush while it hovers. The eraser end erases, and with the side button held the stylus makes a right click.
+- **Stylus:** draws with pressure and shows the brush while it hovers. The eraser end erases, and with the side button held the stylus makes a right click. In a move, rotate, scale, Extrude or mesh tool, the stylus changes the mesh only while it touches, and lifting it confirms.
 - **Palm rejection:** once the stylus has been used, a lone finger no longer draws. A contact larger than a finger (the palm), a contact that Android marks as a palm, and fingers that touch while the stylus is near the screen (and up to 0.6 s after) are ignored.
 - **Full screen:** the system bars stay hidden; swipe from the edge to show them.
 - **Key bar** on the right edge, beside the program's screen (it does not cover it): Shift, Ctrl and Alt stay held until tapped again; Esc, Tab, Del, undo, redo and the on-screen keyboard.

@@ -2810,6 +2810,7 @@ bool Model3dView::onProcessMessage(Message* msg)
       e.mods.shift = mm->shiftPressed();
       e.mods.ctrl = mm->ctrlPressed();
       e.mods.alt = mm->altPressed();
+      e.pen = mm->pointerType() == ui::PointerType::Pen || mm->pointerType() == ui::PointerType::Eraser;
       m_ed.mouseDown(e);
       viewsChanged();
       if (!m_ed.pendingMenu.empty() && !m_ed.dragging()) {
@@ -2843,6 +2844,7 @@ bool Model3dView::onProcessMessage(Message* msg)
       e.mods.shift = mm->shiftPressed();
       e.mods.ctrl = mm->ctrlPressed();
       e.mods.alt = mm->altPressed();
+      e.pen = mm->pointerType() == ui::PointerType::Pen || mm->pointerType() == ui::PointerType::Eraser;
       const model3d::HeaderItem* it = m_ed.dragging() ? nullptr : headerAt(p);
       std::string hot = it ? it->id : "";
       if (!it && !m_ed.dragging())
@@ -2885,6 +2887,7 @@ bool Model3dView::onProcessMessage(Message* msg)
       e.mods.shift = mm->shiftPressed();
       e.mods.ctrl = mm->ctrlPressed();
       e.mods.alt = mm->altPressed();
+      e.pen = mm->pointerType() == ui::PointerType::Pen || mm->pointerType() == ui::PointerType::Eraser;
       m_ed.mouseUp(e);
       viewsChanged();
       return true;

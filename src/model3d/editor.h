@@ -65,6 +65,7 @@ struct MouseEvent {
   double x = 0, y = 0;          // in view pixels
   Button button = Button::None;
   Mods mods;
+  bool pen = false;             // a stylus: it hovers, so a grab moves only while it touches
 };
 
 // Keys by name: one lowercase character ("a", "1", "[", "+"...) or
@@ -725,6 +726,9 @@ private:
     std::string label;
   };
   ToolState m_tool;
+  bool m_penHold = false;           // a stylus touches during a grab or a mesh tool
+  bool penGrab() const;
+  void penGrabStart(double x, double y);
   void meshToolUpdate();
   void meshToolFinish(bool cancel);
   bool meshToolKey(const KeyEvent& ev);

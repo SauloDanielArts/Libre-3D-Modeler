@@ -681,7 +681,8 @@ compilação em [INSTALL.md](INSTALL.md#android-experimental-1) e
   (zoom) e deslizam para rolar a tela ou girar a vista 3D; três dedos deslizam para mover a vista
   3D; um toque rápido com dois dedos desfaz e com três refaz.
 - **Caneta:** desenha com pressão e mostra o pincel ao pairar; a ponta de borracha apaga; com o
-  botão lateral pressionado faz o clique direito.
+  botão lateral pressionado faz o clique direito. Ao mover, girar, escalar, Extrudar ou usar uma
+  ferramenta de malha, a caneta só muda a malha enquanto toca a tela, e levantar confirma.
 - **Rejeição de palma:** depois que a caneta é usada, um dedo sozinho não desenha mais. Um contato
   maior que um dedo, um contato que o Android marca como palma e os dedos que tocam enquanto a
   caneta está perto da tela (e até 0,6 s depois) são ignorados.

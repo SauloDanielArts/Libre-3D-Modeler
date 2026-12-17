@@ -123,6 +123,7 @@ A versão experimental para Android ([INSTALL.md](INSTALL.md#android-experimenta
 | Arrastar a vista 3D | Deslize três dedos |
 | Desfazer / refazer | Toque rápido com dois / três dedos, ou ↶ / ↷ na barra de teclas |
 | Desenhar e pintar | A caneta, com pressão; a ponta de borracha apaga |
+| Mover, girar, escalar, Extrudar e as ferramentas de malha | Com a caneta: encoste e arraste; levante para confirmar (a caneta que paira não move nada) |
 | Shift, Ctrl, Alt, Esc, Tab, Del | A barra de teclas na borda direita (Shift, Ctrl e Alt ficam presos até um novo toque) |
 | Teclado da tela | ⌨ na barra de teclas |
 

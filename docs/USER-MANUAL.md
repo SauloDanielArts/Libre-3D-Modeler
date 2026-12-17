@@ -120,6 +120,7 @@ The experimental Android version ([INSTALL.md](INSTALL.md#android-experimental))
 | Pan (3D view) | Slide three fingers |
 | Undo / redo | Quick tap with two / three fingers, or ↶ / ↷ on the key bar |
 | Draw and paint | The stylus, with pressure; its eraser end erases |
+| Move, rotate, scale, Extrude and the mesh tools | With the stylus: touch and drag; lift to confirm (a hovering stylus moves nothing) |
 | Shift, Ctrl, Alt, Esc, Tab, Del | The key bar on the right edge (Shift, Ctrl and Alt stay held until tapped again) |
 | On-screen keyboard | ⌨ on the key bar |
 

@@ -2797,6 +2797,34 @@ std::string Editor::hotAt(double x, double y) const
 
 // ===== input =====
 
+// A grab or a mesh tool that follows the pointer (the knife adds points by clicks)
+bool Editor::penGrab() const
+{
+  return (m_drag.type != DragType::None && m_drag.grab) ||
+         (m_tool.kind != MeshTool::None && m_tool.kind != MeshTool::Knife);
+}
+
+// A stylus that touches: the grab or the tool starts again from this point
+void Editor::penGrabStart(double x, double y)
+{
+  if (m_tool.kind != MeshTool::None) {
+    m_tool.x0 = x;
+    m_tool.y0 = y;
+    m_tool.r0 = std::hypot(x - m_tool.px, y - m_tool.py);
+    meshToolUpdate();
+  }
+  else {
+    m_drag.x0 = m_drag.x1 = x;
+    m_drag.y0 = m_drag.y1 = y;
+    // a free move: the point under the stylus, on the plane of the move
+    Vec3 O, D, H;
+    rayAt(x, y, O, D);
+    if (m_drag.type == DragType::Move && rayPlane(O, D, m_drag.P0, m_drag.N, H)) m_drag.P0 = H;
+  }
+  m_penHold = true;
+  m_dirty = true;
+}
+
 bool Editor::mouseDown(const MouseEvent& ev)
 {
   m_mx = ev.x;
@@ -2824,6 +2852,11 @@ bool Editor::mouseDown(const MouseEvent& ev)
       else
         loopCutFinish(true);
     }
+    return true;
+  }
+  // a stylus hovers: it moves the grab only while it touches, and it lifts to confirm
+  if (ev.pen && ev.button == Button::Left && penGrab()) {
+    penGrabStart(ev.x, ev.y);
     return true;
   }
   if (m_tool.kind != MeshTool::None) return meshToolMouseDown(ev);
@@ -2998,6 +3031,7 @@ bool Editor::mouseMove(const MouseEvent& ev)
 
 bool Editor::mouseMoveImpl(const MouseEvent& ev)
 {
+  if (ev.pen && !m_penHold && penGrab()) return false;   // a hovering stylus
   m_mx = ev.x;
   m_my = ev.y;
   if (m_ad.on) {
@@ -3042,6 +3076,12 @@ bool Editor::mouseUpImpl(const MouseEvent& ev)
 {
   m_mx = ev.x;
   m_my = ev.y;
+  if (m_penHold) {
+    m_penHold = false;
+    if (m_tool.kind != MeshTool::None && m_tool.kind != MeshTool::Knife) meshToolFinish(false);
+    else if (m_drag.type != DragType::None && m_drag.grab) finishGrab(false);
+    return true;
+  }
   if (m_ad.on) {
     if (!m_ad.grab) animDragEnd(false);
     return true;

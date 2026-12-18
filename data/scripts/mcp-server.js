@@ -366,6 +366,24 @@ const TOOLS = [
     },
   },
   {
+    name: "model3d",
+    description: "Runs 3D editor commands on the active 3D model (.ase3d) and returns one JSON line for each. Put one command a line or separate them with ';'. Start with \"help\" (the list), \"info\" (objects, selection, materials, bones) and \"actions\" (the ids for \"run\"). \"screenshot <file.png>\" saves the 3D view to look at. Changes are undoable (\"undo\").",
+    inputSchema: {
+      type: "object",
+      properties: {
+        commands: { type: "string", description: "for example: select Cube; run duplicate; set loc 0 2; info" },
+      },
+      required: ["commands"],
+    },
+    run: (args) => {
+      checkWritable();
+      if (typeof args.commands !== "string" || !args.commands)
+        throw new Error("commands must be a non-empty string");
+      app.command.Model3DRun({ do: args.commands });
+      return textResult(String(storage.get("model3drun") || ""));
+    },
+  },
+  {
     name: "run_command",
     description: "Runs a Libre 3D Modeler UI command by id (for example NewLayer, Undo, GotoNextFrame). Some commands open dialogs that wait for the user; prefer the dedicated tools. Use command_info to look up a command's parameters. CloseFile, CloseAllFiles and Exit are not exposed.",
     inputSchema: {

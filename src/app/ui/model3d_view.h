@@ -103,6 +103,8 @@ namespace app {
     void adoptPanels();   // open panels of other 3D views come to this one (focus)
     // after a change in one of the views: both are drawn again
     void viewsChanged();
+    // the editor takes the document's model when it changed (undo, redo, a script)
+    void syncModel();
     static model3d::KeyEvent keyEventOf(const ui::KeyMessage* msg);
 
     // TabView
@@ -134,7 +136,6 @@ namespace app {
     void onTick();
     void onTickImpl();
     void onCommit(const model3d::Editor::Commit& c);
-    void syncModel();
     void syncTexture(bool force);
     // the eyes of the layers of the materials' texture sprites: shown as keyed at this frame,
     // and a click on one keys it

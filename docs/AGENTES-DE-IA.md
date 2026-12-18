@@ -1,0 +1,82 @@
+# Usar o Libre 3D Modeler por um agente de IA
+
+*English: [AI-AGENTS.md](AI-AGENTS.md)*
+
+Um agente (ou qualquer script) pode abrir um modelo 3D, olhar para ele, mudá-lo com as
+ferramentas do próprio editor e salvar ou exportar. Há três entradas, e todas executam os
+mesmos comandos:
+
+| Entrada | Quando usar |
+|---|---|
+| `--model3d "<comandos>"` na linha de comando | O agente roda programas num terminal |
+| `app.command.Model3DRun({do: "<comandos>"})` num script JavaScript | Scripts do menu **Scripts** ou `--script` |
+| a ferramenta `model3d` do servidor MCP (`data/scripts/mcp-server.js`) | O agente fala MCP e controla o programa aberto |
+
+Cada comando imprime **uma linha de JSON** (`"ok": true`, ou `"ok": false` com um `"error"`).
+Os comandos que mudam o modelo também trazem a `"message"` do editor (o que a barra de status diz).
+
+## Linha de comando
+
+```sh
+libre3dmodeler --batch modelo.ase3d \
+  --model3d "info" \
+  --model3d "select Cube; run duplicate; set loc 0 2" \
+  --model3d "screenshot vista.png" \
+  --model3d "save" \
+  --model3d "export modelo.glb"
+```
+
+- `--batch` roda sem janela. Sem ele o programa abre e os comandos agem na visão 3D dele
+  (dá para ver acontecendo).
+- Os comandos agem no modelo 3D ativo: o último arquivo passado antes deles, ou `new`.
+- Vários comandos num só `--model3d` vão separados por `;` (ou por linhas). O editor guarda o
+  estado (modo, seleção, vista) entre as opções `--model3d` de uma execução.
+- `--save-as arquivo.ase3d` também funciona depois dos comandos.
+
+## Os comandos
+
+| Comando | O que faz |
+|---|---|
+| `help` | A lista de comandos |
+| `new` | Um modelo novo (um cubo); vira o documento ativo |
+| `info` | O modelo: modo, quadro, objetos (nome, faces, limites, selecionado, oculto), contagem da seleção, materiais, câmeras, ossos, ações |
+| `actions [menu]` | Todos os botões da barra e da timeline da visão 3D, com os menus: os ids que o `run` aceita, o atalho e se estão ligados agora |
+| `run <id>...` | Executa ações pelo id, como a barra e os menus: `add:Cube`, `editmode`, `selectall`, `extrude`, `inset`, `mirror`, `normout`... |
+| `number <id> <valor>` | Define um botão numérico da barra (os que o `actions` mostra com `"number"`) |
+| `key <tecla>...` | Aperta teclas: `tab`, `g`, `x`, `ctrl+z`, `shift+d`, `alt+h`, `num7`, `enter`, `esc` |
+| `select <nome>...` / `select all` / `select none` | Seleciona objetos pelo nome |
+| `side [aba]` | As linhas da barra lateral (N) numa aba (`item`, `tool`, `view`...): id, índice, rótulo, valor e onde clicar |
+| `set <id> <índice> <valor>` | Define um número da barra lateral: `set loc 0 2` põe X em 2; índice 0 X, 1 Y, 2 Z |
+| `settext <id> <texto>` | Define um texto da barra lateral (um nome) |
+| `move <x> <y>` | Move o mouse sobre a visão (as ferramentas que seguem o mouse andam com ele) |
+| `click <x> <y> [right\|middle] [shift] [ctrl] [alt]` | Um clique na visão |
+| `drag <x0> <y0> <x1> <y1> [...]` | Um arrasto na visão (seleção por caixa, gizmo, uma ferramenta) |
+| `view <l> <a>` | O tamanho da visão sem janela (960 x 540 no começo) |
+| `frame <n>` | Vai para o quadro n da timeline |
+| `screenshot <arquivo.png>` | A visão como está, com a seleção, a grade e o gizmo |
+| `render <arquivo.png>` | O que a câmera de render vê no quadro atual |
+| `import <arquivo>` | Adiciona um modelo à cena (OBJ, glTF, GLB, FBX, DAE, STL, PLY) |
+| `export <arquivo> [anim=0] [materials=0] [armature=0]` | Exporta (glTF, GLB, FBX, DAE, OBJ, STL, PLY) |
+| `save [arquivo]` | Salva o documento (.ase3d), ou uma cópia no arquivo |
+| `undo` / `redo` | O histórico do documento: cada mudança é um passo, como no programa |
+
+Palavras com espaço vão entre aspas: `select "Cadeira Velha"`.
+
+## Um bom jeito de trabalhar
+
+1. `info` e `actions` para saber o que existe e os ids das ferramentas.
+2. Mude com `run`, `key` e `set`. As ferramentas interativas (G, R, S, Inset, Bevel...)
+   seguem o mouse: comece com `key` ou `run`, depois `move` e `click` (ou `key enter`).
+   Para valores exatos, use a barra lateral: `side item`, depois `set`.
+3. `screenshot` depois de uma mudança, e olhe a imagem.
+4. `undo` quando o resultado estiver errado.
+5. `save` e `export`.
+
+## Limites
+
+- Sem janela, uma mudança que redimensiona ou remapeia o sprite de textura próprio de um
+  material (a imagem dele, não uma layer do sprite do modelo) muda o modelo mas não esse
+  sprite: o resultado avisa em `"notes"`. Abra o modelo no programa para isso.
+- `screenshot` e `render` sem janela usam o primeiro quadro do sprite próprio de cada material.
+- Pintar a textura não está nesses comandos: use as ferramentas de sprite da API de scripts
+  (`app.selectTool`, `app.mouse`, as ferramentas de pixel do MCP).

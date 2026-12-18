@@ -550,11 +550,15 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   | `Model3DOutliner` | Opens or closes the Outliner |
   | `Model3DCameraPreview` | Opens or closes the Camera Preview |
   | `Model3DAction` | Runs a 3D view action by its id (parameter `action`, e.g. `add:Camera`, `side:cam.view`, `side:cam.renderImage`; `uvlayer:<name>` picks the layer UV Editing shows, `uvlayer:` all of them; `uvmode:paint` / `uvmode:uv` its mode) |
+  | `Model3DRun` | Runs text commands on the active 3D model (parameter `do`): `info`, `actions`, `run`, `key`, `select`, `set`, `click`, `screenshot`, `export`... Each prints a line of JSON |
 
 - `app.selectTool(id)` makes a tool of the tool bar active (`"pencil"`, `"line"`,
   `"paint_bucket"`...) and `app.mouse(kind, x, y, button)` sends a mouse event (`"move"`,
   `"down"`, `"up"`) as if it came from the window, for tests of the interface without a screen.
-- An example MCP server (`data/scripts/mcp-server.js`) to drive the program from an assistant.
+- An example MCP server (`data/scripts/mcp-server.js`) to drive the program from an assistant;
+  its `model3d` tool runs the `Model3DRun` commands and returns their JSON.
+- For AI agents and scripts on the command line: `--model3d "<commands>"` runs the same commands
+  on the last model opened, also without a window (`--batch`). See [AI-AGENTS.md](AI-AGENTS.md).
 
 ## 14. Main shortcuts
 

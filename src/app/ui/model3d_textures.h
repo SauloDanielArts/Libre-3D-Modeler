@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "model3d/editor.h"
+
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -15,6 +17,7 @@ namespace doc { class Sprite; }
 
 namespace app {
   class Document;
+  class Transaction;
 
   // The materials' own texture sprites. Each one lives inside the 3D model's
   // document (doc::Sprite::materialSprites, saved in its .ase file) as the
@@ -51,6 +54,12 @@ namespace app {
     // The owner is gone: its kept sprites are dropped and its tabs become
     // ordinary sprites.
     void forget(Document* owner);
+
+    // Parts of a model change (Editor::Commit) in the owner's transaction:
+    // the sprite grows and its layers' pixels move to the new UVs...
+    void commitModelLayers(Transaction& transaction, Document* owner, const model3d::Editor::Commit& c);
+    // ... and the new materials' texture sprites come, the unused ones go (not one open in a tab).
+    void commitSprites(Transaction& transaction, Document* owner, const model3d::Editor::Commit& c);
 
   } // namespace m3dtex
 } // namespace app

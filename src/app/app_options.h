@@ -67,6 +67,7 @@ public:
   const Option& set() const { return m_set; }
   const Option& listLayers() const { return m_listLayers; }
   const Option& listTags() const { return m_listTags; }
+  const Option& model3d() const { return m_model3d; }
 
   bool hasExporterParams() const;
 
@@ -110,6 +111,7 @@ private:
   Option& m_set;
   Option& m_listLayers;
   Option& m_listTags;
+  Option& m_model3d;
 
   Option& m_verbose;
   Option& m_debug;

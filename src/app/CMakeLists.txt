@@ -197,6 +197,7 @@ add_library(app-lib
   commands/cmd_deselect_mask.cpp
   commands/cmd_developer_console.cpp
   commands/cmd_model3d.cpp
+  commands/cmd_model3d_run.cpp
   commands/cmd_discard_brush.cpp
   commands/cmd_duplicate_layer.cpp
   commands/cmd_duplicate_sprite.cpp

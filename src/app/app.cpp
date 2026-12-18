@@ -550,6 +550,12 @@ void App::initialize(const AppOptions& options)
                                      "E.g. --set host=127.0.0.1");
           setValues.emplace_back(value.value().substr(0, pos), value.value().substr(pos + 1));
         }
+        // --model3d <commands>
+        else if (opt == &options.model3d()) {
+          Params params;
+          params.set("do", value.value().c_str());
+          ctx->executeCommand(CommandsModule::instance()->getCommandByName(CommandId::Model3DRun), params);
+        }
         // --list-layers
         else if (opt == &options.listLayers()) {
           listLayers = true;

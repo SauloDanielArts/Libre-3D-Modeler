@@ -11,7 +11,12 @@
 
 #include "app/ui/model3d_textures.h"
 
+#include "app/cmd/replace_image.h"
+#include "app/cmd/set_cel_position.h"
+#include "app/cmd/set_material_sprite.h"
 #include "app/document.h"
+#include "app/document_api.h"
+#include "app/transaction.h"
 #include "app/file/file.h"
 #include "app/modules/palettes.h"
 #include "app/app.h"
@@ -28,12 +33,17 @@
 #include "doc/palette.h"
 #include "doc/primitives.h"
 #include "doc/sprite.h"
+#include "model3d/serialize.h"
+#include "model3d/uv.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <atomic>
 #include <cctype>
 #include <cstdio>
 #include <map>
+#include <set>
 #include <vector>
 
 namespace app {
@@ -252,6 +262,106 @@ void forget(Document* owner)
   for (doc::Document* d : UIContext::instance()->documents()) {
     auto* ad = static_cast<Document*>(d);
     if (ad->textureOwner() == owner) ad->setTextureOwner(nullptr, std::string());
+  }
+}
+
+void commitModelLayers(Transaction& transaction, Document* owner, const model3d::Editor::Commit& c)
+{
+  doc::Sprite* spr = owner->sprite();
+  if (c.canvasW > 0 && c.canvasH > 0 && (c.canvasW != spr->width() || c.canvasH != spr->height())) {
+    // the texture grows (to the right and down: the UVs stay where they are)
+    DocumentApi api = owner->getApi(transaction);
+    api.cropSprite(spr, gfx::Rect(0, 0, c.canvasW, c.canvasH));
+  }
+  if (c.remap) {
+    // move the pixels of each face of each image layer, in every frame, to its new UVs
+    const int w = spr->width(), h = spr->height();
+    model3d::Mesh mesh;
+    model3d::deserialize(c.text, mesh);
+    std::vector<doc::Layer*> layers;
+    spr->getLayersList(layers);
+    std::set<doc::ObjectId> done;   // linked cels share their image
+    for (doc::Layer* layer : layers) {
+      if (!layer->isImage()) continue;
+      // the faces that show this layer: those without a material (the sprite) and those whose
+      // material uses it
+      std::vector<std::vector<model3d::UV>> oldUV = c.oldUV;
+      for (size_t fi = 0; fi < oldUV.size() && fi < mesh.faces.size(); ++fi) {
+        const model3d::Material* mt = model3d::faceMaterial(mesh, mesh.faces[fi]);
+        if (mt && (!mt->sprite.empty() || (mt->texture != layer->name() && mt->normalTex != layer->name() &&
+                                           mt->emissionTex != layer->name())))
+          oldUV[fi].clear();
+      }
+      for (doc::frame_t frame = 0; frame < spr->totalFrames(); ++frame) {
+        auto cel = layer->cel(frame);
+        if (!cel || !done.insert(cel->image()->id()).second) continue;
+        std::unique_ptr<doc::Image> src(doc::Image::create(spr->pixelFormat(), w, h));
+        doc::clear_image(src.get(), spr->transparentColor());
+        doc::copy_image(src.get(), cel->image(), cel->x(), cel->y());
+        doc::ImageRef dst(layer->isBackground() ? doc::Image::createCopy(src.get())
+                                                : doc::Image::create(spr->pixelFormat(), w, h));
+        if (!layer->isBackground()) doc::clear_image(dst.get(), spr->transparentColor());
+        model3d::remapTexture(
+          oldUV, mesh.faces, w, h,
+          [&](int x, int y) { return uint32_t(doc::get_pixel(src.get(), x, y)); },
+          [&](int x, int y, uint32_t color) { doc::put_pixel(dst.get(), x, y, color); });
+        transaction.execute(new cmd::ReplaceImage(spr, cel->imageRef(), dst));
+        if (cel->x() != 0 || cel->y() != 0)
+          transaction.execute(new cmd::SetCelPosition(cel, 0, 0));
+      }
+    }
+  }
+}
+
+void commitSprites(Transaction& transaction, Document* owner, const model3d::Editor::Commit& c)
+{
+  doc::Sprite* spr = owner->sprite();
+  if (!c.newSprites.empty()) {
+    // new materials' own texture sprites: a copy of the one duplicated, else one frame
+    // of the model's size in the material's base color
+    model3d::Mesh mesh;
+    model3d::deserialize(c.text, mesh);
+    for (const auto& kv : c.newSprites) {
+      std::string bytes;
+      if (!kv.second.empty())
+        if (app::Document* src = m3dtex::current(owner, kv.second)) bytes = m3dtex::encode(src);
+      if (bytes.empty()) {
+        std::array<double, 4> color{{1, 1, 1, 1}};
+        std::string name = "Texture";
+        int w = spr->width(), h = spr->height();
+        for (const model3d::Material& mt : mesh.materials)
+          if (mt.sprite == kv.first) {
+            color = mt.color;
+            name = mt.name;
+            if (mt.texW > 0) w = mt.texW;
+            if (mt.texH > 0) h = mt.texH;
+          }
+        auto ch = [](double v) { return uint32_t(std::clamp(int(std::lround(v * 255)), 0, 255)); };
+        const uint32_t rgba = ch(color[0]) | (ch(color[1]) << 8) | (ch(color[2]) << 16) | (ch(color[3]) << 24);
+        std::unique_ptr<app::Document> td = m3dtex::make(w, h, 1, rgba, name);
+        bytes = m3dtex::encode(td.get());
+      }
+      if (!bytes.empty()) {
+        // the bound editor may already have stored these bytes directly (outside any
+        // transaction): clear them first so undoing this new sprite removes it
+        spr->setMaterialSprite(kv.first, std::string());
+        transaction.execute(new cmd::SetMaterialSprite(spr, kv.first, bytes));
+      }
+    }
+  }
+  {
+    // the texture sprites no material uses any more go (not one open in a tab)
+    model3d::Mesh mesh;
+    model3d::deserialize(c.text, mesh);
+    std::vector<std::string> unused;
+    for (const auto& kv : spr->materialSprites()) {
+      bool used = false;
+      for (const model3d::Material& mt : mesh.materials)
+        if (mt.sprite == kv.first) used = true;
+      if (!used && !m3dtex::openDoc(owner, kv.first)) unused.push_back(kv.first);
+    }
+    for (const std::string& key : unused)
+      transaction.execute(new cmd::SetMaterialSprite(spr, key, std::string()));
   }
 }
 

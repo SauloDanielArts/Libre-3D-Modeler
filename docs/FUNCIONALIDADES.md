@@ -560,11 +560,15 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   | `Model3DOutliner` | Abre ou fecha o Outliner |
   | `Model3DCameraPreview` | Abre ou fecha o Camera Preview |
   | `Model3DAction` | Executa uma ação da visão 3D pelo id (parâmetro `action`, por exemplo `add:Camera`, `side:cam.view`, `side:cam.renderImage`; `uvlayer:<nome>` escolhe a layer que o UV Editing mostra, `uvlayer:` todas; `uvmode:paint` / `uvmode:uv` o modo dele) |
+  | `Model3DRun` | Executa comandos de texto no modelo 3D ativo (parâmetro `do`): `info`, `actions`, `run`, `key`, `select`, `set`, `click`, `screenshot`, `export`... Cada um imprime uma linha de JSON |
 
 - `app.selectTool(id)` torna ativa uma ferramenta da barra (`"pencil"`, `"line"`,
   `"paint_bucket"`...) e `app.mouse(tipo, x, y, botão)` envia um evento de mouse (`"move"`,
   `"down"`, `"up"`) como se viesse da janela, para testes da interface sem tela.
-- Servidor MCP de exemplo (`data/scripts/mcp-server.js`) para controlar o programa por um assistente.
+- Servidor MCP de exemplo (`data/scripts/mcp-server.js`) para controlar o programa por um assistente;
+  a ferramenta `model3d` dele executa os comandos do `Model3DRun` e devolve o JSON.
+- Para agentes de IA e scripts na linha de comando: `--model3d "<comandos>"` executa os mesmos
+  comandos no último modelo aberto, também sem janela (`--batch`). Veja [AGENTES-DE-IA.md](AGENTES-DE-IA.md).
 
 ## 14. Atalhos principais
 

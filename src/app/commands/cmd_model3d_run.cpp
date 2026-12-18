@@ -104,7 +104,7 @@ void layerOnly(doc::Sprite* spr, const std::string& name, int frame, std::vector
 // ===== a session: the editor of a model while commands run =====
 
 struct Session {
-  std::unique_ptr<model3d::Editor> own;   // without a 3D view (batch mode)
+  std::unique_ptr<model3d::Editor> own;   // a model without a 3D view (the program gives each one a view)
   std::string known;                      // the model text the editor has
   std::vector<std::string> notes;         // what a change could not do here
 };
@@ -369,7 +369,7 @@ private:
       return end && *end == 0;
     };
 
-    if (c == "info") return info(doc, ed);
+    if (c == "info") return info(doc, ed, view != nullptr);
     if (c == "actions") return actions(ed, w.size() > 1 ? w[1] : "");
     if (c == "run") {
       if (w.size() < 2) return fail("run needs an action id (see actions)");
@@ -529,7 +529,7 @@ private:
     return fail("unknown command (help lists them)");
   }
 
-  static std::string info(Document* doc, const model3d::Editor& ed)
+  static std::string info(Document* doc, const model3d::Editor& ed, bool window)
   {
     const model3d::Mesh& m = ed.model();
     std::string o = "{\"cmd\":\"info\",\"ok\":true,\"document\":" + quote(doc->filename());
@@ -541,6 +541,7 @@ private:
     o += ",\"frame\":" + std::to_string(ed.frame()) + ",\"frames\":" + std::to_string(ed.frameCount());
     o += ",\"fps\":" + std::to_string(ed.fps);
     o += ",\"texture\":[" + std::to_string(doc->sprite()->width()) + "," + std::to_string(doc->sprite()->height()) + "]";
+    o += std::string(",\"window\":") + (window ? "true" : "false");
     o += ",\"view\":[" + std::to_string(ed.width()) + "," + std::to_string(ed.height()) + "]";
     o += ",\"objects\":[";
     bool first = true;

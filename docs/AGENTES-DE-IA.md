@@ -27,7 +27,9 @@ libre3dmodeler --batch modelo.ase3d \
 ```
 
 - `--batch` roda sem janela. Sem ele o programa abre e os comandos agem na visão 3D dele
-  (dá para ver acontecendo).
+  (dá para ver acontecendo). Nos dois casos o modelo tem a visão 3D do próprio programa, então
+  cada mudança faz o mesmo que no programa (o Auto UV também move os pixels das texturas,
+  inclusive dos sprites de textura próprios dos materiais).
 - Os comandos agem no modelo 3D ativo: o último arquivo passado antes deles, ou `new`.
 - Vários comandos num só `--model3d` vão separados por `;` (ou por linhas). O editor guarda o
   estado (modo, seleção, vista) entre as opções `--model3d` de uma execução.
@@ -74,9 +76,5 @@ Palavras com espaço vão entre aspas: `select "Cadeira Velha"`.
 
 ## Limites
 
-- Sem janela, uma mudança que redimensiona ou remapeia o sprite de textura próprio de um
-  material (a imagem dele, não uma layer do sprite do modelo) muda o modelo mas não esse
-  sprite: o resultado avisa em `"notes"`. Abra o modelo no programa para isso.
-- `screenshot` e `render` sem janela usam o primeiro quadro do sprite próprio de cada material.
 - Pintar a textura não está nesses comandos: use as ferramentas de sprite da API de scripts
   (`app.selectTool`, `app.mouse`, as ferramentas de pixel do MCP).

@@ -26,7 +26,9 @@ libre3dmodeler --batch model.ase3d \
 ```
 
 - `--batch` runs without a window. Without it the program opens and the commands act on its
-  3D view (you see them happen).
+  3D view (you see them happen). In both cases the model has the program's own 3D view, so every
+  change does what it does in the program (Auto UV also moves the pixels of the textures,
+  materials' own texture sprites included).
 - The commands act on the active 3D model: the last file given before them, or `new`.
 - Put several commands in one `--model3d` with `;` (or new lines). The editor keeps its state
   (mode, selection, view) between the `--model3d` options of one run.
@@ -73,9 +75,5 @@ Words with spaces go in quotes: `select "Old Chair"`.
 
 ## Limits
 
-- Without a window, a change that resizes or remaps a material's own texture sprite (its own
-  image, not a layer of the model's sprite) changes the model but not that sprite: the result
-  says so in `"notes"`. Open the model in the program for that.
-- `screenshot` and `render` without a window use the first frame of each material's own sprite.
 - Painting the texture is not in these commands: use the sprite tools of the script API
   (`app.selectTool`, `app.mouse`, the MCP pixel tools).

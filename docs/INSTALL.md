@@ -37,11 +37,13 @@ You don't need to install any other library or program. Keep the **app** folder 
 
 ### Android (experimental)
 
-For tablets with Android 8.0 or newer and a 64-bit ARM processor.
+For tablets with Android 8.0 or newer and a 64-bit processor (ARM or x86_64).
 
 1. On the tablet, download `Libre3DModeler-…-android.apk`.
 2. Open the downloaded file. Android asks to allow installs from the browser or the file manager: allow it, go back and tap **Install**.
 3. Open **Libre 3D Modeler** from the app list.
+
+New versions install over the old one, and your files are kept.
 
 The APK is not from the Play Store, so Play Protect may show a warning: tap **Install anyway**. Files are opened and saved through the Android file picker. The touch gestures, the stylus and the key bar are described in [FEATURES.md](FEATURES.md#18-android-tablets-experimental).
 
@@ -85,11 +87,13 @@ Não precisa instalar nenhuma outra biblioteca ou programa. Mantenha a pasta **a
 
 ### Android (experimental)
 
-Para tablets com Android 8.0 ou mais novo e processador ARM de 64 bits.
+Para tablets com Android 8.0 ou mais novo e processador de 64 bits (ARM ou x86_64).
 
 1. No tablet, baixe o arquivo `Libre3DModeler-…-android.apk`.
 2. Abra o arquivo baixado. O Android pede para permitir instalações pelo navegador ou pelo gerenciador de arquivos: permita, volte e toque em **Instalar**.
 3. Abra o **Libre 3D Modeler** na lista de apps.
+
+Versões novas instalam por cima da antiga, e seus arquivos são mantidos.
 
 O APK não vem da Play Store, por isso o Play Protect pode mostrar um aviso: toque em **Instalar mesmo assim**. Os arquivos são abertos e salvos pelo seletor de arquivos do Android. Os gestos de toque, a caneta e a barra de teclas estão em [FUNCIONALIDADES.md](FUNCIONALIDADES.md#18-tablets-android-experimental).
 

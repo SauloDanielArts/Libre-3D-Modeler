@@ -47,6 +47,8 @@ void DocumentUndo::add(CmdTransaction* cmd)
     clearRedo();
   }
 
+  static uint64_t lastStamp = 0;
+  cmd->setStamp(++lastStamp);
   m_undoHistory.add(cmd);
   notifyObservers(&DocumentUndoObserver::onAddUndoState, this);
 }
@@ -131,6 +133,18 @@ SpritePosition DocumentUndo::nextRedoSpritePosition() const
       ->spritePositionAfterExecute();
   else
     return SpritePosition();
+}
+
+uint64_t DocumentUndo::nextUndoStamp() const
+{
+  const undo::UndoState* state = nextUndo();
+  return state ? static_cast<const CmdTransaction*>(state->cmd())->stamp() : 0;
+}
+
+uint64_t DocumentUndo::nextRedoStamp() const
+{
+  const undo::UndoState* state = nextRedo();
+  return state ? static_cast<const CmdTransaction*>(state->cmd())->stamp() : 0;
 }
 
 Cmd* DocumentUndo::lastExecutedCmd() const

@@ -10,6 +10,7 @@
 #endif
 
 #include "app/ui/model3d_view.h"
+#include "app/document_undo.h"
 
 #include "app/ui/preview_editor.h"
 
@@ -1321,6 +1322,29 @@ Model3dView::~Model3dView()
   catch (...) {
     // a destructor must not throw (it would terminate during teardown)
   }
+}
+
+Document* Model3dView::undoDocument(Document* active, bool redo)
+{
+  if (!active) return active;
+  Document* model = active->textureOwner() ? active->textureOwner() : active;
+  Model3dView* view = find(model);
+  if (!view || !view->is3dContextActive()) return active;
+  Document* best = nullptr;
+  uint64_t bestStamp = 0;
+  auto consider = [&](Document* d) {
+    DocumentUndo* u = d->undoHistory();
+    if (redo ? !u->canRedo() : !u->canUndo()) return;
+    const uint64_t s = redo ? u->nextRedoStamp() : u->nextUndoStamp();
+    if (!best || (redo ? s < bestStamp : s > bestStamp)) {
+      best = d;
+      bestStamp = s;
+    }
+  };
+  consider(model);
+  for (doc::Document* d : UIContext::instance()->documents())
+    if (static_cast<Document*>(d)->textureOwner() == model) consider(static_cast<Document*>(d));
+  return best ? best : active;
 }
 
 Model3dView* Model3dView::find(Document* document)

@@ -9,6 +9,8 @@
 
 #include "app/cmd_sequence.h"
 
+#include <cstdint>
+
 namespace app {
 
   // Cmds created on each Transaction.
@@ -22,6 +24,10 @@ namespace app {
 
     doc::SpritePosition spritePositionBeforeExecute() const { return m_spritePositionBefore; }
     doc::SpritePosition spritePositionAfterExecute() const { return m_spritePositionAfter; }
+
+    // The order of the change between all documents (a larger value is newer)
+    uint64_t stamp() const { return m_stamp; }
+    void setStamp(uint64_t stamp) { m_stamp = stamp; }
 
   protected:
     void onExecute() override;
@@ -37,6 +43,7 @@ namespace app {
     std::string m_label;
     bool m_changeSavedState;
     int* m_savedCounter;
+    uint64_t m_stamp = 0;
   };
 
 } // namespace app

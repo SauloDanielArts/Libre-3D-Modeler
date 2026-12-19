@@ -59,6 +59,9 @@ namespace app {
     // The 3D view of the document (opened and selected if needed).
     static Model3dView* show(Document* document);
     static Model3dView* find(Document* document);
+    // The document that Undo / Redo changes: in the 3D view, the model and its texture
+    // sprites share one history, and the newest change goes first
+    static Document* undoDocument(Document* active, bool redo);
     // True when 2D timeline/layer edits should be blocked for the default gray texture.
     static bool blocksDefaultModel2d(doc::Document* document);
     void close();                                 // the view and its panels go away

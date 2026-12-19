@@ -19,6 +19,7 @@
 #include "app/modules/palettes.h"
 #include "app/pref/preferences.h"
 #include "app/ui/editor/editor.h"
+#include "app/ui/model3d_view.h"
 #include "app/ui/status_bar.h"
 #include "base/thread.h"
 #include "doc/sprite.h"
@@ -53,7 +54,7 @@ UndoCommand::UndoCommand(Type type)
 bool UndoCommand::onEnabled(Context* context)
 {
   ContextWriter writer(context);
-  Document* document(writer.document());
+  Document* document = Model3dView::undoDocument(writer.document(), m_type == Redo);
   return
     document != NULL &&
     ((m_type == Undo ? document->undoHistory()->canUndo():
@@ -64,6 +65,24 @@ void UndoCommand::onExecute(Context* context)
 {
   ContextWriter writer(context);
   Document* document(writer.document());
+
+  // In the 3D view the newest change can be in the model or in a texture sprite
+  if (Document* other = Model3dView::undoDocument(document, m_type == Redo); other && other != document) {
+    DocumentWriter otherWriter(other, 500);
+    DocumentUndo* undo = other->undoHistory();
+    if (StatusBar* statusbar = StatusBar::instance())
+      statusbar->showTip(1000, "%s %s", (m_type == Undo ? "Undid": "Redid"),
+                         (m_type == Undo ? undo->nextUndoLabel().c_str(): undo->nextRedoLabel().c_str()));
+    if (m_type == Undo)
+      undo->undo();
+    else
+      undo->redo();
+    other->generateMaskBoundaries();
+    other->notifyGeneralUpdate();
+    update_screen_for_document(other);
+    return;
+  }
+
   DocumentUndo* undo = document->undoHistory();
   Sprite* sprite = document->sprite();
   SpritePosition spritePosition;

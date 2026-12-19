@@ -12,6 +12,7 @@
 #include "doc/sprite_position.h"
 #include "undo/undo_history.h"
 
+#include <cstdint>
 #include <string>
 
 namespace doc {
@@ -49,6 +50,10 @@ namespace app {
 
     SpritePosition nextUndoSpritePosition() const;
     SpritePosition nextRedoSpritePosition() const;
+
+    // The order of the next change to undo / redo between all documents (0 = none)
+    uint64_t nextUndoStamp() const;
+    uint64_t nextRedoStamp() const;
 
     Cmd* lastExecutedCmd() const;
 

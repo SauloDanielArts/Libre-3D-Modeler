@@ -86,6 +86,12 @@ A visão 3D abre numa aba ao lado do editor do sprite.
 - Clique seleciona; Shift + clique acrescenta ou tira.
 - **Seleção por caixa**: arrastar no vazio.
 - **A** (ou Ctrl+A) seleciona tudo; **Alt+A** nada; **L** seleciona o que está ligado.
+- **Loops, como no Blender** (Edit Mode): **Alt+clique** numa aresta seleciona o **loop de
+  arestas**, **Ctrl+Alt+clique** o **anel de arestas**, e com **Shift** o loop é acrescentado (ou
+  tirado, quando já está todo selecionado). No modo de seleção de faces, Alt+clique perto da borda
+  de uma face seleciona o **loop de faces** que segue para aquele lado. **Mesh > Select > Edge
+  Loops / Edge Rings** estende as arestas selecionadas. A seleção é de vértices, então um anel
+  mostra também as arestas entre os seus degraus.
 - **H** esconde os objetos selecionados, **Shift+H** os outros e **Alt+H** mostra todos.
 - No **Edit Mode**, H esconde as faces que a seleção toca (um vértice, aresta ou face
   selecionado), Shift+H as faces não selecionadas e Alt+H mostra de novo, selecionadas; vértices e
@@ -602,6 +608,7 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
 | Ctrl+G (Edit Mode) | Pesos de osso dos vértices selecionados |
 | Alt+N / Alt+Shift+C | Novo quadro / remover quadro |
 | A / Alt+A | Selecionar tudo / nada |
+| Alt+clique / Ctrl+Alt+clique | Loop de arestas (ou de faces) / anel de arestas; Shift acrescenta ou tira |
 | Ctrl + outras letras | Do programa (Ctrl+S salva, Ctrl+O abre...): S, G, R... não as capturam |
 | L | Selecionar ligado (Edit Mode); todos os ossos da armature (Pose Mode, Bone Edit, armature selecionada) |
 | H / Shift+H / Alt+H | Esconder / esconder os outros / mostrar tudo |

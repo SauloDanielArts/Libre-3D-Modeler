@@ -2102,6 +2102,63 @@ void Editor::opLinked()
   changed();
 }
 
+void Editor::selectLoopAt(double x, double y, bool ring, bool toggle)
+{
+  const FaceFilter ok = [this](int f) { return isEditable(f); };
+  const bool faceMode = m_mode == SelectMode::Face;
+  int fi = -1, j = -1, a = -1, b = -1;
+  if (edgeAt(x, y, fi, j)) {
+    const auto& fv = m_mesh.faces[fi].v;
+    a = fv[j];
+    b = fv[(j + 1) % 4];
+  }
+  else if ((faceMode || ring) || !pickEdge(x, y, a, b))
+    return say(faceMode || ring ? "Select Loop: click on a quad, near the edge the loop goes to"
+                                : "Select Loop: click on an edge");
+  std::set<int> hit;
+  if (faceMode || ring) {
+    const std::optional<Ring> r = loopRing(m_mesh, fi, j, ok);
+    if (!r) return say("Select Loop: no quads to go through");
+    for (const RingFace& rf : r->faces) {
+      if (faceMode) hit.insert(rf.face);
+      else hit.insert({rf.s, rf.e, rf.s2, rf.e2});
+    }
+  }
+  else
+    hit = edgeLoop(m_mesh, a, b, ok);
+  applyClickSelection(hit, toggle);
+  say(std::string(faceMode ? "Face loop: " : ring ? "Edge ring: " : "Edge loop: ") +
+      std::to_string(hit.size()) + (faceMode ? " face(s)" : " vertices"));
+  changed();
+}
+
+void Editor::opSelectLoops(bool ring)
+{
+  if (m_objMode || m_mode == SelectMode::Face) return say("Select Loops: use the vertex or edge select mode");
+  const FaceFilter ok = [this](int f) { return isEditable(f); };
+  std::set<int> add;
+  for (int fi = 0; fi < int(m_mesh.faces.size()); ++fi) {
+    if (!isEditable(fi)) continue;
+    const auto& fv = m_mesh.faces[fi].v;
+    for (size_t k = 0; k < fv.size(); ++k) {
+      const int a = fv[k], b = fv[(k + 1) % fv.size()];
+      if (!m_selV.count(a) || !m_selV.count(b)) continue;
+      if (!ring) {
+        const std::set<int> loop = edgeLoop(m_mesh, a, b, ok);
+        add.insert(loop.begin(), loop.end());
+      }
+      else if (fv.size() == 4) {
+        if (const std::optional<Ring> r = loopRing(m_mesh, fi, int(k), ok))
+          for (const RingFace& rf : r->faces) add.insert({rf.s, rf.e, rf.s2, rf.e2});
+      }
+    }
+  }
+  if (add.empty()) return say("Select Loops: select an edge first");
+  m_selV.insert(add.begin(), add.end());
+  say(std::string(ring ? "Edge rings" : "Edge loops") + ": " + std::to_string(m_selV.size()) + " vertices selected");
+  changed();
+}
+
 void Editor::opNudge(int dx, int dy)
 {
   if (!needSelection()) return;
@@ -2947,6 +3004,12 @@ bool Editor::mouseDown(const MouseEvent& ev)
     return true;
   }
   if (m_objMode && !ev.mods.shift) m_selArm = false;
+
+  // Alt+click: a loop; Ctrl+Alt+click: a ring; Shift adds it or takes it away
+  if (!m_objMode && ev.mods.alt) {
+    selectLoopAt(ev.x, ev.y, ev.mods.ctrl, ev.mods.shift);
+    return true;
+  }
 
   if (m_mode == SelectMode::Edge && !m_objMode) {
     int a, b;

@@ -85,6 +85,11 @@ The 3D view opens in a tab next to the sprite editor.
 - Click selects; Shift + click adds or removes.
 - **Box select**: drag on empty space.
 - **A** (or Ctrl+A) selects all; **Alt+A** none; **L** selects linked geometry.
+- **Loops, as in Blender** (Edit Mode): **Alt+click** on an edge selects its **edge loop**,
+  **Ctrl+Alt+click** its **edge ring**, and with **Shift** the loop is added (or removed, when it
+  is all selected). In the face select mode, Alt+click near the edge of a face selects the **face
+  loop** that goes that way. **Mesh > Select > Edge Loops / Edge Rings** extends the selected
+  edges. The selection is of vertices, so a ring also shows the edges between its rungs.
 - **H** hides the selected objects, **Shift+H** the others and **Alt+H** shows them all.
 - In **Edit Mode**, H hides the faces the selection touches (a selected vertex, edge or face),
   Shift+H the faces not selected and Alt+H shows them again, selected; vertices and edges only on
@@ -592,6 +597,7 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
 | Ctrl+G (Edit Mode) | Bone weights of the selected vertices |
 | Alt+N / Alt+Shift+C | New frame / remove frame |
 | A / Alt+A | Select all / none |
+| Alt+click / Ctrl+Alt+click | Edge (or face) loop / edge ring; Shift adds or removes |
 | Ctrl + other letters | The program's (Ctrl+S saves, Ctrl+O opens...): S, G, R... do not take them |
 | L | Select linked (Edit Mode); all the armature's bones (Pose Mode, Bone Edit, selected armature) |
 | H / Shift+H / Alt+H | Hide / hide the others / show all |

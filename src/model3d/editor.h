@@ -665,6 +665,10 @@ std::function<bool(int& w, int& h)> onMaterialSize;
   void opJoin();
   void opSeparate();
   void opLinked();
+  // Alt+click: the edge loop (ring: the edge ring) at x, y; in Face select mode the face loop
+  void selectLoopAt(double x, double y, bool ring, bool toggle);
+  // the loops (rings) through the selected edges
+  void opSelectLoops(bool ring);
   void opNudge(int dx, int dy);
   void opAutoUV(int gap = 1);                    // whole model over the whole texture (UVs only)
   void opUnwrap();

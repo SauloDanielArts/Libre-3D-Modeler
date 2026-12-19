@@ -364,6 +364,8 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
     add("selectall", "Select All", "A");
     add("deselect", "Select None", "Alt+A");
     add("linked", "Select Linked", "L");
+    add("loops", "Edge Loops", "Alt+click", false, m_mode != SelectMode::Face && !m_selV.empty());
+    add("rings", "Edge Rings", "Ctrl+Alt+click", false, m_mode != SelectMode::Face && !m_selV.empty());
     sep();
     add("frame", "Frame Selected", "Home");
   }
@@ -757,6 +759,7 @@ bool Editor::runAction(const std::string& id)
   }
   else if (id == "deselect") opDeselect();
   else if (id == "linked") opLinked();
+  else if (id == "loops" || id == "rings") opSelectLoops(id == "rings");
   else if (id == "frame") frameSelection();
   else if (id == "autouv") opAutoUV();
   else if (id == "pixelunwrap") densityAction("unwrap");

@@ -8,6 +8,7 @@
 
 #include "base/signal.h"
 #include "ui/register_message.h"
+#include "ui/scroll_bar.h"
 #include "ui/separator.h"
 #include "ui/widget.h"
 
@@ -51,7 +52,7 @@ namespace ui {
     friend class MenuItem;
   };
 
-  class MenuBox : public Widget {
+  class MenuBox : public Widget, public ScrollableViewDelegate {
   public:
     MenuBox(WidgetType type = kMenuBoxWidget);
     ~MenuBox();
@@ -67,6 +68,12 @@ namespace ui {
     // menu-bar.
     void cancelMenuLoop();
 
+    // A menu taller than the screen scrolls with a vertical bar.
+    gfx::Size visibleSize() const override;
+    gfx::Point viewScroll() const override;
+    void setViewScroll(const gfx::Point& pt) override;
+    void scrollToItem(Widget* item);
+
   protected:
     virtual bool onProcessMessage(Message* msg) override;
     virtual void onResize(ResizeEvent& ev) override;
@@ -75,8 +82,13 @@ namespace ui {
 
   private:
     void closePopup();
+    bool scrolls() const { return m_scrolls; }
+    gfx::Rect menuArea() const;
 
     MenuBaseData* m_base;
+    ScrollBar m_scrollbar;
+    int m_scroll;
+    bool m_scrolls;
 
     friend class Menu;
   };

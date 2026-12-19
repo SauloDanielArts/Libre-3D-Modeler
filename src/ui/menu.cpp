@@ -17,6 +17,7 @@
 
 #include <iostream>
 #include <cctype>
+#include <cstdlib>
 
 static const int kTimeoutToOpenSubmenu = 250;
 
@@ -80,8 +81,13 @@ struct MenuBaseData
 
   bool close_all;
 
+  // A popup opened by a press: the release near that point does not pick an item
+  bool skip_up;
+  gfx::Point open_pos;
+
   MenuBaseData()
   {
+    skip_up = false;
     was_clicked = false;
     is_filtering = false;
     is_processing = false;
@@ -152,6 +158,9 @@ Menu::~Menu()
 MenuBox::MenuBox(WidgetType type)
  : Widget(type)
  , m_base(NULL)
+ , m_scrollbar(VERTICAL, this)
+ , m_scroll(0)
+ , m_scrolls(false)
 {
   this->setFocusStop(true);
   initTheme();
@@ -211,10 +220,10 @@ MenuItem::~MenuItem()
 
 Menu* MenuBox::getMenu()
 {
-  if (children().empty())
-    return nullptr;
-  else
-    return static_cast<Menu*>(children().front());
+  for (auto child : children())
+    if (child->type() == kMenuWidget)
+      return static_cast<Menu*>(child);
+  return nullptr;
 }
 
 MenuBaseData* MenuBox::createBase()
@@ -233,6 +242,10 @@ void MenuBox::setMenu(Menu* menu)
 {
   if (Menu* oldMenu = getMenu())
     removeChild(oldMenu);
+  if (scrolls())
+    removeChild(&m_scrollbar);
+  m_scroll = 0;
+  m_scrolls = false;
 
   if (menu) {
     ASSERT_VALID_WIDGET(menu);
@@ -276,6 +289,8 @@ void Menu::showPopup(const gfx::Point& pos)
   MenuBaseData* base = menubox->createBase();
   base->was_clicked = true;
   base->is_filtering = true;
+  base->skip_up = true;
+  base->open_pos = ui::get_mouse_position();
   Manager::getDefault()->addMessageFilter(kMouseDownMessage, menubox);
 
   window->setMoveable(false);   // Can't move the window
@@ -403,8 +418,8 @@ bool MenuBox::onProcessMessage(Message* msg)
           }
         }
 
-        // Get the widget below the mouse cursor
-        Widget* picked = menu->pick(mousePos);
+        // Get the widget below the mouse cursor (not an item scrolled out of the box)
+        Widget* picked = (scrolls() && !menuArea().contains(mousePos)) ? nullptr : menu->pick(mousePos);
         if (picked) {
           if ((picked->type() == kMenuItemWidget) &&
               !(picked->hasFlags(DISABLED))) {
@@ -461,6 +476,16 @@ bool MenuBox::onProcessMessage(Message* msg)
       if (menu) {
         if (get_base(this)->is_processing)
           break;
+        const gfx::Point upPos = static_cast<MouseMessage*>(msg)->position();
+        if (scrolls() && !menuArea().contains(upPos))
+          break;
+        MenuBaseData* base = get_base(this);
+        if (base->skip_up) {
+          base->skip_up = false;
+          const gfx::Point d = upPos - base->open_pos;
+          if (std::abs(d.x) <= 4*guiscale() && std::abs(d.y) <= 4*guiscale())
+            break;
+        }
 
         // The item is highlighted and not opened (and the timer to open the submenu is stopped)
         MenuItem* highlight = menu->getHighlightedItem();
@@ -470,6 +495,14 @@ bool MenuBox::onProcessMessage(Message* msg)
           menu->closeAll();
           highlight->executeClick();
         }
+      }
+      break;
+
+    case kMouseWheelMessage:
+      if (menu && scrolls()) {
+        const int step = (menu->children().empty() ? 16 : menu->children().front()->bounds().h) * 3;
+        setViewScroll(gfx::Point(0, m_scroll + static_cast<MouseMessage*>(msg)->wheelDelta().y * step));
+        return true;
       }
       break;
 
@@ -548,6 +581,7 @@ bool MenuBox::onProcessMessage(Message* msg)
                 // Go to previous
                 highlight = find_previtem(menu, highlight);
                 menu->highlightItem(highlight, false, false, false);
+                scrollToItem(highlight);
               }
               used = true;
               break;
@@ -563,6 +597,7 @@ bool MenuBox::onProcessMessage(Message* msg)
                 // Go to next
                 highlight = find_nextitem(menu, highlight);
                 menu->highlightItem(highlight, false, false, false);
+                scrollToItem(highlight);
               }
               used = true;
               break;
@@ -664,8 +699,31 @@ void MenuBox::onResize(ResizeEvent& ev)
 {
   setBoundsQuietly(ev.bounds());
 
-  if (Menu* menu = getMenu())
-    menu->setBounds(childrenBounds());
+  Menu* menu = getMenu();
+  if (!menu)
+    return;
+
+  Rect area = childrenBounds();
+  const int menuH = menu->sizeHint().h;
+  if (type() != kMenuBarWidget && menuH > area.h) {
+    // The menu does not fit: a bar at the right and the menu moves under the box
+    area.w -= m_scrollbar.getBarWidth();
+    if (!scrolls())
+      addChild(&m_scrollbar);
+    m_scrolls = true;
+    m_scrollbar.setBounds(Rect(area.x2(), area.y, m_scrollbar.getBarWidth(), area.h));
+    m_scrollbar.setSize(menuH);
+    m_scroll = MID(0, m_scroll, menuH - area.h);
+    m_scrollbar.setPos(m_scroll);
+    menu->setBounds(Rect(area.x, area.y - m_scroll, area.w, menuH));
+  }
+  else {
+    if (scrolls())
+      removeChild(&m_scrollbar);
+    m_scroll = 0;
+    m_scrolls = false;
+    menu->setBounds(area);
+  }
 }
 
 void MenuBox::onSizeHint(SizeHintEvent& ev)
@@ -675,10 +733,59 @@ void MenuBox::onSizeHint(SizeHintEvent& ev)
   if (Menu* menu = getMenu())
     size = menu->sizeHint();
 
+  // A popup menu stays on the screen; the part that does not fit scrolls
+  if (type() != kMenuBarWidget && size.h > ui::display_h()) {
+    size.h = ui::display_h();
+    size.w += m_scrollbar.getBarWidth();
+  }
+
   size.w += border().width();
   size.h += border().height();
 
   ev.setSizeHint(size);
+}
+
+gfx::Rect MenuBox::menuArea() const
+{
+  Rect area = childrenBounds();
+  if (scrolls())
+    area.w -= m_scrollbar.getBarWidth();
+  return area;
+}
+
+gfx::Size MenuBox::visibleSize() const
+{
+  return menuArea().size();
+}
+
+gfx::Point MenuBox::viewScroll() const
+{
+  return gfx::Point(0, m_scroll);
+}
+
+void MenuBox::setViewScroll(const gfx::Point& pt)
+{
+  Menu* menu = getMenu();
+  if (!menu || !scrolls())
+    return;
+  const int scroll = MID(0, pt.y, m_scrollbar.size() - menuArea().h);
+  if (scroll == m_scroll)
+    return;
+  m_scroll = scroll;
+  setBounds(bounds());
+  invalidate();
+}
+
+void MenuBox::scrollToItem(Widget* item)
+{
+  if (!scrolls() || !item)
+    return;
+  const Rect area = menuArea();
+  const Rect r = item->bounds();
+  if (r.y < area.y)
+    setViewScroll(gfx::Point(0, m_scroll - (area.y - r.y)));
+  else if (r.y2() > area.y2())
+    setViewScroll(gfx::Point(0, m_scroll + (r.y2() - area.y2())));
 }
 
 bool MenuItem::onProcessMessage(Message* msg)

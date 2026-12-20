@@ -63,6 +63,8 @@ const std::map<std::string, std::string>& sideHelp()
     {"tab:rig", "Armature and bones: display, IK, parenting\nand weights."},
     {"tab:face", "PS1/N64 expressions: faces whose texture\nchanges by frame (eyes, mouths)."},
     {"tab:mat", "Materials: their faces, color, texture layers,\nalpha, emission and settings for game engines."},
+    {"tab:mod", "Modifiers of the active object: Mirror and\nSubdivision Surface. The model keeps the faces\nas you edit them; the view, renders and exports\nshow the result. Also Shade Smooth / Flat."},
+    {"mod.add", "Adds a modifier at the end of the list:\nMirror or Subdivision Surface."},
     {"tab:fx", "Camera effects: a PS1 / N64 look and palettes\non the picture of the active camera."},
     {"fx.camera", "The camera the effects belong to: the active one.\nEach camera has its own effects."},
     {"fx.on", "Turns the effects of this camera on or off.\nThey change Render, the Camera Preview\nand the render command. Not the 3D view."},
@@ -385,6 +387,7 @@ double Editor::sideValue(const std::string& id, int i) const
   if (id.rfind("mat.", 0) == 0) return materialSideValue(id.substr(4), i);
   if (id.rfind("pd.", 0) == 0) return densitySideValue(id.substr(3));
   if (id.rfind("fx.", 0) == 0) return fxSideValue(id.substr(3));
+  if (id.rfind("mod.", 0) == 0) return modSideValue(id.substr(4));
   const int k = i >= 0 && i < 3 ? kAx[i] : 0;
   if (id == "loc") {
     const auto c = sideCenter(sideVerts());
@@ -437,6 +440,10 @@ void Editor::sideSet(const std::string& id, int i, double x)
   }
   if (id.rfind("fx.", 0) == 0) {
     fxSideSet(id.substr(3), x);
+    return;
+  }
+  if (id.rfind("mod.", 0) == 0) {
+    modSideSet(id.substr(4), x);
     return;
   }
   const int k = i >= 0 && i < 3 ? kAx[i] : 0;
@@ -607,8 +614,8 @@ std::vector<SideItem> Editor::sideItems() const
   // the tabs, one under the other in the strip at the right, and the button that folds it
   const char* const tabs[][2] = {{"item", "Item"}, {"tool", "Tool"}, {"view", "View"},
                                  {"anim", "Anim"}, {"rig", "Rig"}, {"face", "Face"}, {"mat", "Material"},
-                                 {"fx", "Effects"}};
-  const int nTabs = 8;
+                                 {"fx", "Effects"}, {"mod", "Modifiers"}};
+  const int nTabs = 9;
   for (int t = 0; t < nTabs; ++t) {
     SideItem it;
     it.kind = SideItem::Tab;
@@ -725,6 +732,11 @@ std::vector<SideItem> Editor::sideItems() const
   else if (sideTab == "mat") {
     const size_t first = rows.size();
     materialSideRows(rows);
+    for (size_t i = first; i < rows.size(); ++i) rows[i].h = rows[i].kind == SideItem::Head ? ui(kHeadH) : ui(kRowH);
+  }
+  else if (sideTab == "mod") {
+    const size_t first = rows.size();
+    modSideRows(rows);
     for (size_t i = first; i < rows.size(); ++i) rows[i].h = rows[i].kind == SideItem::Head ? ui(kHeadH) : ui(kRowH);
   }
   else if (sideTab == "fx") {

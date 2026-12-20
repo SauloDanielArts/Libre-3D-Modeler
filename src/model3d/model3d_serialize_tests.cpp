@@ -129,6 +129,21 @@ TEST(Model3dSerialize, CameraEffectsRoundTrip)
   EXPECT_EQ(text, serialize(back));
 }
 
+TEST(Model3dSerialize, ShadeSmoothRoundTrip)
+{
+  Mesh m;
+  ASSERT_TRUE(deserialize("polyprite 1\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 0 3 1 0 0 2 0 0 3 0 0 1", m));
+  EXPECT_FALSE(m.faces[0].smooth);
+  m.faces[0].smooth = true;
+  m.autoSmooth[1] = 45;
+  Mesh back;
+  ASSERT_TRUE(deserialize(serialize(m), back));
+  EXPECT_TRUE(back.faces[0].smooth);
+  EXPECT_FALSE(back.faces[0].doubleSided);
+  ASSERT_EQ(1u, back.autoSmooth.count(1));
+  EXPECT_DOUBLE_EQ(45, back.autoSmooth[1]);
+}
+
 TEST(Model3dSerialize, NumbersIgnoreBrokenTokens)
 {
   // "1-2" is not a number: the vertex has only two numbers and is skipped

@@ -131,6 +131,41 @@ Vec3 faceNormal(const Mesh& m, const Face& f)
   return normalize(Vec3{{nx, ny, nz}});
 }
 
+std::vector<std::vector<Vec3>> cornerNormals(const Mesh& m)
+{
+  std::vector<Vec3> fn(m.faces.size());
+  std::vector<std::vector<int>> at(m.verts.size());   // vertex -> its smooth faces
+  bool any = false;
+  for (std::size_t fi = 0; fi < m.faces.size(); ++fi) {
+    const Face& f = m.faces[fi];
+    fn[fi] = faceNormal(m, f);
+    if (!f.smooth) continue;
+    any = true;
+    for (int vi : f.v)
+      if (vi >= 0 && vi < int(at.size())) at[size_t(vi)].push_back(int(fi));
+  }
+  std::vector<std::vector<Vec3>> out(m.faces.size());
+  for (std::size_t fi = 0; fi < m.faces.size(); ++fi) {
+    const Face& f = m.faces[fi];
+    out[fi].assign(f.v.size(), fn[fi]);
+    if (!any || !f.smooth) continue;
+    double minDot = -2;
+    auto as = m.autoSmooth.find(f.obj);
+    if (as != m.autoSmooth.end()) minDot = std::cos(as->second * 3.14159265358979323846 / 180) - 1e-9;
+    for (std::size_t k = 0; k < f.v.size(); ++k) {
+      Vec3 s{{0, 0, 0}};
+      for (int g : at[size_t(f.v[k])]) {
+        const Face& o = m.faces[size_t(g)];
+        if (o.obj != f.obj || dot(fn[size_t(g)], fn[fi]) < minDot) continue;
+        for (int i = 0; i < 3; ++i) s[i] += fn[size_t(g)][i];
+      }
+      const Vec3 n = normalize(s);
+      if (n[0] != 0 || n[1] != 0 || n[2] != 0) out[fi][k] = n;
+    }
+  }
+  return out;
+}
+
 Vec3 faceCenter(const Mesh& m, const Face& f)
 {
   double x = 0, y = 0, z = 0;
@@ -285,6 +320,8 @@ int nextObjId(const Mesh& m)
   for (const auto& kv : m.objFlags) hi = std::max(hi, kv.first);
   for (const auto& kv : m.anim.objs) hi = std::max(hi, std::max(kv.first, kv.second.parent));
   for (const auto& kv : m.anim.vis) hi = std::max(hi, kv.first);
+  for (const auto& kv : m.modifiers) hi = std::max(hi, kv.first);
+  for (const auto& kv : m.autoSmooth) hi = std::max(hi, kv.first);
   for (const Action& a : m.anim.actions) {
     for (const auto& kv : a.okeys) hi = std::max(hi, kv.first);
     for (const auto& kv : a.vkeys) hi = std::max(hi, kv.first);

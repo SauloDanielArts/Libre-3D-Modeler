@@ -11,6 +11,7 @@
 #include "tests/test.h"
 
 #include "model3d/mesh.h"
+#include "model3d/modifiers.h"
 #include "model3d/obj_export.h"
 #include "model3d/ops.h"
 #include "model3d/primitives.h"
@@ -687,6 +688,77 @@ TEST(Model3dOps, MirrorMergeClipBisect)
 
 // Collapse Verts (Blender's Collapse Edges and Faces core): a face's verts merge
 // to its center in one pass; shared verts chain between groups
+TEST(Model3dOps, Modifiers)
+{
+  // a quad on the plus side of x = 0: the Mirror adds its reflection, joined on the plane
+  Mesh m;
+  for (const auto& p : {Vec3{{0, 0, 0}}, Vec3{{1, 0, 0}}, Vec3{{1, 1, 0}}, Vec3{{0, 1, 0}}}) {
+    Vertex v;
+    v.p = p;
+    m.verts.push_back(v);
+  }
+  m.verts[1].weights[1] = 1;
+  Bone l, r;
+  l.name = "Arm.L";
+  r.name = "Arm.R";
+  m.anim.bones = {l, r};
+  Face f;
+  f.v = {0, 1, 2, 3};
+  f.uv.assign(4, UV());
+  f.obj = 1;
+  m.faces.push_back(f);
+  m.modifiers[1].push_back(Modifier());
+  std::vector<int> src;
+  Mesh ev = evaluate(m, false, &src);
+  ASSERT_EQ(2u, ev.faces.size());
+  EXPECT_EQ(6u, ev.verts.size());
+  EXPECT_EQ(std::vector<int>({0, 0}), src);
+  EXPECT_NEAR(1, faceNormal(ev, ev.faces[1])[2], 1e-9);   // still facing +z
+  EXPECT_EQ(1u, ev.verts[size_t(ev.faces[1].v[2])].weights.count(2));   // Arm.L -> Arm.R
+  EXPECT_EQ(m.verts[2].p, ev.verts[2].p);   // the model's vertices keep their places
+
+  // Bisect: the part on the minus side goes first
+  for (Vertex& v : m.verts) v.p[0] -= 0.5;
+  m.modifiers[1][0].bisect[0] = true;
+  ev = evaluate(m, false);
+  ASSERT_EQ(2u, ev.faces.size());
+  for (int vi : ev.faces[0].v) EXPECT_LE(-1e-9, ev.verts[size_t(vi)].p[0]);
+
+  // Clipping: a vertex on the plane stays on it, one does not go past it
+  m.modifiers[1][0].clipping = true;
+  m.verts[0].p = Vec3{{0, 0, 0}};
+  m.verts[1].p = Vec3{{-0.3, 0, 0}};
+  clipToMirror(m, {0, 1}, {Vec3{{0, 0, 0}}, Vec3{{0.2, 0, 0}}});
+  EXPECT_DOUBLE_EQ(0, m.verts[0].p[0]);
+  EXPECT_DOUBLE_EQ(0, m.verts[1].p[0]);
+
+  // Subdivision: a cube becomes 24 quads, rounder, and Apply puts them in the model
+  Mesh c;
+  Primitive kind;
+  ASSERT_TRUE(primitiveFromName("Cube", kind));
+  addPrimitive(c, kind, 2);
+  for (Face& g : c.faces) g.obj = 1;
+  Modifier sd;
+  sd.kind = kModSubdiv;
+  c.modifiers[1].push_back(sd);
+  ev = evaluate(c, false);
+  EXPECT_EQ(24u, ev.faces.size());
+  EXPECT_EQ(26u, ev.verts.size());
+  for (int i = 0; i < 8; ++i) EXPECT_GT(std::abs(c.verts[size_t(i)].p[0]), std::abs(ev.verts[size_t(i)].p[0]));
+  applyModifiers(c, 1, 0);
+  EXPECT_EQ(24u, c.faces.size());
+  EXPECT_TRUE(c.modifiers.empty());
+
+  // the modifiers are kept in the file
+  m.modifiers[1].push_back(sd);
+  Mesh back;
+  ASSERT_TRUE(deserialize(serialize(m), back));
+  ASSERT_EQ(2u, back.modifiers[1].size());
+  EXPECT_TRUE(back.modifiers[1][0].bisect[0]);
+  EXPECT_TRUE(back.modifiers[1][0].clipping);
+  EXPECT_EQ(kModSubdiv, back.modifiers[1][1].kind);
+}
+
 TEST(Model3dOps, CollapseVertsGroups)
 {
   Mesh m;

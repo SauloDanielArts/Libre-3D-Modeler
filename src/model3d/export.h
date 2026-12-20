@@ -39,6 +39,7 @@ struct ExportOptions {
   bool armature = true;                  // bones, skinning and their keys; false: the meshes alone
   bool animation = true;                 // bones, skinning and every action
   bool materials = true;                 // the material and its texture
+  bool modifiers = true;                 // the result of the modifiers (their render settings)
   int tw = 128, th = 128;                // texture size (the UVs are in its pixels)
   double fps = 12;                       // of the actions
   std::string textureFile;               // the texture next to the model (OBJ, DAE, FBX)

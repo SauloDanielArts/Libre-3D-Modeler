@@ -1,6 +1,6 @@
 # Modificadores (Mirror, Subdivision Surface) e Shade Smooth — documento técnico
 
-Estado: **proposta**. Nada disto está implementado ainda.
+Estado: **implementado** (Shade Smooth, pilha de modificadores, Mirror com Bisect, Clipping e troca .L / .R, Subdivision Surface).
 
 O que o usuário escolheu:
 
@@ -43,10 +43,10 @@ malha guardada (a que se edita)  ──►  avaliar modificadores  ──►  ma
 | Pontos, arestas, gizmo e contornos da edição | a **guardada** (a "gaiola", como no Blender) |
 | UV Editing, Outliner | a guardada |
 | Render, Camera Preview, Turntable, comando `render` | avaliada com o **nível do render**, depois da pose |
-| Exportação glTF / FBX / OBJ / DAE | avaliada com o nível do render (opção **Apply Modifiers**, ligada por padrão) |
+| Exportação glTF / FBX / OBJ / DAE | avaliada com o nível do render (`ExportOptions::modifiers`, ligada por padrão) |
 | Arquivo `.ase3d`, desfazer | a guardada + a lista de modificadores |
 
-**Ordem com a animação:** primeiro a pose (ossos), depois os modificadores, como o Armature antes do Subdivision no Blender. Assim, a malha arredondada dobra lisa.
+**Ordem com a animação:** primeiro os modificadores, na malha em repouso, depois a pose (ossos). É o que um motor de jogo faz com o arquivo exportado: a malha espelhada e subdividida é a que recebe os ossos. Por isso o Mirror troca os ossos .L / .R da cópia: o lado espelhado segue os ossos do seu lado.
 
 **Pintura:** a face espelhada tem as mesmas UVs da original. Pintar no lado espelhado pinta os mesmos texels, como no Blender.
 
@@ -74,11 +74,13 @@ struct Mesh { /* ... */ std::map<int, std::vector<Modifier>> modifiers; };   // 
 
 ### 3.1 Mirror
 
-- **Centro:** o espelho fica na **origem do objeto** (`AnimObj::origin`), nos **eixos do objeto** (`Mesh::objAxes`; sem eles, os eixos do mundo).
+- **Centro:** o espelho fica na **origem do objeto** (`AnimObj::origin`), nos **eixos do objeto** (`Mesh::objAxes`; sem eles, os eixos do mundo). Um objeto sem origem ganha uma no centro do mundo (0, 0, 0) quando recebe o Mirror. A origem acompanha o objeto no Object Mode, e o botão **Center to 3D Cursor** a muda.
+- **Bisect** (por eixo): antes de copiar, corta as faces no plano e tira a metade do lado de menos (com **Flip**, a do lado de mais).
+- **Clipping:** no Edit Mode, um vértice que está no plano fica nele, e um vértice não passa para o outro lado.
 - **Cópia:** para cada eixo ligado, em ordem X, Y, Z, as faces do objeto são copiadas refletidas, com a ordem dos cantos invertida para a frente continuar para fora.
 - **O que a cópia leva:**
   - as mesmas UVs, material, expressão e grupos de UV;
-  - os mesmos pesos de osso. Trocar os ossos .L / .R fica para depois.
+  - os pesos de osso, com os ossos trocados pelos do outro lado (`Hand.L` ↔ `Hand.R`, `_L` / `_R`, `Left` / `Right`) quando **Mirror Bones** está ligado.
 - **Merge:** o vértice que está no plano (até `mergeDist`) não é copiado. A face espelhada usa o vértice original, e as metades ficam ligadas sem costura.
 
 ### 3.2 Subdivision Surface (Catmull-Clark)
@@ -97,20 +99,19 @@ struct Mesh { /* ... */ std::map<int, std::vector<Modifier>> modifiers; };   // 
 | Ação | O que faz |
 |---|---|
 | **Add Modifier** > Mirror / Subdivision Surface | acrescenta no fim da pilha do objeto ativo |
-| **Ctrl+1 / Ctrl+2 / Ctrl+3** (Object Mode) | põe um Subdivision com nível 1, 2 ou 3, como no Blender |
 | **Move Up / Move Down** | muda a ordem na pilha |
 | **Apply** | grava o resultado na malha (o modificador e os que estão antes dele) e tira esses modificadores da pilha |
 | **Remove** | tira o modificador |
 | Ligar / desligar na vista e no render | sem tirar o modificador |
 
-**Conflito de atalho:** hoje, **Ctrl+1 / Ctrl+3** viram a vista para Back e Right **só no teclado numérico** (Ctrl+Numpad). Os atalhos novos usam o **1 / 2 / 3 da linha de cima**, só no Object Mode. No Edit Mode, o 1 / 2 / 3 continuam trocando vértice / aresta / face.
+**Sem Ctrl+1 / 2 / 3:** no programa, os números da linha de cima também viram a vista (Ctrl+1 = Back, Ctrl+3 = Left), então o atalho do Blender para a subdivisão não foi usado. O menu Object tem **Add Mirror Modifier** e **Add Subdivision Modifier**.
 
 ---
 
 ## 4. Shade Smooth
 
 - **Flag por face:** `Face::smooth`. No arquivo, é o bit 4 do número de flags da linha `f`. Versões antigas ignoram esse bit.
-- **Auto Smooth:** fica em cada objeto, `std::map<int, double> Mesh::autoSmooth` (ângulo em graus). Sem ele, todas as faces suaves de um vértice se misturam. Com ele, só se misturam as faces cuja normal fica a menos desse ângulo da normal da face. Assim, as quinas continuam duras.
+- **Auto Smooth:** fica em cada objeto, `std::map<int, double> Mesh::autoSmooth` (ângulo em graus; linha `os` no arquivo). Sem ele, todas as faces suaves de um vértice se misturam. Com ele, só se misturam as faces cuja normal fica a menos desse ângulo da normal da face. Assim, as quinas continuam duras.
 - **Normais dos cantos:** `cornerNormals(const Mesh&)`, em `mesh.cpp`, calcula uma normal por canto de face. Ela é plana numa face Flat e a média das vizinhas numa face Smooth. O render e a exportação usam a mesma função.
 - **Render:**
   - cada canto ganha uma luz de 0 a 16, calculada pela normal do canto;
@@ -145,7 +146,6 @@ Shading
   Auto Smooth Angle 30
 ```
 
-- **Outliner:** os objetos com modificadores mostram um ícone pequeno de chave inglesa.
 - **Agentes de IA:** os campos novos funcionam pelos comandos `side mod`, `set mod.<campo>` e `run`.
 
 ---
@@ -156,14 +156,13 @@ Shading
 |---|---|
 | `src/model3d/mesh.h` / `mesh.cpp` | `Modifier`, `Mesh::modifiers`, `Mesh::autoSmooth`, `Face::smooth`, `cornerNormals` |
 | `src/model3d/modifiers.h` / `modifiers.cpp` (novos) | `evaluate`, Mirror, Catmull-Clark, `applyModifiers` |
-| `src/model3d/serialize.cpp` | linhas novas `md` (modificador) e `as` (auto smooth); bit 4 da linha `f` |
+| `src/model3d/serialize.cpp` | linhas novas `md` (modificador) e `os` (Auto Smooth; `as` já é da animação); bit 4 da linha `f` |
 | `src/model3d/render.h` / `render.cpp` | luz por canto nas faces Smooth, interpolada e arredondada para 16 níveis |
-| `src/model3d/editor.cpp` | `ensureRender` desenha a malha avaliada e traduz as faces do buffer; Ctrl+1/2/3 |
+| `src/model3d/editor.cpp` | `ensureRender` desenha a malha avaliada e traduz as faces do buffer; Clipping no arraste |
 | `src/model3d/editor_camera.cpp` | `renderFrame` e turntable avaliam com o nível do render |
 | `src/model3d/editor_mod.cpp` (novo) | a aba Modifiers: linhas, valores, menus, ações |
 | `src/model3d/editor_side.cpp` / `editor_ui.cpp` | a aba nova, os menus Object / Mesh, os textos de ajuda |
 | `src/model3d/export.cpp` / `obj_export.cpp` | aplicam os modificadores e gravam as normais suaves |
-| `src/model3d/outliner.cpp` | o ícone de modificador |
 | `docs/FEATURES.md`, `docs/FUNCIONALIDADES.md`, guias de agentes | as seções novas |
 
 ---
@@ -173,7 +172,6 @@ Shading
 - **Desempenho:** o Catmull-Clark multiplica as faces por 4 a cada nível. A vista avalia a malha a cada mudança, inclusive ao arrastar. Por isso, o nível da vista vai só até 4. Em modelos low-poly isso é rápido.
 - **Seleção no lado gerado:** clicar numa face espelhada ou subdividida seleciona a face guardada de onde ela veio. Os pontos e arestas que se veem e se arrastam são só os da gaiola.
 - **Edição simétrica (Mirror da aba Tool) junto com o modificador Mirror:** funcionam juntos, mas não faz sentido usar os dois no mesmo eixo. O guia vai explicar a diferença.
-- **Bisect, Clipping e troca .L / .R** no modificador Mirror ficam para depois.
 - **Modificadores desligados** (os dois botões de olho apagados) não custam nada.
 
 ---
@@ -193,6 +191,6 @@ Shading
 
 1. **Shade Smooth:** a flag, as normais dos cantos, o render, a exportação e os menus.
 2. **Pilha de modificadores + Mirror:** `evaluate`, a tradução das faces do buffer, a aba Modifiers, o arquivo e a exportação.
-3. **Subdivision Surface:** o Catmull-Clark, os níveis da vista e do render, Ctrl+1/2/3.
+3. **Subdivision Surface:** o Catmull-Clark, os níveis da vista e do render.
 
 Cada etapa é testada e vai num commit separado.

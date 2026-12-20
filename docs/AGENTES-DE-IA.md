@@ -79,6 +79,12 @@ Os efeitos de câmera (visual PS1 / N64, paletas) ficam na aba `fx`: `side fx` l
 define um número, `run side:fx.on` liga ou desliga. O `render` mostra o resultado; o
 `screenshot` não (a vista 3D não tem efeitos).
 
+Os modificadores e o sombreamento do objeto ativo ficam na aba `mod`: `run modadd:1` adiciona um
+Mirror, `run modadd:2` uma Subdivision Surface; `side mod` lista os campos, numerados pelo lugar
+na lista (`set mod.levels.0 -1 2`, `run side:mod.bisect0.0`, `run side:mod.apply.0`);
+`run side:mod.smooth`, `side:mod.autoSmooth` e `side:mod.flat` definem o sombreamento. O
+`screenshot`, o `render` e o `export` mostram o resultado.
+
 ## Limites
 
 - Pintar a textura não está nesses comandos: use as ferramentas de sprite da API de scripts

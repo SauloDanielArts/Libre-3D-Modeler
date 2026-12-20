@@ -173,6 +173,26 @@ A visão 3D abre numa aba ao lado do editor do sprite.
   faces selecionadas ou, no Object Mode, para os objetos selecionados (menus Mesh e Object).
 - **Girar 90°** e **Espelhar** a seleção.
 - Arrastar uma face com o mouse a move direto.
+- **Shade Smooth / Shade Auto Smooth / Shade Flat** (menu Object, aba Modifiers, ou
+  **Mesh > Shading** para as faces selecionadas): numa face suave, a luz varia ao longo dela, pelas
+  faces em volta de cada canto, nos mesmos 16 níveis do sombreamento plano. O Auto Smooth mantém
+  duras as quinas mais fechadas que o seu ângulo (30° por padrão, ajustado na aba Modifiers). As
+  normais suaves vão para as exportações glTF, GLB, FBX, OBJ, DAE e PLY. Salvo com o modelo.
+- **Modificadores** (aba **Modifiers**, ou **Object > Add Mirror / Subdivision Modifier**): o
+  modelo guarda as faces como são editadas, e a vista 3D, os renders e as exportações mostram o
+  resultado. Cada objeto tem a sua lista, aplicada em ordem; cada modificador pode aparecer ou não
+  na vista e no render, subir ou descer, ser **aplicado** (o resultado vira as faces do modelo) ou
+  removido. Salvo com o modelo, com desfazer.
+  - **Mirror**: uma cópia espelhada do objeto nos eixos X, Y e / ou Z dele, pela origem dele
+    (**Center to 3D Cursor** a muda). **Merge** junta os vértices do plano, **Bisect** corta antes a
+    metade do lado de menos (**Flip**: a do lado de mais), **Clipping** mantém no plano os vértices
+    que estão nele e para os outros no plano, no Edit Mode, e **Mirror Bones** dá à cópia os ossos do
+    outro lado (`.L` / `.R`, `_L` / `_R`, `Left` / `Right`).
+  - **Subdivision Surface** (Catmull-Clark): arredonda o objeto criando faces, com um nível para a
+    vista (0 a 4) e outro para renders e exportações (0 a 6). As UVs são cortadas em linha reta, e
+    as texturas de pixel art não deformam; os pesos dos ossos e os materiais seguem as faces novas.
+  - Os modificadores agem no modelo em repouso, e a pose (ossos) move o resultado. Cliques e
+    pintura numa face criada pelos modificadores vão para a face de onde ela veio.
 
 ## 7. UV e pintura na textura
 
@@ -329,7 +349,7 @@ sprite do modelo não são texturas).
 
 ## 8. Barra lateral (N)
 
-Painel do lado direito da visão 3D, com oito abas verticais. O botão **▸** embaixo das abas
+Painel do lado direito da visão 3D, com nove abas verticais. O botão **▸** embaixo das abas
 recolhe o painel numa alça fina (**◂** abre de novo), e o gizmo de navegação volta para a borda da
 vista. O painel termina acima da linha do tempo e nunca a cobre.
 
@@ -353,6 +373,8 @@ vista. O painel termina acima da linha do tempo e nunca a cobre.
   roughness, normal map), **Emission** e **Settings** (modo de
   mistura, limite do alpha clip, backface culling, unlit, filtro da textura, extensão).
 - **Effects**: os efeitos da câmera que renderiza (veja Câmeras e render).
+- **Modifiers**: os modificadores do objeto ativo (Mirror, Subdivision Surface) e o sombreamento
+  dele (veja Modelagem).
 
 Arrastar um número muda o valor; um clique pede o número; as escolhas abrem menus, e as setas
 ◂ ▸ passam pelas opções. Botões e campos acompanham a escala da interface.
@@ -491,7 +513,8 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   acompanham todas as edições.
 - **Render** para um sprite novo: a imagem do quadro atual ou só os quadros com keyframes.
   O **Render Animation** grava um **vídeo** da timeline inteira pela câmera do render (cada quadro
-  posado como vai, na cadência do sprite). O formato escolhido é respeitado: MP4 (H.264,
+  posado como vai, na taxa de quadros da própria animação: 24 fps dá um vídeo de 24 fps, e não
+  de 23,8). O formato escolhido é respeitado: MP4 (H.264,
   faststart — roda na web e sobe no YouTube) é codificado pelo próprio Windows (Media
   Foundation) e pelo próprio Android (MediaCodec); no Linux precisa do ffmpeg ao lado do programa ou no PATH;
   AVI é codificado pelo ffmpeg quando ele existe, senão gravado sem compressão pelo próprio

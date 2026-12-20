@@ -167,6 +167,26 @@ The 3D view opens in a tab next to the sprite editor.
   in Object Mode, on the selected objects (Mesh and Object menus).
 - **Rotate 90°** and **Mirror** the selection.
 - Dragging a face with the mouse moves it directly.
+- **Shade Smooth / Shade Auto Smooth / Shade Flat** (Object menu, the Modifiers tab, or
+  **Mesh > Shading** for the selected faces): on a smooth face the light changes across it, from the
+  faces around each corner, in the same 16 steps as the flat shading. Auto Smooth keeps the edges
+  sharper than its angle (30° by default, set in the Modifiers tab). The smooth normals go into the
+  glTF, GLB, FBX, OBJ, DAE and PLY exports. Saved with the model.
+- **Modifiers** (the **Modifiers** tab, or **Object > Add Mirror / Subdivision Modifier**): the
+  model keeps the faces as they are edited, and the 3D view, the renders and the exports show the
+  result. Each object has its own list, applied in order; each modifier can be shown or hidden in
+  the view and in renders, moved up or down, **Applied** (its result becomes the model's faces) or
+  removed. Saved with the model, with undo.
+  - **Mirror**: a reflected copy of the object on its X, Y and / or Z axes, through its origin
+    (**Center to 3D Cursor** moves it). **Merge** joins the vertices on the plane, **Bisect** cuts
+    away the half on the minus side first (**Flip**: the plus side), **Clipping** keeps the vertices
+    on the plane there and stops the others at it in Edit Mode, and **Mirror Bones** gives the copy
+    the bones of the other side (`.L` / `.R`, `_L` / `_R`, `Left` / `Right`).
+  - **Subdivision Surface** (Catmull-Clark): rounds the object with new faces, with one level for
+    the view (0 to 4) and one for renders and exports (0 to 6). UVs are cut straight, so pixel-art
+    textures do not bend; bone weights and materials go with the new faces.
+  - The modifiers work on the model at rest, and the pose (bones) moves the result. Clicks and
+    painting on a face the modifiers made reach the face it comes from.
 
 ## 7. UVs and texture painting
 
@@ -317,7 +337,7 @@ not textures).
   its pixels (transparent); **Cut**, **Copy** and **Paste** work on it too.
 ## 8. Sidebar (N)
 
-A panel on the right side of the 3D view, with eight vertical tabs. The **▸** button under the
+A panel on the right side of the 3D view, with nine vertical tabs. The **▸** button under the
 tabs collapses it into a thin handle (**◂** opens it again), so the navigation gizmo moves back to
 the edge of the view. The panel stops above the timeline and never covers it.
 
@@ -342,6 +362,8 @@ the edge of the view. The panel stops above the timeline and never covers it.
   mode, alpha clip threshold, backface culling, unlit, texture filter, extension) and **Art
   Timeline** (art frame, keys).
 - **Effects**: the camera effects of the camera that renders (see Cameras and rendering).
+- **Modifiers**: the modifiers of the active object (Mirror, Subdivision Surface) and its shading
+  (see Modeling).
 
 Dragging a number changes it; a click asks for the number; choices open menus, and their ◂ ▸
 arrows step through the options. The buttons and fields follow the interface scale.
@@ -495,7 +517,7 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   view; both follow every edit.
 - **Rendering** into a new sprite: the current frame or only the keyed frames. **Render Animation**
   records a **video** of the whole timeline through the render camera (every frame posed as it goes,
-  at the sprite's frame rate). The chosen format is honored: MP4 (H.264, faststart — plays on the
+  at the animation's own frame rate: 24 fps gives a 24 fps video, not 23.8). The chosen format is honored: MP4 (H.264, faststart — plays on the
   web and uploads to YouTube) is encoded by Windows itself (Media Foundation) and by Android itself (MediaCodec); on Linux it needs
   ffmpeg beside the program or in the PATH; AVI is encoded by
   ffmpeg when around, else written uncompressed by the program itself. FFmpeg is free software

@@ -661,6 +661,9 @@ std::function<bool(int& w, int& h)> onMaterialSize;
   void opFlip();
   void opRecalcNormals(bool outside);   // all faces point out of (or into) their part
   void opDoubleSided();
+  void opShade(int how);   // 0 flat, 1 smooth, 2 Auto Smooth (objects)
+  // adds a modifier to the active object; levels >= 0: a Subdivision with that level (Ctrl+1..3)
+  bool addModifier(int kind, int levels = -1);
   void opWeld();
   void opRotate90(int sign);
   void opMirror();
@@ -1126,6 +1129,14 @@ private:
   void editFx(const std::function<void(CameraFx&)>& fn, const std::string& label);
   std::vector<MenuEntry> fxMenu(const std::string& menu) const;
   bool fxAction(const std::string& id);
+  // the Modifiers tab (editor_mod.cpp): the modifiers and the shading of the active object
+  int modObject() const;
+  void modSideRows(std::vector<SideItem>& rows) const;
+  double modSideValue(const std::string& id) const;
+  void modSideSet(const std::string& id, double v);
+  void editModifiers(const std::function<void(Mesh&, int)>& fn, const std::string& label);
+  std::vector<MenuEntry> modMenu(const std::string& menu) const;
+  bool modAction(const std::string& id);
   double m_mx = -1, m_my = -1;         // last mouse position
   std::string m_gzHot;                 // the handle under the mouse
 };

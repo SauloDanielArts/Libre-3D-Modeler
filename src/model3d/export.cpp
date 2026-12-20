@@ -6,6 +6,7 @@
 // published by the Free Software Foundation.
 
 #include "model3d/export.h"
+#include "model3d/modifiers.h"
 
 #include "model3d/anim.h"
 #include "model3d/obj_export.h"
@@ -159,7 +160,7 @@ std::string nameOf(const Mesh& m, int id)
   return it != m.objNames.end() && !it->second.empty() ? it->second : std::string("Model");
 }
 
-// one vertex per face corner (flat normals, UVs of that face)
+// one vertex per face corner (its normal, flat or Shade Smooth, and the UVs of that face)
 struct Corners {
   std::vector<int> vert;
   std::vector<UV> uv;
@@ -167,14 +168,13 @@ struct Corners {
   std::vector<std::array<uint32_t, 3>> tris;
 };
 
-void addFace(Corners& c, const Mesh& m, const Face& f)
+void addFace(Corners& c, const Mesh& m, const Face& f, const std::vector<Vec3>& nrm)
 {
   const uint32_t base = uint32_t(c.vert.size());
-  const Vec3 n = faceNormal(m, f);
   for (size_t k = 0; k < f.v.size(); ++k) {
     c.vert.push_back(f.v[k]);
     c.uv.push_back(k < f.uv.size() ? f.uv[k] : UV());
-    c.nrm.push_back(n);
+    c.nrm.push_back(nrm[k]);
   }
   for (const auto& t : triangulate(m, f))
     c.tris.push_back({{base + uint32_t(t[0]), base + uint32_t(t[1]), base + uint32_t(t[2])}});
@@ -661,8 +661,9 @@ private:
   int mesh(int id, bool skinned)
   {
     std::map<int, Corners> c;   // by material written
+    const std::vector<std::vector<Vec3>> cn = cornerNormals(m_m);
     for (const Face& f : m_m.faces)
-      if (f.obj == id) addFace(c[m_out.of(m_m, f)], m_m, f);
+      if (f.obj == id) addFace(c[m_out.of(m_m, f)], m_m, f, cn[size_t(&f - m_m.faces.data())]);
     std::vector<std::string> prims;
     for (const auto& ck : c) {
       const int ds = ck.first;   // the material's number
@@ -1025,8 +1026,9 @@ public:
       std::vector<int> poly;
       std::vector<double> normals, uvs;
       std::vector<int> uvIdx;
+      const std::vector<std::vector<Vec3>> cn = cornerNormals(m_m);
       auto addPoly = [&](const Face& f, bool rev) {
-        const Vec3 n = faceNormal(m_m, f);
+        const std::vector<Vec3>& fn = cn[size_t(&f - m_m.faces.data())];
         const size_t k = f.v.size();
         for (size_t i = 0; i < k; ++i) {
           const size_t c = rev ? k - 1 - i : i;
@@ -1038,7 +1040,7 @@ public:
             for (int a = 0; a < 3; ++a) verts.push_back(m_m.verts[size_t(vi)].p[a]);
           }
           poly.push_back(i + 1 == k ? ~it->second : it->second);
-          for (int a = 0; a < 3; ++a) normals.push_back(rev ? -n[a] : n[a]);
+          for (int a = 0; a < 3; ++a) normals.push_back(rev ? -fn[c][a] : fn[c][a]);
           const UV t = c < f.uv.size() ? f.uv[c] : UV();
           uvs.push_back(t.u / std::max(1, m_o.tw));
           uvs.push_back(1 - t.v / std::max(1, m_o.th));
@@ -1442,9 +1444,10 @@ std::string toDAE(const Mesh& m, const ExportOptions& o)
     std::map<int, Part> parts;   // by material written
     std::string uvs, normals;
     int nuv = 0;
+    const std::vector<std::vector<Vec3>> cn = cornerNormals(m);
     auto poly = [&](Part& part, const Face& f, bool rev) {
       const size_t k = f.v.size();
-      const Vec3 n = faceNormal(m, f);
+      const std::vector<Vec3>& fn = cn[size_t(&f - m.faces.data())];
       const double sign = rev ? -1 : 1;
       part.vcount += std::to_string(k) + " ";
       for (size_t i = 0; i < k; ++i) {
@@ -1456,7 +1459,8 @@ std::string toDAE(const Mesh& m, const ExportOptions& o)
         }
         const UV t = c < f.uv.size() ? f.uv[c] : UV();
         uvs += num(t.u / std::max(1, o.tw)) + " " + num(1 - t.v / std::max(1, o.th)) + " ";
-        // a flat normal per corner: it shares the index (and offset) of the UV
+        // a normal per corner: it shares the index (and offset) of the UV
+        const Vec3& n = fn[c];
         normals += num(sign * n[0]) + " " + num(sign * n[1]) + " " + num(sign * n[2]) + " ";
         part.p += std::to_string(l) + " " + std::to_string(nuv++) + " ";
       }
@@ -1548,7 +1552,8 @@ std::string toSTL(const Mesh& m)
 std::string toPLY(const Mesh& m, const ExportOptions& o)
 {
   Corners c;
-  for (const Face& f : m.faces) addFace(c, m, f);
+  const std::vector<std::vector<Vec3>> cn = cornerNormals(m);
+  for (const Face& f : m.faces) addFace(c, m, f, cn[size_t(&f - m.faces.data())]);
   std::vector<std::vector<uint32_t>> faces;
   uint32_t base = 0;
   for (const Face& f : m.faces) {
@@ -1656,6 +1661,7 @@ bool exportModel(const Mesh& src, const std::string& path, const ExportOptions& 
     return false;
   }
   Mesh m = pickObjects(src, o.noObjects ? std::set<int>{std::numeric_limits<int>::min()} : o.objects);
+  if (o.modifiers && hasModifiers(m, true)) m = evaluate(m, true);
   if (!o.armature) {
     // the meshes alone: no bones, no skinning, no bone keys
     m.anim.bones.clear();

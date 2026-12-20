@@ -10,6 +10,7 @@
 
 #include "model3d/editor.h"
 #include "model3d/anim.h"
+#include "model3d/modifiers.h"
 
 #include <algorithm>
 #include <map>
@@ -259,6 +260,7 @@ int Editor::appendModel(const Mesh& add, int* bonesAdded)
       m_mesh.objNames[id] = uniqueName(m_mesh, model3d::objName(add, f.obj));
       auto ax = add.objAxes.find(f.obj);
       if (ax != add.objAxes.end()) m_mesh.objAxes[id] = ax->second;
+      copyObjectModifiers(m_mesh, add, f.obj, id, Vec3{{0, 0, 0}});
       it = ids.emplace(f.obj, id).first;
     }
     g.obj = it->second;

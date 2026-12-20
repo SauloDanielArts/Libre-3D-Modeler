@@ -197,6 +197,33 @@ uint32_t centerColor(const Mesh& m, const RenderOptions& opts, const Texture* te
 
 } // anonymous namespace
 
+TEST(Model3dRender, ShadeSmooth)
+{
+  // a sphere: a flat face has one light level, a smooth one several (in steps of 1/16)
+  Mesh m;
+  Primitive kind;
+  ASSERT_TRUE(primitiveFromName("Sphere", kind));
+  addPrimitive(m, kind, 2, 8);
+  ViewParams view;
+  view.dist = 5;
+  auto levels = [&]() {
+    RenderBuffer b;
+    render(m, makeCamera(view, 64, 64), b, nullptr);
+    std::set<uint32_t> cols;
+    for (size_t i = 0; i < b.col.size(); ++i)
+      if (b.fid[i] == b.fid[size_t(32) * 64 + 32]) cols.insert(b.col[i]);
+    return cols.size();
+  };
+  EXPECT_EQ(1u, levels());
+  for (Face& f : m.faces) f.smooth = true;
+  EXPECT_LT(1u, levels());
+  // the corner normals: the mean of the faces around; Auto Smooth keeps sharp corners
+  const std::vector<std::vector<Vec3>> cn = cornerNormals(m);
+  EXPECT_GT(1 - 1e-9, dot(cn[0][0], faceNormal(m, m.faces[0])));
+  m.autoSmooth[m.faces[0].obj] = 1;
+  EXPECT_NEAR(1, dot(cornerNormals(m)[0][0], faceNormal(m, m.faces[0])), 1e-9);
+}
+
 TEST(Model3dRender, CameraEffects)
 {
   Mesh m;

@@ -8,6 +8,7 @@
 #include "model3d/editor.h"
 
 #include "model3d/canvas.h"
+#include "model3d/modifiers.h"
 #include "model3d/primitives.h"
 #include "model3d/serialize.h"
 #include "model3d/uv.h"
@@ -897,7 +898,16 @@ void Editor::ensureRender()
   // faces without a material: the default material, a fixed gray without a texture
   opts.solid = kDefaultMaterialColor;
   opts.matTex = materialTextures(m_matTex);
-  render(m_mesh, bufferCamera(), m_buf, nullptr, opts);
+  if (hasModifiers(model(), false)) {
+    // the modifiers work on the rest model, then the pose moves the result
+    std::vector<int> src;
+    Mesh ev = evaluate(model(), false, &src);
+    if (m_posed) ev = poseMesh(ev, m_frame, &m_ov);
+    render(ev, bufferCamera(), m_buf, nullptr, remapOptions(opts, src));
+    remapBuffer(m_buf, src);
+  }
+  else
+    render(m_mesh, bufferCamera(), m_buf, nullptr, opts);
   if (modeling && !m_objMode && m_mode != SelectMode::Vertex) darkenEdges(m_buf, 150);
   m_dirty = false;
 }
@@ -1727,6 +1737,7 @@ void Editor::opDuplicate(bool inPlace)
         it = mmap.emplace(f.obj, newObject(m_mesh, {}, objName(f.obj))).first;
         auto ax = m_mesh.objAxes.find(f.obj);
         if (ax != m_mesh.objAxes.end()) m_mesh.objAxes[it->second] = ax->second;
+        copyObjectModifiers(m_mesh, m_mesh, f.obj, it->second, off);
       }
       f.obj = it->second;
     }
@@ -1741,6 +1752,7 @@ void Editor::opDuplicate(bool inPlace)
         it = map.emplace(f.obj, newObject(m_mesh, {}, objName(f.obj))).first;
         auto ax = m_mesh.objAxes.find(f.obj);
         if (ax != m_mesh.objAxes.end()) m_mesh.objAxes[it->second] = ax->second;
+        copyObjectModifiers(m_mesh, m_mesh, f.obj, it->second, off);
       }
       f.obj = it->second;
     }
@@ -1986,6 +1998,28 @@ void Editor::opDoubleSided()
   for (int fi : tf) m_mesh.faces[fi].doubleSided = any;
   say(any ? "Faces are double-sided" : "Faces are single-sided");
   changed("Double-sided");
+}
+
+void Editor::opShade(int how)
+{
+  std::set<int> tf;
+  if (m_objMode) {
+    for (int fi = 0; fi < int(m_mesh.faces.size()); ++fi)
+      if (m_selObj.count(m_mesh.faces[size_t(fi)].obj)) tf.insert(fi);
+    for (int o : m_selObj) {
+      if (how == 2) m_mesh.autoSmooth[o] = 30;
+      else m_mesh.autoSmooth.erase(o);
+    }
+  }
+  else {
+    tf = targetFaces();
+    for (int fi : mirrorFacesOf(tf)) m_mesh.faces[size_t(fi)].smooth = how != 0;
+  }
+  if (tf.empty()) return say(m_objMode ? "Shade: select objects" : "Shade: select faces");
+  for (int fi : tf) m_mesh.faces[size_t(fi)].smooth = how != 0;
+  const char* name = how == 0 ? "Shade Flat" : how == 1 ? "Shade Smooth" : "Shade Auto Smooth";
+  say(name);
+  changed(name);
 }
 
 void Editor::opWeld()
@@ -2393,6 +2427,16 @@ void Editor::mirrorFollow(const std::vector<MovedVert>& moved, const std::set<in
 
 void Editor::mirrorDrag(Drag& d)
 {
+  // the Mirror modifier's Clipping
+  if (!m_objMode && !d.list.empty() && !model().modifiers.empty()) {
+    std::vector<int> vs;
+    std::vector<Vec3> before;
+    for (const Moved& e : d.list) {
+      vs.push_back(e.v);
+      before.push_back(e.p);
+    }
+    clipToMirror(m_mesh, vs, before);
+  }
   if (!mirrorOn() || d.list.empty()) return;
   if (!d.mirInit) {
     d.mirInit = true;

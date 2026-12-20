@@ -292,6 +292,12 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
     add("normout", "Recalculate Normals Outside", "Alt+Shift+N", false, hasSel);
     add("normin", "Recalculate Normals Inside", "", false, hasSel);
     sep();
+    add("shading:smooth", "Shade Smooth", "", false, hasSel && !m_posed);
+    add("shading:auto", "Shade Auto Smooth", "", false, hasSel && !m_posed);
+    add("shading:flat", "Shade Flat", "", false, hasSel && !m_posed);
+    add("modadd:1", "Add Mirror Modifier", "", false, modObject() != 0);
+    add("modadd:2", "Add Subdivision Modifier", "", false, modObject() != 0);
+    sep();
     add("selectall", "Select All", "A");
     add("deselect", "Select None", "Alt+A");
     add("frame", "Frame Selected", "Home");
@@ -321,6 +327,7 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
     add("delete", "Delete", "X", false, hasSel);
     sep();
     add("sub:mesh.normals", "Normals");
+    add("sub:mesh.shading", "Shading");
     add("sub:vgroups", "Bone Weights");
     add("sub:mesh.select", "Select");
     add("sub:mesh.showhide", "Show/Hide");
@@ -334,6 +341,11 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
     add("rot90ccw", "Rotate +90\xC2\xB0", "[", false, hasSel);
     add("mirror", "Mirror", "", false, hasSel);
     add("bisect", "Bisect Mirror Plane", "", false, hasSel);
+  }
+  else if (menu == "mesh.shading") {
+    const bool faces = !targetFaces().empty() && !m_posed;
+    add("shading:smooth", "Smooth Faces", "", false, faces);
+    add("shading:flat", "Flat Faces", "", false, faces);
   }
   else if (menu == "mesh.deform") {
     add("smooth", "Smooth Vertices", "", false, hasSel);
@@ -426,6 +438,7 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
   else if (menu.rfind("side:an.", 0) == 0) return animMenu(menu.substr(8));
   else if (menu.rfind("side:mat.", 0) == 0) return materialMenu(menu.substr(9));
   else if (menu.rfind("side:fx.", 0) == 0) return fxMenu(menu.substr(8));
+  else if (menu.rfind("side:mod.", 0) == 0) return modMenu(menu.substr(9));
   else if (menu.rfind("side:pd.", 0) == 0) return densityMenu(menu.substr(8));
   else if (menu == "parent" || menu == "clearparent" || menu == "pose" || menu == "armature" || menu == "tlkeys")
     return animMenu(menu);
@@ -538,6 +551,7 @@ bool Editor::runAction(const std::string& id)
   if (id.rfind("side:an.", 0) == 0) return animAction(id.substr(8));
   if (id.rfind("side:mat.", 0) == 0) return materialAction(id.substr(9));
   if (id.rfind("side:fx.", 0) == 0 || id.rfind("fxset:", 0) == 0) return fxAction(id);
+  if (id.rfind("side:mod.", 0) == 0 || id.rfind("modadd:", 0) == 0) return modAction(id);
   if (id.rfind("side:pd.", 0) == 0) return densityAction(id.substr(8));
   if (id.rfind("par:", 0) == 0 || id.rfind("anim:", 0) == 0 || id.rfind("tlk:", 0) == 0) return animAction(id);
   if (id.rfind("fps:", 0) == 0) {
@@ -661,7 +675,7 @@ bool Editor::runAction(const std::string& id)
       return true;
     }
     static const char* const kModeling[] = {"add:", "extrude", "loopcut", "duplicate", "join", "delete", "fill",
-                                            "merge", "weld", "separate", "flip", "normout", "normin", "doublesided", "rot90", "mirror",
+                                            "merge", "weld", "separate", "flip", "normout", "normin", "doublesided", "shading", "rot90", "mirror",
                                             "autouv", "unwrap", "project", "uv", "inset", "bevel", "knife",
                                             "polybuild", "smooth", "edgeslide", "vertexslide", "shrink", "rip"};
     for (const char* p : kModeling)
@@ -727,6 +741,8 @@ bool Editor::runAction(const std::string& id)
   else if (id == "flip") opFlip();
   else if (id == "normout" || id == "normin") opRecalcNormals(id == "normout");
   else if (id == "doublesided") opDoubleSided();
+  else if (id == "shading:flat" || id == "shading:smooth" || id == "shading:auto")
+    opShade(id == "shading:flat" ? 0 : id == "shading:smooth" ? 1 : 2);
   else if (id == "rot90cw") opRotate90(-1);
   else if (id == "rot90ccw") opRotate90(1);
   else if (id == "mirror") opMirror();
@@ -968,7 +984,7 @@ void Editor::applySettings(const std::map<std::string, std::string>& s)
   if (auto v = get("sides")) sides = std::max(3, std::min(64, std::atoi(v->c_str())));
   if (auto v = get("sidebar")) sideOpen = *v == "1";
   if (auto v = get("sidebarTab"))
-    if (*v == "item" || *v == "tool" || *v == "view" || *v == "anim" || *v == "rig" || *v == "face" || *v == "fx")
+    if (*v == "item" || *v == "tool" || *v == "view" || *v == "anim" || *v == "rig" || *v == "face" || *v == "fx" || *v == "mod")
       sideTab = *v;
   if (auto v = get("boneDisplay")) boneDisplay = std::max(0, std::min(4, std::atoi(v->c_str())));
   if (auto v = get("boneNames")) boneNames = *v == "1";

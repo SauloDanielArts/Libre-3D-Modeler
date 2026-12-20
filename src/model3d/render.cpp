@@ -18,14 +18,14 @@ namespace {
 const double kHuge = std::numeric_limits<double>::infinity();
 const double kNear = 0.02;
 
-// a projected polygon point: screen x, y, depth key, perspective factor, texture u, v
+// a projected polygon point: screen x, y, depth key, perspective factor, texture u, v, light (Shade Smooth)
 struct Pt {
-  double x, y, iz, q, u, v;
+  double x, y, iz, q, u, v, l;
 };
 
-// camera-space point for clipping: right, up, distance, texture u, v
+// camera-space point for clipping: right, up, distance, texture u, v, light
 struct Cs {
-  double x, y, z, u, v;
+  double x, y, z, u, v, l;
 };
 
 long long floorLL(double x) { return (long long)std::floor(x); }
@@ -48,7 +48,8 @@ std::vector<Cs> clipDepth(const std::vector<Cs>& list, double z, bool keepFar)
     if (ain) out.push_back(a);
     if (ain != cin) {
       const double t = (z - a.z) / (c.z - a.z);
-      out.push_back(Cs{a.x + (c.x - a.x) * t, a.y + (c.y - a.y) * t, z, a.u + (c.u - a.u) * t, a.v + (c.v - a.v) * t});
+      out.push_back(Cs{a.x + (c.x - a.x) * t, a.y + (c.y - a.y) * t, z, a.u + (c.u - a.u) * t, a.v + (c.v - a.v) * t,
+                       a.l + (c.l - a.l) * t});
     }
   }
   return out;
@@ -59,7 +60,7 @@ struct UVBox {
 };
 
 bool facePoints(const RenderCamera& cam, const Mesh& m, const Face& f, const std::vector<Projected>& P,
-                std::vector<Pt>& pts, UVBox& ub)
+                std::vector<Pt>& pts, UVBox& ub, const std::vector<double>& light)
 {
   const double nearClip = cam.nearClip >= 0 ? cam.nearClip : kNear;
   const bool hasFar = cam.farClip >= 0;
@@ -74,20 +75,20 @@ bool facePoints(const RenderCamera& cam, const Mesh& m, const Face& f, const std
     for (std::size_t k = 0; k < f.v.size(); ++k) {
       const Vec3& p = m.verts[f.v[k]].p;
       const Vec3 d{{p[0] - cam.pos[0], p[1] - cam.pos[1], p[2] - cam.pos[2]}};
-      cs.push_back(Cs{dot(d, cam.R), dot(d, cam.U), -dot(d, cam.F), f.uv[k].u, f.uv[k].v});
+      cs.push_back(Cs{dot(d, cam.R), dot(d, cam.U), -dot(d, cam.F), f.uv[k].u, f.uv[k].v, light[k]});
     }
     std::vector<Cs> out = clipDepth(cs, nearClip, true);
     if (hasFar && out.size() >= 3) out = clipDepth(out, cam.farClip, false);
     for (const Cs& c : out) {
       const double q = 1 / c.z;
-      pts.push_back(Pt{cam.cx + c.x * q * cam.k, cam.cy - c.y * q * cam.k, q, q, c.u, c.v});
+      pts.push_back(Pt{cam.cx + c.x * q * cam.k, cam.cy - c.y * q * cam.k, q, q, c.u, c.v, c.l});
     }
   }
   else {
     for (std::size_t k = 0; k < f.v.size(); ++k) {
       const Projected& pp = P[f.v[k]];
       if (!pp.ok) return false;
-      pts.push_back(Pt{pp.x, pp.y, pp.iz, pp.q, f.uv[k].u, f.uv[k].v});
+      pts.push_back(Pt{pp.x, pp.y, pp.iz, pp.q, f.uv[k].u, f.uv[k].v, light[k]});
     }
   }
   if (pts.size() < 3) return false;
@@ -120,6 +121,7 @@ struct Look {
   bool blend = false;            // Alpha Blend: a texel partly transparent mixes with what is behind
   bool threePoint = false;       // camera effects: the N64 texture filter
   int texBits = 8;               // camera effects: bits a channel the texels keep
+  bool smooth = false;           // Shade Smooth: the light of each pixel comes from the corners (Pt::l)
 };
 
 // the three texels nearest (u, v) mixed over the triangle of the texel square it is in (N64)
@@ -210,6 +212,9 @@ void rasterTri(RenderBuffer& b, const Pt& A, const Pt& B, const Pt& C, int fid, 
   const double qdx = w0dx * q0 + w1dx * q1 + w2dx * q2;
   const double udx = w0dx * a0 + w1dx * a1 + w2dx * a2;
   const double vdx = w0dx * c0 + w1dx * c1 + w2dx * c2;
+  const bool sm = lk.smooth;
+  const double l0 = A.l, l1 = B.l, l2 = C.l;
+  const double ldx = w0dx * l0 + w1dx * l1 + w2dx * l2;
   const double eps = -1e-7;
   const uint32_t solidC = tex ? 0 : addEmission(shadeColor(solid | 0xff000000u, level), lk);
   const int stride = tex ? (tex->stride > 0 ? tex->stride : tex->w) : 0;
@@ -250,11 +255,15 @@ void rasterTri(RenderBuffer& b, const Pt& A, const Pt& B, const Pt& C, int fid, 
       const double qs = w0 * q0 + w1 * q1 + w2 * q2;
       const double us = w0 * a0 + w1 * a1 + w2 * a2;
       const double vs = w0 * c0 + w1 * c1 + w2 * c2;
+      const double ls = w0 * l0 + w1 * l1 + w2 * l2;
       const std::size_t row = std::size_t(y) * W;
       const long long xs = minx + lo, xe = minx + hi;
       for (long long x = xs; x <= xe; ++x) {
         const std::size_t idx = row + std::size_t(x);
         if (iz > b.cdep[idx]) {
+          // Shade Smooth: the light between the corners, in the same 16 levels
+          int lv = level;
+          if (sm) lv = std::max(0, std::min(16, int(std::floor(ls + ldx * double(x - xs) + 0.5))));
           if (tex) {
             const long long k = x - xs;
             const double q = qs + qdx * k;
@@ -275,23 +284,23 @@ void rasterTri(RenderBuffer& b, const Pt& A, const Pt& B, const Pt& C, int fid, 
             const int ca = int(c >> 24);
             if (lk.blend && ca > 0 && ca < 255) {
               // partly transparent: over what is behind, which stays visible (no depth written)
-              b.col[idx] = blendOver(addEmission(shadeColor(c | 0xff000000u, level), lk), ca, b.col[idx]);
+              b.col[idx] = blendOver(addEmission(shadeColor(c | 0xff000000u, lv), lk), ca, b.col[idx]);
               b.cfid[idx] = fid;
               b.cti[idx] = ti;
             }
             else if (ca >= lk.cutoff && !(lk.blend && ca == 0)) {
               b.cdep[idx] = iz;
-              b.col[idx] = addEmission(shadeColor(c | 0xff000000u, level), lk);
+              b.col[idx] = addEmission(shadeColor(c | 0xff000000u, lv), lk);
               b.cfid[idx] = fid;
               b.cti[idx] = ti;
             }
             else if (holes) {
               b.cdep[idx] = iz;
-              b.col[idx] = shadeColor((((tx >> 1) + (ty >> 1)) & 1) == 0 ? 0xff808080u : 0xffc0c0c0u, level);
+              b.col[idx] = shadeColor((((tx >> 1) + (ty >> 1)) & 1) == 0 ? 0xff808080u : 0xffc0c0c0u, lv);
             }
           }
           else if (lk.blend && int(solid >> 24) < 255) {
-            b.col[idx] = blendOver(solidC, int(solid >> 24), b.col[idx]);
+            b.col[idx] = blendOver(sm ? addEmission(shadeColor(solid | 0xff000000u, lv), lk) : solidC, int(solid >> 24), b.col[idx]);
             b.cfid[idx] = fid;
             if (iz > b.dep[idx]) {
               b.dep[idx] = iz;
@@ -300,7 +309,7 @@ void rasterTri(RenderBuffer& b, const Pt& A, const Pt& B, const Pt& C, int fid, 
           }
           else {
             b.cdep[idx] = iz;
-            b.col[idx] = solidC;
+            b.col[idx] = sm ? addEmission(shadeColor(solid | 0xff000000u, lv), lk) : solidC;
             b.cfid[idx] = fid;
             if (iz > b.dep[idx]) {
               b.dep[idx] = iz;
@@ -497,15 +506,23 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
     if (a.z != c.z) return a.z > c.z;
     return a.fi < c.fi;
   });
+  // Shade Smooth: a normal for each corner
+  bool anySmooth = false;
+  for (const Rec& rec : order) anySmooth = anySmooth || m.faces[size_t(rec.fi)].smooth;
+  const std::vector<std::vector<Vec3>> cn = anySmooth ? cornerNormals(m) : std::vector<std::vector<Vec3>>();
   std::vector<Pt> pts;
+  std::vector<double> light;
   for (const Rec& rec : order) {
     const Face& f = m.faces[rec.fi];
     const Material* mt = faceMaterial(m, f);
     Vec3 n = rec.n;
     const bool inside = rec.facing <= 1e-9 && !(mt ? !mt->backfaceCulling : f.doubleSided) && !opts.faceOrientation;
     if (rec.facing <= 1e-9) n = Vec3{{-n[0], -n[1], -n[2]}};
+    const bool lit = opts.shading && !(mt && mt->unlit);
+    const bool smooth = lit && f.smooth && !opts.faceOrientation;
+    const double dim = (inside ? 0.75 : 1) * (opts.darken.count(rec.fi) ? 0.72 : 1);
     int level = 16;
-    if (opts.shading && !(mt && mt->unlit)) {
+    if (lit) {
       const double l = dot(n, kLight);
       level = int(std::floor(16 * (0.62 + 0.38 * std::max(0.0, l)) + 0.5));
       if (level > 16) level = 16;
@@ -513,8 +530,15 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
     if (inside) level = int(std::floor(level * 0.75 + 0.5));
     if (opts.darken.count(rec.fi)) level = int(std::floor(level * 0.72 + 0.5));
     b.faceLevel[rec.fi + 1] = level;
+    light.assign(f.v.size(), double(level));
+    if (smooth)
+      for (std::size_t k = 0; k < f.v.size(); ++k) {
+        Vec3 c = cn[size_t(rec.fi)][k];
+        if (rec.facing <= 1e-9) c = Vec3{{-c[0], -c[1], -c[2]}};
+        light[k] = std::min(16.0, 16 * (0.62 + 0.38 * std::max(0.0, dot(c, kLight)))) * dim;
+      }
     UVBox ub;
-    if (!facePoints(cam, m, f, P, pts, ub)) continue;
+    if (!facePoints(cam, m, f, P, pts, ub, light)) continue;
     // camera effects: the vertices on a pixel grid (they jump), the texture less or not perspective-correct
     if (opts.snap > 0 || opts.affine > 0)
       for (Pt& p : pts) {
@@ -531,6 +555,7 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
     Look look;
     look.threePoint = opts.threePoint;
     look.texBits = opts.texBits;
+    look.smooth = smooth;
     if (mt) {
       auto byte = [](double x) { return uint32_t(std::max(0.0, std::min(1.0, x)) * 255 + 0.5); };
       const uint32_t tint = byte(mt->color[0]) | (byte(mt->color[1]) << 8) | (byte(mt->color[2]) << 16) |
@@ -556,6 +581,7 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
     Look plain;
     plain.threePoint = opts.threePoint;
     plain.texBits = opts.texBits;
+    plain.smooth = smooth;
     // a concave face (not cut by the near plane): its own triangles
     std::vector<std::array<int, 3>> tris;
     if (pts.size() == f.v.size() && pts.size() > 3) tris = triangulate(m, f);
@@ -567,7 +593,7 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
         rasterTri(b, p0, p1, p2, rec.fi + 1, nullptr, level, rec.facing > 1e-9 ? 0xffe87040u : 0xff4040dcu,
                   opts.holes, ub);
       else if (fc != opts.faceColor.end())
-        rasterTri(b, p0, p1, p2, rec.fi + 1, nullptr, level, fc->second, opts.holes, ub);
+        rasterTri(b, p0, p1, p2, rec.fi + 1, nullptr, level, fc->second, opts.holes, ub, plain);
       else if (mt)
         rasterTri(b, p0, p1, p2, rec.fi + 1, mtex, level, mcolor, opts.holes, ub, look);
       else

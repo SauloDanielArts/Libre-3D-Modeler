@@ -137,6 +137,20 @@ std::string serialize(const Mesh& m)
       for (int i = 0; i < 3; ++i) s += " " + F(a[i]);
     out.push_back(s);
   }
+  for (int id : ids) {
+    auto it = m.autoSmooth.find(id);
+    if (it != m.autoSmooth.end()) out.push_back("os " + str(id) + " " + F(it->second));
+  }
+  // md obj kind viewport render axis*3 bisect*3 flip*3 merge mergeDist clipping mirrorBones levels renderLevels
+  for (const auto& kv : m.modifiers)
+    for (const Modifier& md : kv.second) {
+      if (!ids.count(kv.first)) break;
+      std::string s = "md " + str(kv.first) + " " + str(md.kind) + " " + str(md.viewport) + " " + str(md.render);
+      for (const auto* a : {&md.axis, &md.bisect, &md.flip})
+        for (bool b : *a) s += b ? " 1" : " 0";
+      out.push_back(s + " " + str(md.merge) + " " + F(md.mergeDist) + " " + str(md.clipping) + " " +
+                    str(md.mirrorBones) + " " + str(md.levels) + " " + str(md.renderLevels));
+    }
   for (const Material& mt : m.materials) {
     const int flags = (mt.backfaceCulling ? 1 : 0) | (mt.unlit ? 2 : 0) | (mt.linear ? 4 : 0) |
                       (mt.wrap == kWrapClamp ? 8 : mt.wrap == kWrapMirror ? 16 : 0);
@@ -161,7 +175,7 @@ std::string serialize(const Mesh& m)
   for (const Vertex& v : m.verts)
     out.push_back("v " + F(v.p[0]) + " " + F(v.p[1]) + " " + F(v.p[2]));
   for (const Face& f : m.faces) {
-    std::string s = std::string("f ") + str((f.doubleSided ? 1 : 0) | (f.hide ? 2 : 0)) + " " + str(int(f.v.size()));
+    std::string s = std::string("f ") + str((f.doubleSided ? 1 : 0) | (f.hide ? 2 : 0) | (f.smooth ? 4 : 0)) + " " + str(int(f.v.size()));
     for (std::size_t k = 0; k < f.v.size(); ++k) {
       const UV uv = k < f.uv.size() ? f.uv[k] : UV();
       s += " " + str(f.v[k] + 1) + " " + F(uv.u) + " " + F(uv.v);
@@ -267,6 +281,29 @@ bool deserialize(const std::string& text, Mesh& out)
         if (nn >= 2 && toInteger(nums[1], ib)) bits = ib;
         if (bits > 0 && (bits & kObjFlagBits)) m.objFlags[ia] = bits & kObjFlagBits;
       }
+    }
+    else if (tag == "md" && nn >= 19) {
+      Modifier md;
+      int id = 0, k = 0;
+      if (!toInteger(nums[0], id) || id <= 0 || !toInteger(nums[1], k) || (k != kModMirror && k != kModSubdiv)) continue;
+      md.kind = k;
+      md.viewport = nums[2] != 0;
+      md.render = nums[3] != 0;
+      for (int i = 0; i < 3; ++i) {
+        md.axis[size_t(i)] = nums[size_t(4 + i)] != 0;
+        md.bisect[size_t(i)] = nums[size_t(7 + i)] != 0;
+        md.flip[size_t(i)] = nums[size_t(10 + i)] != 0;
+      }
+      md.merge = nums[13] != 0;
+      md.mergeDist = std::max(0.0, std::min(10.0, nums[14]));
+      md.clipping = nums[15] != 0;
+      md.mirrorBones = nums[16] != 0;
+      md.levels = int(std::max(0.0, std::min(4.0, nums[17])));
+      md.renderLevels = int(std::max(0.0, std::min(6.0, nums[18])));
+      m.modifiers[id].push_back(md);
+    }
+    else if (tag == "os" && nn >= 2) {
+      if (toInteger(nums[0], ia) && ia > 0) m.autoSmooth[ia] = std::max(0.0, std::min(180.0, nums[1]));
     }
     else if (tag == "ox" && nn >= 10) {
       if (toInteger(nums[0], ia)) {
@@ -412,11 +449,12 @@ bool deserialize(const std::string& text, Mesh& out)
     }
     else if (tag == "f " && nn >= 2) {
       Face f;
-      {   // 1: double sided, 2: hidden in Edit Mode
+      {   // 1: double sided, 2: hidden in Edit Mode, 4: Shade Smooth
         int bits = 0;
         if (toInteger(nums[0], bits)) {
           f.doubleSided = (bits & 1) != 0;
           f.hide = (bits & 2) != 0;
+          f.smooth = (bits & 4) != 0;
         }
       }
       int n = 0;

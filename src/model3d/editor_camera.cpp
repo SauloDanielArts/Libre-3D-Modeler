@@ -10,6 +10,7 @@
 // Camera to View, Render Region (Ctrl+B) and rendering what a camera sees.
 
 #include "model3d/editor.h"
+#include "model3d/modifiers.h"
 #include "model3d/camera_fx.h"
 
 #include "model3d/camera.h"
@@ -890,7 +891,14 @@ std::vector<uint32_t> Editor::renderFrame(int f, bool current, const Texture* te
   // the model: as it is now, or posed at frame f
   Mesh posed;
   const Mesh* mesh = &m_mesh;
-  if (!current && hasAnimData(model())) {
+  if (hasModifiers(model(), true)) {
+    // the modifiers (render settings) on the rest model, then the pose
+    posed = evaluate(model(), true);
+    if (!current && hasAnimData(model())) posed = poseMesh(posed, f);
+    else if (m_posed) posed = poseMesh(posed, m_frame, &m_ov);
+    mesh = &posed;
+  }
+  else if (!current && hasAnimData(model())) {
     posed = poseMesh(model(), f);
     mesh = &posed;
   }
@@ -955,8 +963,14 @@ std::vector<uint32_t> Editor::renderTurntableFrame(int idx, int count, const Tex
   // the effects of the active camera
   const int ci = renderCameraIndex();
   const CameraFx* fx = ci ? &model().cameras[ci - 1].fx : nullptr;
-  std::vector<uint32_t> full = renderPicture(m_mesh, [&](int w, int h) { return cameraRender(view, w, h); }, W, H,
-                                             opts, fx, fxPalette(fx));
+  Mesh ev;
+  const bool mods = hasModifiers(model(), true);
+  if (mods) {
+    ev = evaluate(model(), true);
+    if (m_posed) ev = poseMesh(ev, m_frame, &m_ov);
+  }
+  std::vector<uint32_t> full = renderPicture(mods ? ev : m_mesh, [&](int w, int h) { return cameraRender(view, w, h); },
+                                             W, H, opts, fx, fxPalette(fx));
   outW = W;
   outH = H;
   return full;

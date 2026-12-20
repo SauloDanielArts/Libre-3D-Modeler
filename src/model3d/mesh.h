@@ -45,6 +45,7 @@ struct Face {
   bool hide = false;               // hidden in Edit Mode (H / Alt+H); saved
   int stack = 0;                   // stacked UVs: faces of one group paint the same pixels (0 = none)
   int join = 0;                    // joined UVs: faces of one group are laid out as one island (0 = none)
+  bool smooth = false;             // Shade Smooth: the light blends with the smooth faces around it
 };
 
 struct Edge {
@@ -230,6 +231,27 @@ struct Material {
   std::map<std::string, std::vector<StepKey>> layerKeys;
 };
 
+// A modifier of an object (modifiers.h): the model keeps the faces as they are edited,
+// and the view, the renders and the exports show the result
+enum ModifierKind { kModMirror = 1, kModSubdiv = 2 };
+
+struct Modifier {
+  int kind = kModMirror;
+  bool viewport = true;                       // used in the 3D view
+  bool render = true;                         // used in renders and exports
+  // Mirror: on the object's axes X, Y, Z, through its origin
+  std::array<bool, 3> axis{{true, false, false}};
+  std::array<bool, 3> bisect{{false, false, false}};   // cut away the half on the minus side first
+  std::array<bool, 3> flip{{false, false, false}};     // bisect: cut away the plus side
+  bool merge = true;                          // vertices on the plane join the copy
+  double mergeDist = 0.001;
+  bool clipping = false;                      // Edit Mode: vertices do not go past the plane
+  bool mirrorBones = true;                    // the copy uses the other side's bones (.L / .R)
+  // Subdivision Surface (Catmull-Clark)
+  int levels = 1;                             // in the 3D view
+  int renderLevels = 2;                       // in renders and exports
+};
+
 struct Mesh {
   std::vector<Vertex> verts;
   std::vector<Face> faces;
@@ -239,6 +261,9 @@ struct Mesh {
   // object id -> its own axes X, Y, Z (the Local orientation); they turn when the object
   // is rotated in Object Mode (the rotation itself goes into the vertices); none = the world's
   std::map<int, std::array<Vec3, 3>> objAxes;
+  // object id -> Auto Smooth angle in degrees: smooth faces blend only below it (none = all blend)
+  std::map<int, double> autoSmooth;
+  std::map<int, std::vector<Modifier>> modifiers;   // object id -> its modifiers, first applied first
   std::vector<Camera> cameras;
   int activeCam = 0;                        // 1-based index in cameras, 0 = none
   bool hasRender = false;                   // the render output was set
@@ -266,6 +291,9 @@ Vec3 rotatePoint(const Vec3& p, const Vec3& center, const Vec3& axis, double ang
 // ===== faces and edges =====
 Vec3 faceNormal(const Mesh& m, const Face& f);
 Vec3 faceCenter(const Mesh& m, const Face& f);
+// the normal of each corner of each face: the face normal on a flat face, the mean of the
+// smooth faces around the vertex (Auto Smooth: those near enough in angle) on a smooth face
+std::vector<std::vector<Vec3>> cornerNormals(const Mesh& m);
 // the triangles of a face (corner numbers): a fan when it is convex, ear clipping when not
 std::vector<std::array<int, 3>> triangulate(const Mesh& m, const Face& f);
 // removes the vertices no face or edge uses; returns old index -> new index (-1 = removed)

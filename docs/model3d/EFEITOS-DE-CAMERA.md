@@ -1,6 +1,6 @@
 # Efeitos de Câmera (PS1 / N64 e paletas) — documento técnico
 
-Estado: **proposta**. Nada disto está implementado ainda.
+Estado: **implementado** (etapas 1 e 2 da seção 4), com as recomendações da seção 5: efeitos por câmera, aba **Effects** na barra lateral e a vista da câmera (Numpad 0) sem efeitos por enquanto.
 
 Este documento descreve:
 
@@ -223,8 +223,10 @@ Palette
 | `src/model3d/render.h` / `render.cpp` | `RenderOptions` ganha `snap`, `affine`, `threePoint`, `texBits`, `drawDist`; os passos na rasterização |
 | `src/model3d/camera_fx.h` / `camera_fx.cpp` (novos) | o pós-processamento de tela, os presets e a leitura de paletas `.gpl` |
 | `src/model3d/editor_camera.cpp` | `renderFrame` e `renderTurntableFrame` aplicam os efeitos da câmera |
-| `src/model3d/editor_side.cpp` | a aba "Effects" e as suas linhas, `sideValue` / `sideSet` |
-| `src/model3d/editor_ui.cpp` | os textos de ajuda das linhas (`sideHelp`) |
+| `src/model3d/editor_fx.cpp` (novo) | as linhas, os valores, os menus e as ações da aba "Effects" |
+| `src/model3d/editor_side.cpp` | a aba "Effects" na barra, os textos de ajuda e o encaminhamento de `sideValue` / `sideSet` |
+| `src/app/ui/model3d_view.cpp` | entrega ao editor os nomes e as cores das paletas (`data/palettes`, as do usuário e a do sprite) |
+| `src/model3d/editor_ui.cpp` | o encaminhamento dos menus e das ações `side:fx.*` / `fxset:*` |
 | `src/model3d/CMakeLists.txt` | o arquivo novo |
 | `docs/FEATURES.md`, `docs/FUNCIONALIDADES.md` | a seção nova |
 

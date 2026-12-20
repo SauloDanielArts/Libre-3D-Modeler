@@ -10,6 +10,7 @@
 // Camera to View, Render Region (Ctrl+B) and rendering what a camera sees.
 
 #include "model3d/editor.h"
+#include "model3d/camera_fx.h"
 
 #include "model3d/camera.h"
 #include "model3d/canvas.h"
@@ -901,14 +902,9 @@ std::vector<uint32_t> Editor::renderFrame(int f, bool current, const Texture* te
   opts.matTex = matTex ? *matTex : materialTextures(m_matTex);
   opts.solid = kDefaultMaterialColor;   // faces without a material: the default material
   (void)tex;
-  RenderBuffer buf;
-  render(*mesh, cameraRender(view, W, H), buf, nullptr, opts);
-  std::vector<uint32_t> full(size_t(W) * H, 0);
-  for (int y = 0; y < H && y < buf.h; ++y)
-    for (int x = 0; x < W && x < buf.w; ++x) {
-      const uint32_t c = buf.col[size_t(y) * buf.w + x];
-      if ((c >> 24) >= 0x80) full[size_t(y) * W + x] = c | 0xff000000;
-    }
+  const CameraFx* fx = ci ? &model().cameras[ci - 1].fx : nullptr;
+  std::vector<uint32_t> full = renderPicture(*mesh, [&](int w, int h) { return cameraRender(view, w, h); }, W, H,
+                                             opts, fx, fxPalette(fx));
   if (!hasReg) {
     outW = W;
     outH = H;
@@ -956,14 +952,11 @@ std::vector<uint32_t> Editor::renderTurntableFrame(int idx, int count, const Tex
   opts.matTex = matTex ? *matTex : materialTextures(m_matTex);
   opts.solid = kDefaultMaterialColor;
   (void)tex;
-  RenderBuffer buf;
-  render(m_mesh, cameraRender(view, W, H), buf, nullptr, opts);
-  std::vector<uint32_t> full(size_t(W) * H, 0);
-  for (int y = 0; y < H && y < buf.h; ++y)
-    for (int x = 0; x < W && x < buf.w; ++x) {
-      const uint32_t c = buf.col[size_t(y) * buf.w + x];
-      if ((c >> 24) >= 0x80) full[size_t(y) * W + x] = c | 0xff000000;
-    }
+  // the effects of the active camera
+  const int ci = renderCameraIndex();
+  const CameraFx* fx = ci ? &model().cameras[ci - 1].fx : nullptr;
+  std::vector<uint32_t> full = renderPicture(m_mesh, [&](int w, int h) { return cameraRender(view, w, h); }, W, H,
+                                             opts, fx, fxPalette(fx));
   outW = W;
   outH = H;
   return full;

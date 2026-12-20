@@ -1,0 +1,251 @@
+// Libre 3D Modeler
+// Copyright (C) 2026  Libre 3D Modeler contributors
+//
+// This program is free software; you can redistribute it and/or modify
+// it under the terms of the GNU General Public License version 2 as
+// published by the Free Software Foundation.
+
+// The Effects tab of the sidebar: the PS1 / N64 look and the palette of the
+// picture of the camera that renders (camera_fx.h).
+
+#include "model3d/editor.h"
+#include "model3d/camera_fx.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+namespace model3d {
+
+namespace {
+
+std::string num(double x, int dec)
+{
+  char buf[48];
+  std::snprintf(buf, sizeof(buf), "%.*f", dec, x);
+  return buf;
+}
+
+std::string hexColor(uint32_t c)
+{
+  char buf[16];
+  std::snprintf(buf, sizeof(buf), "#%02X%02X%02X", unsigned(c & 255), unsigned((c >> 8) & 255),
+                unsigned((c >> 16) & 255));
+  return buf;
+}
+
+const char* const kDitherNames[] = {"Off", "PS1 4x4", "Bayer 2x2"};
+const char* const kPalModeNames[] = {"Off", "Nearest Color", "Tones by Brightness"};
+
+} // anonymous namespace
+
+int Editor::fxCamera() const
+{
+  return renderCameraIndex();
+}
+
+std::vector<uint32_t> Editor::fxPalette(const CameraFx* fx) const
+{
+  if (!fx || !fx->on || fx->palMode == 0 || fx->palette.empty() || !paletteColors) return {};
+  return paletteColors(fx->palette);
+}
+
+void Editor::fxSideRows(std::vector<SideItem>& rows) const
+{
+  auto add = [&](SideItem::Kind kind, const std::string& id, const std::string& label, const std::string& value = "",
+                 bool on = false) {
+    SideItem it;
+    it.kind = kind;
+    it.id = id.empty() || id.find(':') != std::string::npos || id.rfind("cam.", 0) == 0 ? id : "fx." + id;
+    it.label = label;
+    it.value = value;
+    it.on = on;
+    rows.push_back(it);
+  };
+  add(SideItem::Head, "", "Camera Effects");
+  const int ci = fxCamera();
+  if (!ci) {
+    add(SideItem::Info, "", "No camera in the scene");
+    add(SideItem::Button, "cam.addCam", "Add Camera from View");
+    return;
+  }
+  const CameraFx& fx = model().cameras[ci - 1].fx;
+  add(SideItem::Choice, "camera", "Camera", model().cameras[ci - 1].name);
+  add(SideItem::Toggle, "on", "Enabled", "", fx.on);
+  add(SideItem::Choice, "preset", "Preset", fxPresetName(fx));
+  add(SideItem::Head, "", "Screen");
+  add(SideItem::Number, "pixel", "Pixel Size", std::to_string(fx.pixel));
+  add(SideItem::Number, "colorBits", "Color Bits", fx.colorBits >= 8 ? "Off" : std::to_string(fx.colorBits));
+  add(SideItem::Choice, "dither", "Dither", kDitherNames[std::max(0, std::min(2, fx.dither))]);
+  add(SideItem::Number, "saturation", "Saturation", num(fx.saturation, 2));
+  add(SideItem::Info, "", "Tint", hexColor(fx.tint));
+  add(SideItem::Button, "tintFg", "Tint from Foreground");
+  add(SideItem::Button, "tintReset", "Reset Tint");
+  add(SideItem::Number, "scanlines", "Scanlines", num(fx.scanlines, 2));
+  add(SideItem::Head, "", "Geometry");
+  add(SideItem::Number, "snap", "Vertex Snap", fx.snap > 0 ? num(fx.snap, 1) : "Off");
+  add(SideItem::Number, "affine", "Affine Textures", num(fx.affine, 2));
+  add(SideItem::Choice, "filter", "Texture Filter", fx.threePoint ? "3-Point (N64)" : "Nearest");
+  add(SideItem::Number, "texBits", "Texture Bits", fx.texBits >= 8 ? "Off" : std::to_string(fx.texBits));
+  add(SideItem::Number, "drawDist", "Draw Distance", fx.drawDist > 0 ? num(fx.drawDist, 1) : "Off");
+  add(SideItem::Head, "", "Fog");
+  add(SideItem::Toggle, "fog", "Fog", "", fx.fog);
+  add(SideItem::Info, "", "Fog Color", hexColor(fx.fogColor));
+  add(SideItem::Button, "fogFg", "Fog Color from Foreground");
+  add(SideItem::Number, "fogStart", "Fog Start", num(fx.fogStart, 2));
+  add(SideItem::Number, "fogEnd", "Fog End", num(fx.fogEnd, 2));
+  add(SideItem::Head, "", "Palette");
+  add(SideItem::Choice, "palMode", "Mode", kPalModeNames[std::max(0, std::min(2, fx.palMode))]);
+  add(SideItem::Choice, "palette", "Palette", fx.palette.empty() ? "(none)" : fx.palette);
+  add(SideItem::Number, "tones", "Tones", std::to_string(fx.tones));
+  add(SideItem::Head, "", "Output");
+  add(SideItem::Toggle, "panel:campreview", "Camera Preview", "", cameraPreviewShown);
+  add(SideItem::Button, "cam.renderImage", "Render Image");
+}
+
+double Editor::fxSideValue(const std::string& id) const
+{
+  const int ci = fxCamera();
+  if (!ci) return 0;
+  const CameraFx& fx = model().cameras[ci - 1].fx;
+  if (id == "pixel") return fx.pixel;
+  if (id == "colorBits") return fx.colorBits;
+  if (id == "saturation") return fx.saturation;
+  if (id == "scanlines") return fx.scanlines;
+  if (id == "snap") return fx.snap;
+  if (id == "affine") return fx.affine;
+  if (id == "texBits") return fx.texBits;
+  if (id == "drawDist") return fx.drawDist;
+  if (id == "fogStart") return fx.fogStart;
+  if (id == "fogEnd") return fx.fogEnd;
+  if (id == "tones") return fx.tones;
+  return 0;
+}
+
+void Editor::editFx(const std::function<void(CameraFx&)>& fn, const std::string& label)
+{
+  const int ci = fxCamera();
+  if (!ci) return;
+  CameraFx& fx = camModel().cameras[ci - 1].fx;
+  const CameraFx before = fx;
+  fn(fx);
+  if (sameFx(before, fx)) return;
+  m_dirty = true;
+  if (m_sideEditing) {
+    m_sideLabel = label;
+    m_sideNoKey = true;
+    return;
+  }
+  // the effects are not animated: no Auto Keying of the camera
+  const bool was = m_keyingNow;
+  m_keyingNow = true;
+  changed(label);
+  m_keyingNow = was;
+}
+
+void Editor::fxSideSet(const std::string& id, double v)
+{
+  if (!(v == v)) return;
+  auto whole = [&](int lo, int hi) { return std::max(lo, std::min(hi, int(std::lround(v)))); };
+  auto real = [&](double lo, double hi) { return std::max(lo, std::min(hi, v)); };
+  editFx([&](CameraFx& fx) {
+    if (id == "pixel") fx.pixel = whole(1, 16);
+    else if (id == "colorBits") fx.colorBits = whole(1, 8);
+    else if (id == "saturation") fx.saturation = real(0, 2);
+    else if (id == "scanlines") fx.scanlines = real(0, 1);
+    else if (id == "snap") fx.snap = real(0, 16);
+    else if (id == "affine") fx.affine = real(0, 1);
+    else if (id == "texBits") fx.texBits = whole(1, 8);
+    else if (id == "drawDist") fx.drawDist = real(0, 100000);
+    else if (id == "fogStart") fx.fogStart = real(0, 100000);
+    else if (id == "fogEnd") fx.fogEnd = real(0, 100000);
+    else if (id == "tones") fx.tones = whole(2, 8);
+    else return;
+    fx.on = true;   // a value changed: the effects show
+  }, "Camera Effects");
+}
+
+std::vector<MenuEntry> Editor::fxMenu(const std::string& menu) const
+{
+  std::vector<MenuEntry> list;
+  auto add = [&](const std::string& id, const std::string& text, bool checked) {
+    MenuEntry e;
+    e.id = id;
+    e.text = text;
+    e.checked = checked;
+    list.push_back(e);
+  };
+  const int ci = fxCamera();
+  if (!ci) return list;
+  const CameraFx& fx = model().cameras[ci - 1].fx;
+  if (menu == "camera") {
+    for (int i = 1; i <= int(model().cameras.size()); ++i)
+      add("camactive:" + std::to_string(i), model().cameras[i - 1].name, i == ci);
+  }
+  else if (menu == "preset") {
+    const std::string cur = fxPresetName(fx);
+    const auto& presets = fxPresets();
+    for (int i = 0; i < int(presets.size()); ++i)
+      add("fxset:preset=" + std::to_string(i), presets[size_t(i)].name, presets[size_t(i)].name == cur);
+  }
+  else if (menu == "dither") {
+    for (int i = 0; i < 3; ++i) add("fxset:dither=" + std::to_string(i), kDitherNames[i], fx.dither == i);
+  }
+  else if (menu == "filter") {
+    add("fxset:filter=0", "Nearest", !fx.threePoint);
+    add("fxset:filter=1", "3-Point (N64)", fx.threePoint);
+  }
+  else if (menu == "palMode") {
+    for (int i = 0; i < 3; ++i) add("fxset:palMode=" + std::to_string(i), kPalModeNames[i], fx.palMode == i);
+  }
+  else if (menu == "palette") {
+    if (paletteNames)
+      for (const std::string& n : paletteNames()) add("fxset:palette=" + n, n, n == fx.palette);
+  }
+  return list;
+}
+
+bool Editor::fxAction(const std::string& id)
+{
+  if (id.rfind("fxset:", 0) == 0) {
+    const std::string kv = id.substr(6);
+    const size_t eq = kv.find('=');
+    if (eq == std::string::npos) return false;
+    const std::string k = kv.substr(0, eq), v = kv.substr(eq + 1);
+    const int n = std::atoi(v.c_str());
+    if (k == "preset") {
+      const auto& presets = fxPresets();
+      if (n < 0 || n >= int(presets.size())) return false;
+      editFx([&](CameraFx& fx) { fx = presets[size_t(n)].fx; }, "Camera Effects Preset");
+      say("Camera effects: " + presets[size_t(n)].name);
+      return true;
+    }
+    if (k != "dither" && k != "filter" && k != "palMode" && k != "palette") return false;
+    editFx([&](CameraFx& fx) {
+      if (k == "dither") fx.dither = std::max(0, std::min(2, n));
+      else if (k == "filter") fx.threePoint = n == 1;
+      else if (k == "palMode") fx.palMode = std::max(0, std::min(2, n));
+      else fx.palette = v;
+      fx.on = true;
+    }, "Camera Effects");
+    return true;
+  }
+  const std::string k = id.rfind("side:fx.", 0) == 0 ? id.substr(8) : id;
+  if (!fxCamera()) return false;
+  if (k == "on") editFx([](CameraFx& fx) { fx.on = !fx.on; }, "Camera Effects");
+  else if (k == "fog") editFx([](CameraFx& fx) { fx.fog = !fx.fog; fx.on = fx.on || fx.fog; }, "Camera Effects");
+  else if (k == "tintReset") editFx([](CameraFx& fx) { fx.tint = 0xffffffffu; }, "Camera Effects");
+  else if (k == "tintFg" || k == "fogFg") {
+    if (!fgColor) return false;
+    const uint32_t c = fgColor() | 0xff000000u;
+    editFx([&](CameraFx& fx) {
+      (k == "tintFg" ? fx.tint : fx.fogColor) = c;
+      fx.on = true;
+    }, "Camera Effects");
+  }
+  else return false;
+  return true;
+}
+
+} // namespace model3d

@@ -118,7 +118,40 @@ struct Look {
   int cutoff = 128;              // alpha from which a texel is opaque (0: every texel is)
   int er = 0, eg = 0, eb = 0;    // emission added after the shading
   bool blend = false;            // Alpha Blend: a texel partly transparent mixes with what is behind
+  bool threePoint = false;       // camera effects: the N64 texture filter
+  int texBits = 8;               // camera effects: bits a channel the texels keep
 };
+
+// the three texels nearest (u, v) mixed over the triangle of the texel square it is in (N64)
+uint32_t threePointTexel(const Texture& t, int stride, double u, double v)
+{
+  const double pu = u - 0.5, pv = v - 0.5;
+  const long long bu = floorLL(pu), bv = floorLL(pv);
+  const double fu = pu - double(bu), fv = pv - double(bv);
+  auto at = [&](long long x, long long y) {
+    return t.data[size_t(wrapTexel(y, t.h, t.wrap)) * size_t(stride) + size_t(wrapTexel(x, t.w, t.wrap))];
+  };
+  const uint32_t a = at(bu, bv), b = at(bu + 1, bv), c = at(bu, bv + 1), d = at(bu + 1, bv + 1);
+  uint32_t out = 0;
+  for (int s = 0; s < 32; s += 8) {
+    const double ca = (a >> s) & 255, cb = (b >> s) & 255, cc = (c >> s) & 255, cd = (d >> s) & 255;
+    const double x = fu + fv <= 1 ? ca + fu * (cb - ca) + fv * (cc - ca) : cd + (1 - fu) * (cc - cd) + (1 - fv) * (cb - cd);
+    out |= uint32_t(std::max(0.0, std::min(255.0, std::round(x)))) << s;
+  }
+  return out;
+}
+
+// a color with fewer bits a channel (the alpha stays)
+uint32_t cutBits(uint32_t c, int bits)
+{
+  const int levels = (1 << bits) - 1;
+  uint32_t out = c & 0xff000000u;
+  for (int s = 0; s < 24; s += 8) {
+    const int v = int((c >> s) & 255);
+    out |= uint32_t((v * levels + 127) / 255 * 255 / levels) << s;
+  }
+  return out;
+}
 
 // a color (abgr) with alpha a over the one in the buffer
 inline uint32_t blendOver(uint32_t src, int a, uint32_t dst)
@@ -236,7 +269,8 @@ void rasterTri(RenderBuffer& b, const Pt& A, const Pt& B, const Pt& C, int fid, 
               b.fid[idx] = fid;
               b.ti[idx] = ti;
             }
-            uint32_t c = tex->data[ti - 1];
+            uint32_t c = lk.threePoint ? threePointTexel(*tex, stride, uu, vv) : tex->data[ti - 1];
+            if (lk.texBits < 8) c = cutBits(c, lk.texBits);
             if (lk.material) c = mulColor(c, lk.tint);
             const int ca = int(c >> 24);
             if (lk.blend && ca > 0 && ca < 255) {
@@ -419,6 +453,16 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
     double z;
     bool blend;   // Alpha Blend material: drawn after the others, the farthest first
   };
+  // camera effects: a face with a vertex past the draw distance is not drawn
+  auto tooFar = [&](const Face& f) {
+    if (opts.drawDist <= 0) return false;
+    for (int vi : f.v) {
+      const Vec3& p = m.verts[vi].p;
+      const double dx = p[0] - cam.pos[0], dy = p[1] - cam.pos[1], dz = p[2] - cam.pos[2];
+      if (dx * dx + dy * dy + dz * dz > opts.drawDist * opts.drawDist) return true;
+    }
+    return false;
+  };
   std::vector<Rec> order;
   for (int fi = 0; fi < int(m.faces.size()); ++fi) {
     const Face& f = m.faces[fi];
@@ -431,7 +475,7 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
     const Material* mt = faceMaterial(m, f);
     const bool twoSided = mt ? !mt->backfaceCulling : f.doubleSided;
     if ((facing > 1e-9 || twoSided || opts.backfaces || opts.faceOrientation) && !f.hidden &&
-        !(opts.editHidden && f.hide) && !(f.obj && opts.hiddenObjects.count(f.obj))) {
+        !(opts.editHidden && f.hide) && !(f.obj && opts.hiddenObjects.count(f.obj)) && !tooFar(f)) {
       double z = cam.persp ? -kHuge : kHuge;
       for (int vi : f.v) {
         double d = P[vi].zc;
@@ -471,11 +515,22 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
     b.faceLevel[rec.fi + 1] = level;
     UVBox ub;
     if (!facePoints(cam, m, f, P, pts, ub)) continue;
+    // camera effects: the vertices on a pixel grid (they jump), the texture less or not perspective-correct
+    if (opts.snap > 0 || opts.affine > 0)
+      for (Pt& p : pts) {
+        if (opts.snap > 0) {
+          p.x = std::round(p.x / opts.snap) * opts.snap;
+          p.y = std::round(p.y / opts.snap) * opts.snap;
+        }
+        p.q += (1 - p.q) * opts.affine;
+      }
     auto fc = opts.faceColor.find(rec.fi);
     // a material: its texture (or its color alone), tint, alpha and emission
     const Texture* mtex = nullptr;
     uint32_t mcolor = 0;
     Look look;
+    look.threePoint = opts.threePoint;
+    look.texBits = opts.texBits;
     if (mt) {
       auto byte = [](double x) { return uint32_t(std::max(0.0, std::min(1.0, x)) * 255 + 0.5); };
       const uint32_t tint = byte(mt->color[0]) | (byte(mt->color[1]) << 8) | (byte(mt->color[2]) << 16) |
@@ -498,6 +553,9 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
       // without a texture an Alpha Clip / Blend color under the cut is not drawn
       if (!mtex && look.cutoff > 0 && int(tint >> 24) < look.cutoff) continue;
     }
+    Look plain;
+    plain.threePoint = opts.threePoint;
+    plain.texBits = opts.texBits;
     // a concave face (not cut by the near plane): its own triangles
     std::vector<std::array<int, 3>> tris;
     if (pts.size() == f.v.size() && pts.size() > 3) tris = triangulate(m, f);
@@ -513,7 +571,7 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
       else if (mt)
         rasterTri(b, p0, p1, p2, rec.fi + 1, mtex, level, mcolor, opts.holes, ub, look);
       else
-        rasterTri(b, p0, p1, p2, rec.fi + 1, tex, level, opts.solid, opts.holes, ub);
+        rasterTri(b, p0, p1, p2, rec.fi + 1, tex, level, opts.solid, opts.holes, ub, plain);
     }
   }
 }

@@ -11,6 +11,11 @@
 
 #include "app/ui/model3d_view.h"
 #include "app/document_undo.h"
+#include "app/file/palette_file.h"
+#include "app/resource_finder.h"
+#include "base/fs.h"
+#include "base/path.h"
+#include "base/string.h"
 
 #include "app/ui/preview_editor.h"
 
@@ -98,6 +103,7 @@
 
 #include <cmath>
 #include <functional>
+#include <map>
 #include <cstring>
 #include <memory>
 #include <set>
@@ -150,6 +156,32 @@ using namespace ui;
 namespace {
 
 std::vector<Model3dView*> g_views;
+
+// the palette files of the program and of the user (the Effects tab): name -> file
+std::map<std::string, std::string> paletteFiles()
+{
+  std::map<std::string, std::string> files;
+  ResourceFinder rf;
+  rf.includeDataDir("palettes");
+  rf.includeUserDir("palettes");
+  while (rf.next()) {
+    if (!base::is_directory(rf.filename())) continue;
+    for (const std::string& f : base::list_files(rf.filename())) {
+      const std::string ext = base::string_to_lower(base::get_file_extension(f));
+      if (ext == "gpl" || ext == "pal" || ext == "act" || ext == "col" || ext == "ase")
+        files.emplace(base::get_file_title(f), base::join_path(rf.filename(), f));
+    }
+  }
+  return files;
+}
+
+std::vector<uint32_t> paletteColorsOf(const doc::Palette* pal)
+{
+  std::vector<uint32_t> out;
+  if (!pal) return out;
+  for (int i = 0; i < pal->size(); ++i) out.push_back(pal->getEntry(i));
+  return out;
+}
 
 // the name of a key for the editor ("" = not one it uses)
 model3d::KeyEvent keyOf(const KeyMessage* msg)
@@ -389,6 +421,25 @@ Model3dView::Model3dView(Document* document)
   };
   m_ed.fgColor = [] {
     return uint32_t(color_utils::color_for_image(Preferences::instance().colorBar.fgColor(), doc::IMAGE_RGB));
+  };
+  // the Effects tab: "Sprite" (the model sprite's palette) and the palette files
+  m_ed.paletteNames = [] {
+    std::vector<std::string> names{"Sprite"};
+    for (const auto& kv : paletteFiles()) names.push_back(kv.first);
+    return names;
+  };
+  m_ed.paletteColors = [this](const std::string& name) {
+    if (name == "Sprite") return paletteColorsOf(m_doc->sprite()->palette(doc::frame_t(0)));
+    static std::map<std::string, std::vector<uint32_t>> cache;   // a render asks once a frame
+    auto it = cache.find(name);
+    if (it != cache.end()) return it->second;
+    const auto files = paletteFiles();
+    auto f = files.find(name);
+    std::vector<uint32_t> colors;
+    if (f != files.end())
+      if (auto pal = load_palette(f->second.c_str())) colors = paletteColorsOf(pal.get());
+    cache[name] = colors;
+    return colors;
   };
   m_ed.onNewTexture = [this](int mat) { return newTextureLayer(mat); };
   // UV Editing in UV mode only edits UVs: painting is for its Paint mode

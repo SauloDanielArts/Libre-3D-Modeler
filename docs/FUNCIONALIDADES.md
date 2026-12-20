@@ -329,7 +329,7 @@ sprite do modelo não são texturas).
 
 ## 8. Barra lateral (N)
 
-Painel do lado direito da visão 3D, com sete abas verticais. O botão **▸** embaixo das abas
+Painel do lado direito da visão 3D, com oito abas verticais. O botão **▸** embaixo das abas
 recolhe o painel numa alça fina (**◂** abre de novo), e o gizmo de navegação volta para a borda da
 vista. O painel termina acima da linha do tempo e nunca a cobre.
 
@@ -352,6 +352,7 @@ vista. O painel termina acima da linha do tempo e nunca a cobre.
   **Base Color from Foreground**, sprite de textura e **Edit Texture Sprite**, metallic,
   roughness, normal map), **Emission** e **Settings** (modo de
   mistura, limite do alpha clip, backface culling, unlit, filtro da textura, extensão).
+- **Effects**: os efeitos da câmera que renderiza (veja Câmeras e render).
 
 Arrastar um número muda o valor; um clique pede o número; as escolhas abrem menus, e as setas
 ◂ ▸ passam pelas opções. Botões e campos acompanham a escala da interface.
@@ -499,6 +500,20 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   permite a distribuição); o programa apenas o chama como processo externo e não o distribui.
   Escolher .ase renderiza os quadros num arquivo do Aseprite. Exportar sobre um arquivo existente
   pergunta antes, e uma barra de progresso aparece durante a renderização (Esc cancela).
+- **Efeitos de câmera** (aba **Effects** da barra lateral): visual PS1 / N64 e paletas na imagem
+  de uma câmera. Cada câmera tem os seus efeitos, salvos com o arquivo e desfeitos com Ctrl+Z.
+  Eles mudam Render Image / Animation / Keyframes / Turntable, o Camera Preview e o comando
+  `render`; a vista 3D fica como está.
+  - **Presets**: PS1, PS1 Hi-Res, N64, Game Boy e CRT. Mudar um valor depois torna o preset Custom.
+  - **Tela**: tamanho do pixel (a imagem é desenhada menor e ampliada em pixels quadrados), bits
+    de cor com o pontilhado 4x4 do PS1 ou um pontilhado 2x2, saturação, tingimento (da cor de
+    frente) e linhas de CRT.
+  - **Geometria**: tremor de vértices (o modelo pula numa grade de pixels), textura afim (ela
+    deforma), o filtro de 3 pontos do N64, bits da textura e distância de desenho.
+  - **Névoa**: névoa linear de Fog Start até Fog End, numa cor tirada da cor de frente.
+  - **Paleta**: cada pixel pega a cor mais próxima de uma paleta, ou os tons da paleta do escuro ao
+    claro (2 a 8 tons, como num Game Boy). As paletas são as do programa e do usuário, ou a do
+    sprite.
 - **Render Turntable** (aba View > Output): uma órbita completa de 24 quadros em volta do modelo
   (15° por quadro), com o enquadramento da vista atual, num sprite novo — a pose do quadro atual.
 

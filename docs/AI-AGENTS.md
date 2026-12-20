@@ -73,6 +73,11 @@ Words with spaces go in quotes: `select "Old Chair"`.
 4. `undo` when the result is wrong.
 5. `save` and `export`.
 
+Camera effects (PS1 / N64 look, palettes) are in the `fx` tab: `side fx` lists them;
+`run fxset:preset=1` picks a preset (the order of the Preset menu, 0 is Off), `set fx.pixel -1 2`
+sets a number, `run side:fx.on` turns them on or off. `render` shows the result; `screenshot`
+does not (the 3D view has no effects).
+
 ## Limits
 
 - Painting the texture is not in these commands: use the sprite tools of the script API

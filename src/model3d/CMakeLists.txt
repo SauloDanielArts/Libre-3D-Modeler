@@ -29,6 +29,8 @@ add_library(model3d-lib
   editor_objects.cpp
   editor_anim.cpp
   editor_camera.cpp
+  editor_fx.cpp
+  camera_fx.cpp
   editor_tools.cpp
   camera.cpp
   video.cpp

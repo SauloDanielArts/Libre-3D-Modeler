@@ -10,13 +10,18 @@
 
 #include "tests/test.h"
 
+#include "model3d/camera_fx.h"
 #include "model3d/canvas.h"
+#include "model3d/primitives.h"
 #include "model3d/render.h"
 #include "model3d/serialize.h"
 #include "model3d/testdata_path.h"
 #include "model3d/video.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <set>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -191,6 +196,57 @@ uint32_t centerColor(const Mesh& m, const RenderOptions& opts, const Texture* te
 }
 
 } // anonymous namespace
+
+TEST(Model3dRender, CameraEffects)
+{
+  Mesh m;
+  addPrimitive(m, Primitive::Cube, 2);
+  ViewParams view;
+  view.dist = 6;
+  view.yaw = 0.6;
+  view.pitch = 0.4;
+  const auto camAt = [&](int w, int h) { return makeCamera(view, w, h); };
+  const RenderOptions opts;
+  // off: the same picture as a plain render
+  RenderBuffer b;
+  render(m, makeCamera(view, 40, 30), b, nullptr, opts);
+  const CameraFx off;
+  const std::vector<uint32_t> plain = renderPicture(m, camAt, 40, 30, opts, &off, {});
+  ASSERT_EQ(size_t(40 * 30), plain.size());
+  for (size_t i = 0; i < plain.size(); ++i)
+    EXPECT_EQ((b.col[i] >> 24) >= 0x80 ? b.col[i] | 0xff000000u : 0u, plain[i]);
+
+  // PS1: 5 bits a channel, in 2 x 2 pixels
+  const CameraFx ps1 = fxPresets()[1].fx;
+  EXPECT_EQ("PS1", fxPresetName(ps1));
+  CameraFx custom = ps1;
+  custom.pixel = 3;
+  EXPECT_EQ("Custom", fxPresetName(custom));
+  std::set<int> levels;
+  for (int i = 0; i < 32; ++i) levels.insert(int(std::lround(i * 255.0 / 31)));
+  const std::vector<uint32_t> p = renderPicture(m, camAt, 40, 30, opts, &ps1, {});
+  int filled = 0;
+  for (int y = 0; y < 30; ++y)
+    for (int x = 0; x < 40; ++x) {
+      const uint32_t c = p[size_t(y) * 40 + x];
+      EXPECT_EQ(c, p[size_t(y & ~1) * 40 + (x & ~1)]);
+      if (!c) continue;
+      ++filled;
+      for (int s = 0; s < 24; s += 8) EXPECT_TRUE(levels.count(int((c >> s) & 255)));
+    }
+  EXPECT_GT(filled, 100);
+
+  // tones by brightness: only the palette's colors
+  CameraFx gb;
+  gb.on = true;
+  gb.palMode = 2;
+  gb.tones = 4;
+  gb.dither = 2;
+  const std::vector<uint32_t> pal = {0xff0f380fu, 0xff306230u, 0xff0fac8bu, 0xff0fbc9bu};
+  const std::vector<uint32_t> g = renderPicture(m, camAt, 40, 30, opts, &gb, pal);
+  for (uint32_t c : g)
+    if (c) EXPECT_TRUE(std::find(pal.begin(), pal.end(), c) != pal.end());
+}
 
 TEST(Model3dRender, MaterialColorTextureAlphaAndSides)
 {

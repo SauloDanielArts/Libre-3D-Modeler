@@ -7,6 +7,7 @@
 
 #include "tests/test.h"
 
+#include "model3d/camera_fx.h"
 #include "model3d/mesh.h"
 #include "model3d/serialize.h"
 #include "model3d/testdata_path.h"
@@ -92,6 +93,40 @@ TEST(Model3dSerialize, CamerasWithoutRenderLine)
   ASSERT_EQ(1u, m.cameras.size());
   EXPECT_EQ("Camera", m.cameras[0].name);
   EXPECT_EQ("polyprite 1\ncm 0 0 5 50 0 -1 -1 0 0 0.5 0 0 0 Camera\ncr 128 128 0 0", serialize(m));
+}
+
+TEST(Model3dSerialize, CameraEffectsRoundTrip)
+{
+  // no "ce" line: the effects are off, and none is written
+  Mesh m;
+  ASSERT_TRUE(deserialize("polyprite 1\ncm 0 0 5 50 0 -1 -1 0 0 0.5 0 0 0", m));
+  EXPECT_FALSE(m.cameras[0].fx.on);
+  EXPECT_EQ(std::string::npos, serialize(m).find("\nce "));
+  CameraFx& fx = m.cameras[0].fx;
+  fx.on = true;
+  fx.pixel = 3;
+  fx.snap = 1.5;
+  fx.affine = 0.6;
+  fx.threePoint = true;
+  fx.texBits = 5;
+  fx.drawDist = 12;
+  fx.fog = true;
+  fx.fogColor = 0xff8090a0u;
+  fx.fogStart = 2;
+  fx.fogEnd = 9;
+  fx.saturation = 0.8;
+  fx.tint = 0xffeeddccu;
+  fx.colorBits = 5;
+  fx.dither = 1;
+  fx.scanlines = 0.25;
+  fx.palMode = 2;
+  fx.palette = "aap-64";
+  fx.tones = 6;
+  const std::string text = serialize(m);
+  Mesh back;
+  ASSERT_TRUE(deserialize(text, back));
+  EXPECT_TRUE(sameFx(fx, back.cameras[0].fx));
+  EXPECT_EQ(text, serialize(back));
 }
 
 TEST(Model3dSerialize, NumbersIgnoreBrokenTokens)

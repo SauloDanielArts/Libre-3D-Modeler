@@ -518,6 +518,9 @@ std::vector<int> renderKeyFrames() const;
   // material changed (the host makes its texture layer the active layer)
   std::function<std::vector<std::string>()> layerNames;
   std::function<uint32_t()> fgColor;
+  // the Effects tab: the names of the palettes the host has, and the colors (abgr) of one
+  std::function<std::vector<std::string>()> paletteNames;
+  std::function<std::vector<uint32_t>(const std::string&)> paletteColors;
   std::function<bool(int)> onNewTexture;
   std::function<void(int)> onMaterialPicked;
   // a material's own texture sprite (1-based material): "new", "edit" or "drop" it
@@ -845,6 +848,7 @@ private:
   std::set<int> m_mirCands;      // after a duplicate in place: the mirrored copies
   bool m_sideEditing = false;
   bool m_keyingNow = false;        // inside a keyframe insert/delete: no Auto Keying hook
+  bool m_sideNoKey = false;        // the number dragged is not animated: no Auto Keying at its end
   double m_sidePoseLastAng = 0;    // sidebar Pose rotation scrub: last field value
   double m_sidePoseLastScale = 1;  // sidebar Pose scale scrub: last field value
   std::vector<Vertex> m_sideSnap;  // the vertices when a number drag started
@@ -1113,6 +1117,15 @@ private:
   void materialSideSetText(const std::string& id, const std::string& text);
   double cameraSideValue(const std::string& id, int i) const;
   void cameraSideSet(const std::string& id, int i, double v);
+  // the Effects tab (editor_fx.cpp): the effects of the camera that renders
+  int fxCamera() const;
+  std::vector<uint32_t> fxPalette(const CameraFx* fx) const;
+  void fxSideRows(std::vector<SideItem>& rows) const;
+  double fxSideValue(const std::string& id) const;
+  void fxSideSet(const std::string& id, double v);
+  void editFx(const std::function<void(CameraFx&)>& fn, const std::string& label);
+  std::vector<MenuEntry> fxMenu(const std::string& menu) const;
+  bool fxAction(const std::string& id);
   double m_mx = -1, m_my = -1;         // last mouse position
   std::string m_gzHot;                 // the handle under the mouse
 };

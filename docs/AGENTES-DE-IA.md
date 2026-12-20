@@ -74,6 +74,11 @@ Palavras com espaço vão entre aspas: `select "Cadeira Velha"`.
 4. `undo` quando o resultado estiver errado.
 5. `save` e `export`.
 
+Os efeitos de câmera (visual PS1 / N64, paletas) ficam na aba `fx`: `side fx` lista os campos;
+`run fxset:preset=1` escolhe um preset (a ordem do menu Preset, 0 é Off), `set fx.pixel -1 2`
+define um número, `run side:fx.on` liga ou desliga. O `render` mostra o resultado; o
+`screenshot` não (a vista 3D não tem efeitos).
+
 ## Limites
 
 - Pintar a textura não está nesses comandos: use as ferramentas de sprite da API de scripts

@@ -425,6 +425,7 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
   }
   else if (menu.rfind("side:an.", 0) == 0) return animMenu(menu.substr(8));
   else if (menu.rfind("side:mat.", 0) == 0) return materialMenu(menu.substr(9));
+  else if (menu.rfind("side:fx.", 0) == 0) return fxMenu(menu.substr(8));
   else if (menu.rfind("side:pd.", 0) == 0) return densityMenu(menu.substr(8));
   else if (menu == "parent" || menu == "clearparent" || menu == "pose" || menu == "armature" || menu == "tlkeys")
     return animMenu(menu);
@@ -536,6 +537,7 @@ bool Editor::runAction(const std::string& id)
   if (id.rfind("anset:", 0) == 0) return animAction(id);
   if (id.rfind("side:an.", 0) == 0) return animAction(id.substr(8));
   if (id.rfind("side:mat.", 0) == 0) return materialAction(id.substr(9));
+  if (id.rfind("side:fx.", 0) == 0 || id.rfind("fxset:", 0) == 0) return fxAction(id);
   if (id.rfind("side:pd.", 0) == 0) return densityAction(id.substr(8));
   if (id.rfind("par:", 0) == 0 || id.rfind("anim:", 0) == 0 || id.rfind("tlk:", 0) == 0) return animAction(id);
   if (id.rfind("fps:", 0) == 0) {
@@ -966,7 +968,8 @@ void Editor::applySettings(const std::map<std::string, std::string>& s)
   if (auto v = get("sides")) sides = std::max(3, std::min(64, std::atoi(v->c_str())));
   if (auto v = get("sidebar")) sideOpen = *v == "1";
   if (auto v = get("sidebarTab"))
-    if (*v == "item" || *v == "tool" || *v == "view" || *v == "anim" || *v == "rig" || *v == "face") sideTab = *v;
+    if (*v == "item" || *v == "tool" || *v == "view" || *v == "anim" || *v == "rig" || *v == "face" || *v == "fx")
+      sideTab = *v;
   if (auto v = get("boneDisplay")) boneDisplay = std::max(0, std::min(4, std::atoi(v->c_str())));
   if (auto v = get("boneNames")) boneNames = *v == "1";
   if (auto v = get("boneWire")) boneWire = *v == "1";

@@ -70,6 +70,29 @@ struct CameraKey {
   Vec3 pos{{0, 0, 0}};
 };
 
+// Effects on the picture of a camera: a PS1 / N64 look and palettes (see camera_fx.h).
+// The default values change nothing.
+struct CameraFx {
+  bool on = false;
+  int pixel = 1;                  // size of a picture pixel in output pixels (1: off)
+  double snap = 0;                // vertices on a grid of this many picture pixels (0: off)
+  double affine = 0;              // 0: perspective-correct textures, 1: affine (they warp)
+  bool threePoint = false;        // the N64's three-point texture filter
+  int texBits = 8;                // bits a channel the texels keep (8: off)
+  double drawDist = 0;            // faces farther than this are not drawn (0: all)
+  bool fog = false;
+  uint32_t fogColor = 0xff000000u;
+  double fogStart = 5, fogEnd = 30;
+  double saturation = 1;
+  uint32_t tint = 0xffffffffu;
+  int colorBits = 8;              // bits a channel the picture keeps (8: off)
+  int dither = 0;                 // 0 none, 1 PS1 4x4, 2 Bayer 2x2
+  double scanlines = 0;           // darkness of the gaps between lines (0..1)
+  int palMode = 0;                // 0 none, 1 nearest color, 2 tones by brightness
+  std::string palette;            // a palette name (the host loads it)
+  int tones = 4;                  // tones by brightness: 2..8
+};
+
 struct Camera {
   std::string name = "Camera";
   double yaw = 0, pitch = 0, roll = 0;   // radians
@@ -82,6 +105,7 @@ struct Camera {
   int flags = 0;                         // ObjFlag bits: kHidden, kNoRender, kNoSelect (the Outliner)
   Vec3 target{{0, 0, 0}};
   std::vector<CameraKey> keys;
+  CameraFx fx;
 };
 
 struct RenderOutput {

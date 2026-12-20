@@ -317,7 +317,7 @@ not textures).
   its pixels (transparent); **Cut**, **Copy** and **Paste** work on it too.
 ## 8. Sidebar (N)
 
-A panel on the right side of the 3D view, with seven vertical tabs. The **▸** button under the
+A panel on the right side of the 3D view, with eight vertical tabs. The **▸** button under the
 tabs collapses it into a thin handle (**◂** opens it again), so the navigation gizmo moves back to
 the edge of the view. The panel stops above the timeline and never covers it.
 
@@ -341,6 +341,7 @@ the edge of the view. The panel stops above the timeline and never covers it.
   metallic, roughness, normal map), **Emission** and **Settings** (blend
   mode, alpha clip threshold, backface culling, unlit, texture filter, extension) and **Art
   Timeline** (art frame, keys).
+- **Effects**: the camera effects of the camera that renders (see Cameras and rendering).
 
 Dragging a number changes it; a click asks for the number; choices open menus, and their ◂ ▸
 arrows step through the options. The buttons and fields follow the interface scale.
@@ -476,6 +477,20 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   usual sizes of the market, by group: retro (160x144, 256x224, 320x240), PC (VGA to 3440x1440
   ultrawide), TV / video (720p, 1080p, 1440p, 4K), phone / tablet (portrait 720x1280 to
   1080x2400, tablet 2048x1536) and social (1080x1080, 1080x1350), or the sprite's size.
+- **Camera effects** (the **Effects** tab of the sidebar): a PS1 / N64 look and palettes on the
+  picture of a camera. Each camera has its own effects, saved with the file and undone with Ctrl+Z.
+  They change Render Image / Animation / Keyframes / Turntable, the Camera Preview and the
+  `render` command; the 3D view stays as it is.
+  - **Presets**: PS1, PS1 Hi-Res, N64, Game Boy and CRT. Changing a value makes it Custom.
+  - **Screen**: pixel size (the picture drawn smaller and made bigger in square pixels), color
+    bits with the PS1 4x4 dither or a 2x2 dither, saturation, tint (from the foreground color)
+    and scanlines.
+  - **Geometry**: vertex snap (the model jumps on a pixel grid), affine textures (they warp),
+    the N64 three-point texture filter, texture bits and a draw distance.
+  - **Fog**: a linear fog from Fog Start to Fog End, in a color from the foreground.
+  - **Palette**: each pixel takes the nearest color of a palette, or the palette's tones from dark
+    to light (2 to 8 tones, as on a Game Boy). The palettes are those of the program and of the
+    user, or the sprite's.
 - **View > Duplicate View** opens a second 3D view of the same model, with the same camera
   view; both follow every edit.
 - **Rendering** into a new sprite: the current frame or only the keyed frames. **Render Animation**

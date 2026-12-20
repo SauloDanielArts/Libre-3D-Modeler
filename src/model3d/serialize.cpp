@@ -8,6 +8,7 @@
 #include "model3d/serialize.h"
 
 #include "model3d/anim.h"
+#include "model3d/camera_fx.h"
 
 #include <algorithm>
 #include <clocale>
@@ -188,6 +189,17 @@ std::string serialize(const Mesh& m)
                   oneLine(c.name));
     if (c.roll != 0) out.push_back("cx " + F(c.roll));
     if (c.flags & kObjFlagBits) out.push_back("cf " + str(c.flags & kObjFlagBits));
+    if (!sameFx(c.fx, CameraFx())) {
+      // ce on pixel snap affine threePoint texBits drawDist fog fogColor fogStart fogEnd
+      //    saturation tint colorBits dither scanlines palMode tones [palette]
+      const CameraFx& x = c.fx;
+      out.push_back("ce " + str(x.on) + " " + str(x.pixel) + " " + F(x.snap) + " " + F(x.affine) + " " +
+                    str(x.threePoint) + " " + str(x.texBits) + " " + F(x.drawDist) + " " + str(x.fog) + " " +
+                    std::to_string(x.fogColor) + " " + F(x.fogStart) + " " + F(x.fogEnd) + " " + F(x.saturation) +
+                    " " + std::to_string(x.tint) + " " + str(x.colorBits) + " " + str(x.dither) + " " +
+                    F(x.scanlines) + " " + str(x.palMode) + " " + str(x.tones) +
+                    (x.palette.empty() ? std::string() : " " + oneLine(x.palette)));
+    }
     for (const CameraKey& k : c.keys)
       out.push_back("ck " + str(k.frame) + " " + F(k.yaw) + " " + F(k.pitch) + " " + F(k.roll) + " " +
                     F(k.dist) + " " + F(k.lens) + " " + F(k.shiftX) + " " + F(k.shiftY) + " " +
@@ -280,6 +292,36 @@ bool deserialize(const std::string& text, Mesh& out)
     }
     else if (tag == "cf" && nn >= 1 && !m.cameras.empty()) {
       if (toInteger(nums[0], ia) && ia > 0) m.cameras.back().flags = ia & (kHidden | kNoRender | kNoSelect);
+    }
+    else if (tag == "ce" && nn >= 18 && !m.cameras.empty()) {
+      CameraFx& x = m.cameras.back().fx;
+      auto whole = [&](int k, int lo, int hi) {
+        return std::isfinite(nums[k]) ? std::max(lo, std::min(hi, int(std::lround(nums[k])))) : lo;
+      };
+      auto real = [&](int k, double lo, double hi) { return std::isfinite(nums[k]) ? std::max(lo, std::min(hi, nums[k])) : lo; };
+      auto color = [&](int k) {
+        return std::isfinite(nums[k]) && nums[k] >= 0 && nums[k] <= 4294967295.0 ? uint32_t(nums[k]) : 0xff000000u;
+      };
+      x.on = nums[0] == 1;
+      x.pixel = whole(1, 1, 16);
+      x.snap = real(2, 0, 16);
+      x.affine = real(3, 0, 1);
+      x.threePoint = nums[4] == 1;
+      x.texBits = whole(5, 1, 8);
+      x.drawDist = real(6, 0, 100000);
+      x.fog = nums[7] == 1;
+      x.fogColor = color(8);
+      x.fogStart = real(9, 0, 100000);
+      x.fogEnd = real(10, 0, 100000);
+      x.saturation = real(11, 0, 2);
+      x.tint = color(12);
+      x.colorBits = whole(13, 1, 8);
+      x.dither = whole(14, 0, 2);
+      x.scanlines = real(15, 0, 1);
+      x.palMode = whole(16, 0, 2);
+      x.tones = whole(17, 2, 8);
+      std::string pal;
+      if (restAfterWords(line, 19, pal)) x.palette = pal;
     }
     else if (tag == "ck" && nn >= 11 && !m.cameras.empty()) {
       CameraKey k;

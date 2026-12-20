@@ -96,6 +96,12 @@ struct RenderOptions {
   bool faceOrientation = false;          // fronts blue, backs red (the backs are drawn too)
   // the base color texture of each material (index = Face::mat - 1); no data: its color alone
   std::vector<Texture> matTex;
+  // camera effects (camera_fx.h); the defaults change nothing
+  double snap = 0;                       // vertices on a grid of this many pixels
+  double affine = 0;                     // 0 perspective-correct textures, 1 affine
+  bool threePoint = false;               // three-point texture filter (N64)
+  int texBits = 8;                       // bits a channel the texels keep
+  double drawDist = 0;                   // faces with a vertex farther than this are not drawn (0: all)
 };
 
 void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Texture* tex,

@@ -63,6 +63,29 @@ const std::map<std::string, std::string>& sideHelp()
     {"tab:rig", "Armature and bones: display, IK, parenting\nand weights."},
     {"tab:face", "PS1/N64 expressions: faces whose texture\nchanges by frame (eyes, mouths)."},
     {"tab:mat", "Materials: their faces, color, texture layers,\nalpha, emission and settings for game engines."},
+    {"tab:fx", "Camera effects: a PS1 / N64 look and palettes\non the picture of the active camera."},
+    {"fx.camera", "The camera the effects belong to: the active one.\nEach camera has its own effects."},
+    {"fx.on", "Turns the effects of this camera on or off.\nThey change Render, the Camera Preview\nand the render command. Not the 3D view."},
+    {"fx.preset", "A whole look at once. Changing a value\nafter it makes it Custom."},
+    {"fx.pixel", "Size of a picture pixel in output pixels:\nthe picture is drawn smaller and made bigger\nin square pixels. 1: off."},
+    {"fx.colorBits", "Bits a color channel keeps: 5 is the PS1's\n15-bit color. 8: off."},
+    {"fx.dither", "Mixes the color steps with a fixed pattern:\nthe PS1's 4x4 or a 2x2 one."},
+    {"fx.saturation", "0 is gray, 1 the colors as they are, 2 stronger."},
+    {"fx.tintFg", "Multiplies the picture by the foreground color."},
+    {"fx.tintReset", "No tint (white)."},
+    {"fx.scanlines", "How dark the gaps between the lines are,\nas on a CRT. 0: off."},
+    {"fx.snap", "Vertices on a grid of this many pixels:\nthe model jumps as on the PS1. 0: off."},
+    {"fx.affine", "Textures without the perspective correction:\nthey warp as on the PS1. 0: correct, 1: affine."},
+    {"fx.filter", "Nearest texel (pixel art) or the N64's\nthree-point filter (soft)."},
+    {"fx.texBits", "Bits a color channel of the textures keeps:\n5 is the PS1's. 8: off."},
+    {"fx.drawDist", "Faces farther than this are not drawn\nand appear as the camera comes near. 0: off."},
+    {"fx.fog", "Mixes the far parts with the fog color,\nfrom Fog Start to Fog End."},
+    {"fx.fogFg", "The fog color: the foreground color."},
+    {"fx.fogStart", "Distance from the camera where the fog starts."},
+    {"fx.fogEnd", "Distance from the camera where the fog is full."},
+    {"fx.palMode", "Nearest Color: each pixel takes the nearest\ncolor of the palette. Tones by Brightness:\nthe palette's tones from dark to light (Game Boy)."},
+    {"fx.palette", "The palette of the Palette mode."},
+    {"fx.tones", "How many tones Tones by Brightness uses (2 to 8)."},
     // Material
     {"mat.new", "A new material, given at once to the selected\nfaces (or objects) that have none."},
     {"mat.dup", "A copy of the active material."},
@@ -316,6 +339,7 @@ void Editor::sideBeginEdit()
   m_sideAxesSnap = m_mesh.objAxes;
   m_sideObjSnap = m_mesh.anim.objs;
   m_sideLabel.clear();
+  m_sideNoKey = false;
 }
 
 void Editor::sideEndEdit()
@@ -323,7 +347,11 @@ void Editor::sideEndEdit()
   if (!m_sideEditing) return;
   m_sideEditing = false;
   m_sideSnap.clear();
+  const bool was = m_keyingNow;
+  if (m_sideNoKey) m_keyingNow = true;
   if (!m_sideLabel.empty()) changed(m_sideLabel);
+  m_keyingNow = was;
+  m_sideNoKey = false;
   m_sideLabel.clear();
 }
 
@@ -356,6 +384,7 @@ double Editor::sideValue(const std::string& id, int i) const
   if (id.rfind("cam.", 0) == 0) return cameraSideValue(id.substr(4), i);
   if (id.rfind("mat.", 0) == 0) return materialSideValue(id.substr(4), i);
   if (id.rfind("pd.", 0) == 0) return densitySideValue(id.substr(3));
+  if (id.rfind("fx.", 0) == 0) return fxSideValue(id.substr(3));
   const int k = i >= 0 && i < 3 ? kAx[i] : 0;
   if (id == "loc") {
     const auto c = sideCenter(sideVerts());
@@ -404,6 +433,10 @@ void Editor::sideSet(const std::string& id, int i, double x)
   }
   if (id.rfind("pd.", 0) == 0) {
     densitySideSet(id.substr(3), x);
+    return;
+  }
+  if (id.rfind("fx.", 0) == 0) {
+    fxSideSet(id.substr(3), x);
     return;
   }
   const int k = i >= 0 && i < 3 ? kAx[i] : 0;
@@ -573,8 +606,9 @@ std::vector<SideItem> Editor::sideItems() const
 
   // the tabs, one under the other in the strip at the right, and the button that folds it
   const char* const tabs[][2] = {{"item", "Item"}, {"tool", "Tool"}, {"view", "View"},
-                                 {"anim", "Anim"}, {"rig", "Rig"}, {"face", "Face"}, {"mat", "Material"}};
-  const int nTabs = 7;
+                                 {"anim", "Anim"}, {"rig", "Rig"}, {"face", "Face"}, {"mat", "Material"},
+                                 {"fx", "Effects"}};
+  const int nTabs = 8;
   for (int t = 0; t < nTabs; ++t) {
     SideItem it;
     it.kind = SideItem::Tab;
@@ -691,6 +725,11 @@ std::vector<SideItem> Editor::sideItems() const
   else if (sideTab == "mat") {
     const size_t first = rows.size();
     materialSideRows(rows);
+    for (size_t i = first; i < rows.size(); ++i) rows[i].h = rows[i].kind == SideItem::Head ? ui(kHeadH) : ui(kRowH);
+  }
+  else if (sideTab == "fx") {
+    const size_t first = rows.size();
+    fxSideRows(rows);
     for (size_t i = first; i < rows.size(); ++i) rows[i].h = rows[i].kind == SideItem::Head ? ui(kHeadH) : ui(kRowH);
   }
   else if (sideTab == "anim" || sideTab == "rig" || sideTab == "face") {

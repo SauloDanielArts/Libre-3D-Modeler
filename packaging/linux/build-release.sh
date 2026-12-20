@@ -8,6 +8,8 @@
 # this repository. Without a version: the date. JOBS=n sets the parallel jobs (default 2).
 # The packages it needs: docs/AMBIENTE-DE-DESENVOLVIMENTO.md, section 3.
 set -e
+# in WSL: no Windows folders in PATH (CMake would take their headers, e.g. from MSYS2)
+PATH="$(printf %s "$PATH" | tr ':' '\n' | grep -v '^/mnt/' | paste -sd: -)"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 VERSION="$1"
 JOBS="${JOBS:-2}"

@@ -178,7 +178,7 @@ A visão 3D abre numa aba ao lado do editor do sprite.
   faces em volta de cada canto, nos mesmos 16 níveis do sombreamento plano. O Auto Smooth mantém
   duras as quinas mais fechadas que o seu ângulo (30° por padrão, ajustado na aba Modifiers). As
   normais suaves vão para as exportações glTF, GLB, FBX, OBJ, DAE e PLY. Salvo com o modelo.
-- **Modificadores** (aba **Modifiers**, ou **Object > Add Mirror / Subdivision Modifier**): o
+- **Modificadores** (aba **Modifiers**, ou **Object > Add Mirror / Subdivision / Boolean Modifier**): o
   modelo guarda as faces como são editadas, e a vista 3D, os renders e as exportações mostram o
   resultado. Cada objeto tem a sua lista, aplicada em ordem; cada modificador pode aparecer ou não
   na vista e no render, subir ou descer, ser **aplicado** (o resultado vira as faces do modelo) ou
@@ -191,6 +191,11 @@ A visão 3D abre numa aba ao lado do editor do sprite.
   - **Subdivision Surface** (Catmull-Clark): arredonda o objeto criando faces, com um nível para a
     vista (0 a 4) e outro para renders e exportações (0 a 6). As UVs são cortadas em linha reta, e
     as texturas de pixel art não deformam; os pesos dos ossos e os materiais seguem as faces novas.
+  - **Boolean**: o objeto cortado por outro objeto (**Difference**), unido a ele (**Union**) ou só a
+    parte dentro dos dois (**Intersect**). O outro objeto (o operando) é escolhido na aba (por padrão,
+    outro objeto selecionado) e continua editável; **Hide Operand** o esconde na vista e no render.
+    As faces cortadas mantêm UVs, material e pesos dos ossos; as faces vindas do operando ficam com
+    o material dele. Os dois objetos precisam ser fechados. O corte gera mais faces, menores.
   - Os modificadores agem no modelo em repouso, e a pose (ossos) move o resultado. Cliques e
     pintura numa face criada pelos modificadores vão para a face de onde ela veio.
 
@@ -373,7 +378,7 @@ vista. O painel termina acima da linha do tempo e nunca a cobre.
   roughness, normal map), **Emission** e **Settings** (modo de
   mistura, limite do alpha clip, backface culling, unlit, filtro da textura, extensão).
 - **Effects**: os efeitos da câmera que renderiza (veja Câmeras e render).
-- **Modifiers**: os modificadores do objeto ativo (Mirror, Subdivision Surface) e o sombreamento
+- **Modifiers**: os modificadores do objeto ativo (Mirror, Subdivision Surface, Boolean) e o sombreamento
   dele (veja Modelagem).
 
 Arrastar um número muda o valor; um clique pede o número; as escolhas abrem menus, e as setas

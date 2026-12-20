@@ -172,7 +172,7 @@ The 3D view opens in a tab next to the sprite editor.
   faces around each corner, in the same 16 steps as the flat shading. Auto Smooth keeps the edges
   sharper than its angle (30° by default, set in the Modifiers tab). The smooth normals go into the
   glTF, GLB, FBX, OBJ, DAE and PLY exports. Saved with the model.
-- **Modifiers** (the **Modifiers** tab, or **Object > Add Mirror / Subdivision Modifier**): the
+- **Modifiers** (the **Modifiers** tab, or **Object > Add Mirror / Subdivision / Boolean Modifier**): the
   model keeps the faces as they are edited, and the 3D view, the renders and the exports show the
   result. Each object has its own list, applied in order; each modifier can be shown or hidden in
   the view and in renders, moved up or down, **Applied** (its result becomes the model's faces) or
@@ -185,6 +185,11 @@ The 3D view opens in a tab next to the sprite editor.
   - **Subdivision Surface** (Catmull-Clark): rounds the object with new faces, with one level for
     the view (0 to 4) and one for renders and exports (0 to 6). UVs are cut straight, so pixel-art
     textures do not bend; bone weights and materials go with the new faces.
+  - **Boolean**: the object cut by another object (**Difference**), joined to it (**Union**) or
+    only the part inside both (**Intersect**). The other object (the operand) is chosen in the tab
+    (by default another selected object) and stays editable; **Hide Operand** hides it in the view
+    and in renders. The cut faces keep their UVs, material and bone weights; the faces from the
+    operand take its material. Both objects must be closed. The cut makes more, smaller faces.
   - The modifiers work on the model at rest, and the pose (bones) moves the result. Clicks and
     painting on a face the modifiers made reach the face it comes from.
 
@@ -362,7 +367,7 @@ the edge of the view. The panel stops above the timeline and never covers it.
   mode, alpha clip threshold, backface culling, unlit, texture filter, extension) and **Art
   Timeline** (art frame, keys).
 - **Effects**: the camera effects of the camera that renders (see Cameras and rendering).
-- **Modifiers**: the modifiers of the active object (Mirror, Subdivision Surface) and its shading
+- **Modifiers**: the modifiers of the active object (Mirror, Subdivision Surface, Boolean) and its shading
   (see Modeling).
 
 Dragging a number changes it; a click asks for the number; choices open menus, and their ◂ ▸

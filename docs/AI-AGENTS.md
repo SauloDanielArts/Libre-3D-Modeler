@@ -79,7 +79,8 @@ sets a number, `run side:fx.on` turns them on or off. `render` shows the result;
 does not (the 3D view has no effects).
 
 Modifiers and shading of the active object are in the `mod` tab: `run modadd:1` adds a Mirror,
-`run modadd:2` a Subdivision Surface; `side mod` lists their fields, numbered by their place in the
+`run modadd:2` a Subdivision Surface, `run modadd:3` a Boolean (`run modset:op.0=1` for Union,
+`run modset:operand.0=<object id>`); `side mod` lists their fields, numbered by their place in the
 list (`set mod.levels.0 -1 2`, `run side:mod.bisect0.0`, `run side:mod.apply.0`);
 `run side:mod.smooth`, `side:mod.autoSmooth` and `side:mod.flat` set the shading. `screenshot`,
 `render` and `export` show the result.

@@ -32,6 +32,7 @@ add_library(model3d-lib
   editor_fx.cpp
   camera_fx.cpp
   modifiers.cpp
+  csg.cpp
   editor_mod.cpp
   editor_tools.cpp
   camera.cpp

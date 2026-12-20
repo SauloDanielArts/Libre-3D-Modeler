@@ -1,4 +1,4 @@
-# Modificadores (Mirror, Subdivision Surface) e Shade Smooth — documento técnico
+# Modificadores (Mirror, Subdivision Surface, Boolean) e Shade Smooth — documento técnico
 
 Estado: **implementado** (Shade Smooth, pilha de modificadores, Mirror com Bisect, Clipping e troca .L / .R, Subdivision Surface).
 
@@ -107,6 +107,15 @@ struct Mesh { /* ... */ std::map<int, std::vector<Modifier>> modifiers; };   // 
 **Sem Ctrl+1 / 2 / 3:** no programa, os números da linha de cima também viram a vista (Ctrl+1 = Back, Ctrl+3 = Left), então o atalho do Blender para a subdivisão não foi usado. O menu Object tem **Add Mirror Modifier** e **Add Subdivision Modifier**.
 
 ---
+
+### 3.4 Boolean
+
+- **Operações:** Difference, Union e Intersect, com outro objeto da cena (o operando, `Modifier::operand`).
+- **Algoritmo:** CSG com árvores BSP (`src/model3d/csg.cpp`): os polígonos de cada sólido são cortados pelos planos do outro, e ficam as partes de fora ou de dentro. Uma face côncava entra como os seus triângulos. As partes saem convexas.
+- **Resultado:** as faces do objeto são refeitas; os cantos no mesmo lugar dividem um vértice. As UVs e os pesos são interpolados no corte. Cada face nova copia os dados da face de origem (do objeto ou do operando) e aponta para ela em `source`.
+- **Hide Operand:** liga o olho e a câmera do Outliner (kHidden, kNoRender) do operando.
+- **Limites:** os dois objetos precisam ser fechados. O operando entra como está no modelo, sem a pose separada. O corte cria faces pequenas e T-junctions; **Apply**, Dissolve e Merge limpam depois.
+- **Arquivo:** a linha `md` ganha `op operand` no fim (versões antigas ignoram o tipo 3).
 
 ## 4. Shade Smooth
 

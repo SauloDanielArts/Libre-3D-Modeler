@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 
 namespace model3d {
 
@@ -38,6 +39,16 @@ bool splitIndex(const std::string& id, std::string& key, int& index)
 }
 
 const char* const kAxisNames[] = {"X", "Y", "Z"};
+const char* const kOpNames[] = {"Difference", "Union", "Intersect"};
+
+// the objects of the model, by id
+std::vector<int> objectIds(const Mesh& m)
+{
+  std::set<int> ids;
+  for (const Face& f : m.faces)
+    if (f.obj) ids.insert(f.obj);
+  return std::vector<int>(ids.begin(), ids.end());
+}
 
 } // anonymous namespace
 
@@ -105,6 +116,15 @@ void Editor::modSideRows(std::vector<SideItem>& rows) const
       const Vec3 o = objectOrigin(model(), obj);
       add(SideItem::Info, "", "Center", num(o[0], 2) + ", " + num(o[2], 2) + ", " + num(o[1], 2));
       add(SideItem::Button, "center" + s, "Center to 3D Cursor");
+    }
+    else if (md.kind == kModBoolean) {
+      add(SideItem::Choice, "op" + s, "Operation", kOpNames[std::max(0, std::min(2, md.op))]);
+      const std::vector<int> ids = objectIds(model());
+      const bool there = md.operand && std::find(ids.begin(), ids.end(), md.operand) != ids.end();
+      add(SideItem::Choice, "operand" + s, "Object", there ? objName(md.operand) : "(none)");
+      if (there)
+        add(SideItem::Button, "hideOperand" + s,
+            objFlag(model(), md.operand, kHidden) ? "Show Operand" : "Hide Operand");
     }
     else {
       add(SideItem::Number, "levels" + s, "Levels Viewport", std::to_string(md.levels));
@@ -183,14 +203,31 @@ void Editor::modSideSet(const std::string& id, double v)
 std::vector<MenuEntry> Editor::modMenu(const std::string& menu) const
 {
   std::vector<MenuEntry> list;
+  auto add = [&](const std::string& id, const std::string& text, bool checked) {
+    MenuEntry e;
+    e.id = id;
+    e.text = text;
+    e.checked = checked;
+    list.push_back(e);
+  };
   if (menu == "add") {
-    for (int k : {kModMirror, kModSubdiv}) {
-      MenuEntry e;
-      e.id = "modadd:" + std::to_string(k);
-      e.text = k == kModMirror ? "Mirror" : "Subdivision Surface";
-      list.push_back(e);
-    }
+    add("modadd:" + std::to_string(kModMirror), "Mirror", false);
+    add("modadd:" + std::to_string(kModSubdiv), "Subdivision Surface", false);
+    add("modadd:" + std::to_string(kModBoolean), "Boolean", false);
+    return list;
   }
+  std::string k;
+  int i = 0;
+  const int obj = modObject();
+  auto it = model().modifiers.find(obj);
+  if (!splitIndex(menu, k, i) || it == model().modifiers.end() || i < 0 || i >= int(it->second.size())) return list;
+  const Modifier& md = it->second[size_t(i)];
+  const std::string pre = "modset:" + k + "." + std::to_string(i) + "=";
+  if (k == "op")
+    for (int o = 0; o < 3; ++o) add(pre + std::to_string(o), kOpNames[o], md.op == o);
+  else if (k == "operand")
+    for (int id : objectIds(model()))
+      if (id != obj) add(pre + std::to_string(id), objName(id), md.operand == id);
   return list;
 }
 
@@ -225,6 +262,13 @@ bool Editor::addModifier(int kind, int levels)
     }
     // the Mirror goes through the object's origin: one at the world's origin when it has none
     if (kind == kModMirror && !m.anim.objs.count(o)) m.anim.objs[o].origin = Vec3{{0, 0, 0}};
+    // the Boolean cuts with another selected object, else with the first other one
+    if (kind == kModBoolean) {
+      for (int s : m_selObj)
+        if (s != o && !md.operand) md.operand = s;
+      for (int id : objectIds(m))
+        if (id != o && !md.operand) md.operand = id;
+    }
     m.modifiers[o].push_back(md);
   }, std::string("Add ") + modifierName(kind));
   say(std::string("Added ") + modifierName(kind) + " to " + objName(obj));
@@ -234,6 +278,22 @@ bool Editor::addModifier(int kind, int levels)
 bool Editor::modAction(const std::string& id)
 {
   if (id.rfind("modadd:", 0) == 0) return addModifier(std::atoi(id.c_str() + 7));
+  if (id.rfind("modset:", 0) == 0) {
+    // modset:<key>.<index>=<value> (the menus of a Boolean)
+    const std::string kv = id.substr(7);
+    const size_t eq = kv.find('=');
+    std::string k;
+    int i = 0;
+    if (eq == std::string::npos || !splitIndex(kv.substr(0, eq), k, i)) return false;
+    const int v = std::atoi(kv.c_str() + eq + 1);
+    editModifiers([&](Mesh& m, int o) {
+      auto it = m.modifiers.find(o);
+      if (it == m.modifiers.end() || i < 0 || i >= int(it->second.size())) return;
+      if (k == "op") it->second[size_t(i)].op = std::max(0, std::min(2, v));
+      else if (k == "operand" && v != o) it->second[size_t(i)].operand = std::max(0, v);
+    }, "Boolean");
+    return true;
+  }
   if (id.rfind("side:mod.", 0) != 0) return false;
   const std::string rest = id.substr(9);
   if (rest == "smooth" || rest == "autoSmooth" || rest == "flat") {
@@ -266,6 +326,16 @@ bool Editor::modAction(const std::string& id)
     m_dirty = true;
     say("Applied " + name);
     changed("Apply " + name);
+    return true;
+  }
+  if (k == "hideOperand") {
+    const int op = it->second[size_t(i)].operand;
+    if (!op) return true;
+    const bool hide = !objFlag(model(), op, kHidden);
+    editModifiers([&](Mesh& m, int) {
+      setObjFlag(m, op, kHidden, hide);
+      setObjFlag(m, op, kNoRender, hide);
+    }, hide ? "Hide Operand" : "Show Operand");
     return true;
   }
   if (k == "center") {

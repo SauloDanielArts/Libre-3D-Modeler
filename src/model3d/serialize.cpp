@@ -142,6 +142,7 @@ std::string serialize(const Mesh& m)
     if (it != m.autoSmooth.end()) out.push_back("os " + str(id) + " " + F(it->second));
   }
   // md obj kind viewport render axis*3 bisect*3 flip*3 merge mergeDist clipping mirrorBones levels renderLevels
+  //    op operand
   for (const auto& kv : m.modifiers)
     for (const Modifier& md : kv.second) {
       if (!ids.count(kv.first)) break;
@@ -149,7 +150,8 @@ std::string serialize(const Mesh& m)
       for (const auto* a : {&md.axis, &md.bisect, &md.flip})
         for (bool b : *a) s += b ? " 1" : " 0";
       out.push_back(s + " " + str(md.merge) + " " + F(md.mergeDist) + " " + str(md.clipping) + " " +
-                    str(md.mirrorBones) + " " + str(md.levels) + " " + str(md.renderLevels));
+                    str(md.mirrorBones) + " " + str(md.levels) + " " + str(md.renderLevels) + " " + str(md.op) +
+                    " " + str(md.operand));
     }
   for (const Material& mt : m.materials) {
     const int flags = (mt.backfaceCulling ? 1 : 0) | (mt.unlit ? 2 : 0) | (mt.linear ? 4 : 0) |
@@ -285,7 +287,7 @@ bool deserialize(const std::string& text, Mesh& out)
     else if (tag == "md" && nn >= 19) {
       Modifier md;
       int id = 0, k = 0;
-      if (!toInteger(nums[0], id) || id <= 0 || !toInteger(nums[1], k) || (k != kModMirror && k != kModSubdiv)) continue;
+      if (!toInteger(nums[0], id) || id <= 0 || !toInteger(nums[1], k) || (k != kModMirror && k != kModSubdiv && k != kModBoolean)) continue;
       md.kind = k;
       md.viewport = nums[2] != 0;
       md.render = nums[3] != 0;
@@ -300,6 +302,10 @@ bool deserialize(const std::string& text, Mesh& out)
       md.mirrorBones = nums[16] != 0;
       md.levels = int(std::max(0.0, std::min(4.0, nums[17])));
       md.renderLevels = int(std::max(0.0, std::min(6.0, nums[18])));
+      if (nn >= 21) {
+        md.op = int(std::max(0.0, std::min(2.0, nums[19])));
+        if (!toInteger(nums[20], md.operand) || md.operand < 0) md.operand = 0;
+      }
       m.modifiers[id].push_back(md);
     }
     else if (tag == "os" && nn >= 2) {

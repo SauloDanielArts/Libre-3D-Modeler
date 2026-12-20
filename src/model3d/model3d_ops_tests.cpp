@@ -759,6 +759,56 @@ TEST(Model3dOps, Modifiers)
   EXPECT_EQ(kModSubdiv, back.modifiers[1][1].kind);
 }
 
+TEST(Model3dOps, BooleanModifier)
+{
+  // a cube of side 2 and a cube of side 1 on its corner (1, 1, 1)
+  Mesh m;
+  Primitive kind;
+  ASSERT_TRUE(primitiveFromName("Cube", kind));
+  addPrimitive(m, kind, 2);
+  for (Face& f : m.faces) f.obj = 1;
+  const std::size_t nv = m.verts.size();
+  for (int fi : addPrimitive(m, kind, 1)) m.faces[size_t(fi)].obj = 2;
+  for (std::size_t i = nv; i < m.verts.size(); ++i)
+    for (double& x : m.verts[i].p) x += 1;
+  Modifier b;
+  b.kind = kModBoolean;
+  b.operand = 2;
+  m.modifiers[1].push_back(b);
+  auto bounds1 = [](const Mesh& r, Vec3& lo, Vec3& hi) {
+    std::set<int> vs;
+    for (const Face& f : r.faces)
+      if (f.obj == 1) vs.insert(f.v.begin(), f.v.end());
+    return bounds(r, lo, hi, &vs);
+  };
+  Vec3 lo, hi;
+  // Difference: the corner is cut away, the cube keeps its size
+  Mesh ev = evaluate(m, false);
+  ASSERT_TRUE(bounds1(ev, lo, hi));
+  EXPECT_NEAR(1, hi[0], 1e-9);
+  EXPECT_NEAR(-1, lo[0], 1e-9);
+  for (const Face& f : ev.faces)
+    if (f.obj == 1)
+      for (int vi : f.v) EXPECT_FALSE(ev.verts[size_t(vi)].p == (Vec3{{1, 1, 1}}));
+  // Union: it reaches the small cube's far corner
+  m.modifiers[1][0].op = kBoolUnion;
+  ev = evaluate(m, false);
+  ASSERT_TRUE(bounds1(ev, lo, hi));
+  EXPECT_NEAR(1.5, hi[0], 1e-9);
+  // Intersect: only the part in both
+  m.modifiers[1][0].op = kBoolIntersect;
+  ev = evaluate(m, false);
+  ASSERT_TRUE(bounds1(ev, lo, hi));
+  EXPECT_NEAR(0.5, lo[0], 1e-9);
+  EXPECT_NEAR(1, hi[0], 1e-9);
+  // kept in the file
+  Mesh back;
+  ASSERT_TRUE(deserialize(serialize(m), back));
+  EXPECT_EQ(kModBoolean, back.modifiers[1][0].kind);
+  EXPECT_EQ(kBoolIntersect, back.modifiers[1][0].op);
+  EXPECT_EQ(2, back.modifiers[1][0].operand);
+}
+
 TEST(Model3dOps, CollapseVertsGroups)
 {
   Mesh m;

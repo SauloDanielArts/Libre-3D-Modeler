@@ -7,6 +7,7 @@
 
 #include "model3d/modifiers.h"
 
+#include "model3d/csg.h"
 #include "model3d/orientation.h"
 #include "model3d/render.h"
 
@@ -260,13 +261,87 @@ void subdivideObject(Mesh& m, std::vector<int>& src, int obj)
   src = std::move(from);
 }
 
+// the object cut with (or joined to) the operand object; its faces are made again
+void booleanObject(Mesh& m, std::vector<int>& src, int obj, const Modifier& md)
+{
+  if (!md.operand || md.operand == obj) return;
+  std::vector<CsgPoly> a, b;
+  auto add = [&](int fi, std::vector<CsgPoly>& list) {
+    const Face& f = m.faces[size_t(fi)];
+    auto corner = [&](std::size_t k) {
+      CsgVert v;
+      v.p = m.verts[size_t(f.v[k])].p;
+      v.uv = uvAt(f, k);
+      v.w = m.verts[size_t(f.v[k])].weights;
+      return v;
+    };
+    // a convex face is one polygon, a concave one its triangles
+    const std::vector<std::array<int, 3>> tris = triangulate(m, f);
+    bool fan = tris.size() + 2 == f.v.size();
+    for (std::size_t k = 0; fan && k < tris.size(); ++k)
+      fan = tris[k][0] == 0 && tris[k][1] == int(k) + 1 && tris[k][2] == int(k) + 2;
+    if (fan) {
+      CsgPoly p;
+      for (std::size_t k = 0; k < f.v.size(); ++k) p.v.push_back(corner(k));
+      p.tag = fi;
+      list.push_back(std::move(p));
+    }
+    else
+      for (const auto& t : tris)
+        list.push_back(CsgPoly{{corner(size_t(t[0])), corner(size_t(t[1])), corner(size_t(t[2]))}, fi});
+  };
+  for (int fi = 0; fi < int(m.faces.size()); ++fi) {
+    const Face& f = m.faces[size_t(fi)];
+    if (f.v.size() < 3) continue;
+    if (f.obj == obj) add(fi, a);
+    else if (f.obj == md.operand) add(fi, b);
+  }
+  if (a.empty() || b.empty()) return;
+  const std::vector<CsgPoly> res = csg(a, b, md.op);
+  std::vector<Face> faces;
+  std::vector<int> from;
+  for (std::size_t fi = 0; fi < m.faces.size(); ++fi)
+    if (m.faces[fi].obj != obj) {
+      faces.push_back(m.faces[fi]);
+      from.push_back(src[fi]);
+    }
+  // the corners at one place share a vertex
+  std::map<std::array<long long, 3>, int> at;
+  for (const CsgPoly& p : res) {
+    Face g = m.faces[size_t(p.tag)];
+    g.obj = obj;
+    g.v.clear();
+    g.uv.clear();
+    for (const CsgVert& c : p.v) {
+      const std::array<long long, 3> key{{std::llround(c.p[0] * 1e6), std::llround(c.p[1] * 1e6),
+                                          std::llround(c.p[2] * 1e6)}};
+      auto it = at.find(key);
+      if (it == at.end()) {
+        Vertex v;
+        v.p = c.p;
+        v.weights = c.w;
+        it = at.emplace(key, int(m.verts.size())).first;
+        m.verts.push_back(v);
+      }
+      if (!g.v.empty() && (g.v.back() == it->second || (g.v.size() > 1 && g.v.front() == it->second))) continue;
+      g.v.push_back(it->second);
+      g.uv.push_back(c.uv);
+    }
+    if (g.v.size() < 3) continue;
+    faces.push_back(g);
+    from.push_back(src[size_t(p.tag)]);
+  }
+  m.faces = std::move(faces);
+  src = std::move(from);
+}
+
 bool used(const Modifier& md, bool render) { return render ? md.render : md.viewport; }
 
 } // anonymous namespace
 
 const char* modifierName(int kind)
 {
-  return kind == kModMirror ? "Mirror" : kind == kModSubdiv ? "Subdivision" : "Modifier";
+  return kind == kModMirror ? "Mirror" : kind == kModSubdiv ? "Subdivision" : kind == kModBoolean ? "Boolean" : "Modifier";
 }
 
 bool hasModifiers(const Mesh& m, bool render)
@@ -340,6 +415,8 @@ Mesh evaluate(const Mesh& m, bool render, std::vector<int>* source)
           mirrorObject(out, src, obj, o, n, md, boneMap);
         }
       }
+      else if (md.kind == kModBoolean)
+        booleanObject(out, src, obj, md);
       else if (md.kind == kModSubdiv) {
         const int lv = std::max(0, std::min(6, render ? md.renderLevels : md.levels));
         for (int k = 0; k < lv; ++k) subdivideObject(out, src, obj);

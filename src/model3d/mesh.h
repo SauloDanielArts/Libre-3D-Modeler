@@ -233,7 +233,8 @@ struct Material {
 
 // A modifier of an object (modifiers.h): the model keeps the faces as they are edited,
 // and the view, the renders and the exports show the result
-enum ModifierKind { kModMirror = 1, kModSubdiv = 2 };
+enum ModifierKind { kModMirror = 1, kModSubdiv = 2, kModBoolean = 3 };
+enum BooleanOp { kBoolDifference = 0, kBoolUnion = 1, kBoolIntersect = 2 };
 
 struct Modifier {
   int kind = kModMirror;
@@ -250,6 +251,9 @@ struct Modifier {
   // Subdivision Surface (Catmull-Clark)
   int levels = 1;                             // in the 3D view
   int renderLevels = 2;                       // in renders and exports
+  // Boolean: the object cut with (or joined to) another closed object, the operand
+  int op = kBoolDifference;
+  int operand = 0;                            // object id, 0 = none
 };
 
 struct Mesh {

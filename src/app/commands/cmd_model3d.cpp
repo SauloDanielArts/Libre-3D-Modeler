@@ -718,7 +718,7 @@ protected:
     o.materials = materials;
     o.tw = sprite->width();
     o.th = sprite->height();
-    o.fps = 1000.0 / std::max(1, int(sprite->frameDuration(doc::frame_t(0))));
+    o.fps = std::max(1.0, double(std::lround(1000.0 / std::max(1, int(sprite->frameDuration(doc::frame_t(0)))))));
     std::vector<unsigned char> png;
     if (materials) {
       // the faces without a material: the default material, its fixed gray (a plain image

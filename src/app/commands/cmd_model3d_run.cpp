@@ -164,7 +164,7 @@ model3d::Editor& sessionEditor(Context* ctx, Document* doc, Session*& out)
     model3d::Editor& ed = *s.own;
     ed.resize(960, 540);
     ed.spriteFrames = std::max(1, int(doc->sprite()->totalFrames()));
-    ed.fps = std::max(1, int(1000 / std::max(1, int(doc->sprite()->frameDuration(doc::frame_t(0))))));
+    ed.fps = std::max(1, int(std::lround(1000.0 / std::max(1, int(doc->sprite()->frameDuration(doc::frame_t(0)))))));
     ed.layerNames = [doc] {
       std::vector<std::string> names;
       std::vector<doc::Layer*> layers;

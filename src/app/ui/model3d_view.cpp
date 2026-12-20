@@ -1038,7 +1038,9 @@ std::string Model3dView::renderAnimationVideo(const std::string& path, bool aske
   const int nf = std::max(1, m_ed.frameCount());   // every frame of the 3D timeline
   int ms = int(spr->frameDuration(doc::frame_t(0)));
   if (ms < 1) ms = 83;   // the new-model default (12 fps)
-  const int fpsNum = 1000, fpsDen = ms;
+  // the animation's own frame rate: a frame keeps it as whole milliseconds (24 fps: 42 ms),
+  // so the rate is the nearest whole number, not 1000 / ms
+  const int fpsNum = std::max(1, int(std::lround(1000.0 / ms))), fpsDen = 1;
   const std::string cam = m_ed.renderCameraName();
 
   int W = 0, H = 0;

@@ -40,7 +40,7 @@ libre3dmodeler --batch model.ase3d \
 |---|---|
 | `help` | The list of commands |
 | `new` | A new model (a cube); it becomes the active document |
-| `info` | The model: mode, frame, objects (name, faces, bounds, selected, hidden), selection counts, materials, cameras (target, number of keys), lights (type, location, power, shadow, keys), World, bones, actions |
+| `info` | The model: mode, frame, objects (name, faces, bounds, selected, hidden), selection counts, materials, cameras (target, number of keys), lights (type, location, power, shadow, keys), World, bones, actions, audio (sounds, tracks, clips) |
 | `actions [menu]` | Every button of the 3D view's bar and timeline, with its menus: the ids `run` takes, their shortcut, and if they are on or off now |
 | `run <id>...` | Runs actions by id, as the bar and the menus do: `add:Cube`, `editmode`, `selectall`, `extrude`, `inset`, `mirror`, `normout`... |
 | `number <id> <value>` | Sets a number button of the bar (the ones `actions` shows with `"number"`) |
@@ -59,6 +59,8 @@ libre3dmodeler --batch model.ase3d \
 | `import <file>` | Adds a model file to the scene (OBJ, glTF, GLB, FBX, DAE, STL, PLY) |
 | `export <file> [anim=0] [materials=0] [armature=0]` | Exports (glTF, GLB, FBX, DAE, OBJ, STL, PLY) |
 | `save [file]` | Saves the document (.ase3d), or a copy to file |
+| `sound <file>` | Imports a sound (WAV, OGG, MP3, FLAC, MIDI) into the bank and puts a clip at the current frame |
+| `exportaudio <file.wav>` | Writes the audio mix as a WAV |
 | `undo` / `redo` | The document's history: each change is one step, as in the program |
 
 Words with spaces go in quotes: `select "Old Chair"`.

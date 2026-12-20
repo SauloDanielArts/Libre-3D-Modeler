@@ -850,6 +850,8 @@ void Editor::commit(const std::string& label)
     c.label = label;
     c.newSprites = std::move(m_newSprites);
     m_newSprites.clear();
+    c.sounds = std::move(m_newSounds);
+    m_newSounds.clear();
     onCommit(c);
   }
 }
@@ -3166,6 +3168,10 @@ bool Editor::mouseMoveImpl(const MouseEvent& ev)
     lightDragTo(ev);
     return true;
   }
+  if (m_aud.on) {
+    audioDragTo(ev);
+    return true;
+  }
   if (m_cd.on) {
     cameraDragTo(ev);
     return true;
@@ -3212,6 +3218,10 @@ bool Editor::mouseUpImpl(const MouseEvent& ev)
   }
   if (m_ad.on) {
     if (!m_ad.grab) animDragEnd(false);
+    return true;
+  }
+  if (m_aud.on) {
+    audioDragEnd(false);
     return true;
   }
   if (m_cd.on) {
@@ -3263,8 +3273,15 @@ bool Editor::mouseUpImpl(const MouseEvent& ev)
 
 bool Editor::wheel(const MouseEvent& ev, double dx, double dy)
 {
+  // over the Audio panel the wheel scrolls its tracks (Shift: the frames)
+  if (overAudio(ev.x, ev.y) && dy != 0 && !ev.mods.shift && int(model().audio.tracks.size()) > kAudioRows) {
+    m_audioScroll = std::max(0, std::min(int(model().audio.tracks.size()) - kAudioRows, m_audioScroll + (dy > 0 ? 1 : -1)));
+    m_dirty = true;
+    return true;
+  }
   // over the timeline the wheel scrolls its frames
-  if (timelineShown && ev.y >= m_h - kFootH - ui(kTimelineH) && ev.y < m_h - kFootH && (dy != 0 || dx != 0)) {
+  if (timelineShown && ((ev.y >= m_h - kFootH - ui(kTimelineH) && ev.y < m_h - kFootH) || overAudio(ev.x, ev.y)) &&
+      (dy != 0 || dx != 0)) {
     int x0, x1, y0, first, shown;
     double fw;
     timelineGeom(x0, x1, y0, first, shown, fw);
@@ -3371,6 +3388,11 @@ bool Editor::keyDownImpl(const KeyEvent& ev)
     return true;
   }
 
+  if (m_aud.on) {
+    if (ev.key == "escape") audioDragEnd(true);
+    return true;
+  }
+  if (m_drag.type == DragType::None && !m_ad.on && !m_loop.active && !m_cd.on && audioKeyDown(ev)) return true;
   if (m_drag.type == DragType::None && !m_ad.on && !m_loop.active && !m_cd.on && lightKeyDown(ev)) return true;
   if (m_drag.type == DragType::None && !m_ad.on && !m_loop.active && cameraKeyDown(ev)) return true;
   if (m_drag.type == DragType::None && !m_cd.on && !m_loop.active && animKeyDown(ev)) return true;

@@ -14,6 +14,7 @@
 
 #include "model3d/anim.h"
 #include "model3d/light.h"
+#include "model3d/audio.h"
 #include "model3d/mesh.h"
 #include "model3d/tools.h"
 #include "model3d/ops.h"
@@ -212,6 +213,8 @@ public:
     // new materials' own texture sprites, made with the change (key -> "" for a new one
     // in the material's base color, or the key of the sprite it copies)
     std::map<std::string, std::string> newSprites;
+    // the sound files of the audio timeline made or removed with the change (key -> bytes, "" removed)
+    std::map<std::string, std::string> sounds;
   };
   std::function<void(const Commit&)> onCommit;
 
@@ -258,6 +261,7 @@ public:
   std::function<void(int)> onFrame;
   int spriteFrames = 1;                          // set by the host
   bool playing = false;                          // the host plays the frames while on
+  void togglePlay();                             // Play / Pause; playing turns Pose Mode on
   bool autoKey = false;
   // keyframes are captured only in Pose Mode: elsewhere an edit must not change the animation
   bool keyingOn() const { return autoKey && m_animMode == AnimMode::Pose; }
@@ -358,6 +362,23 @@ public:
   static constexpr int kTlFrameW = 11;  // a frame of the timeline (scaled)
   static constexpr int kTlTopH = 18; // the timeline's row of buttons
   int timelineH() const;                         // 0 when hidden (with the Graph Editor when shown)
+  // the Audio panel: the tracks of the audio timeline, above the timeline (editor_audio.cpp)
+  bool audioShown = false;
+  static constexpr int kAudioHeadH = 16, kTrackH = 26, kAudioRows = 6;
+  int audioH() const;                            // 0 when hidden
+  std::function<const std::string*(const std::string& key)> soundBytes;   // the document's sound files
+  std::function<void()> onImportSound;           // the host asks for a sound file, then calls importSound
+  std::function<void()> onExportAudio;           // the host asks where to write audioMix
+  bool importSound(const std::string& name, const std::string& bytes);
+  std::shared_ptr<const Pcm> soundPcm(const std::string& key) const;
+  PcmLookup pcmLookup() const;
+  bool hasAudio() const;                         // a clip is heard
+  std::vector<float> audioMix(double seconds) const;
+  int selectedClip() const { return m_selClip; }
+  void selectClip(int clip) { m_selClip = clip; }
+  bool splitClip(int clip, int frame);
+  void deleteClip(int clip);
+  std::vector<HeaderItem> audioItems() const;    // the buttons of the Audio panel
   // the Graph Editor: the curves of the active object / bone, above the timeline
   bool graphShown = false;
   std::array<bool, 9> graphChannels{{true, true, true, false, false, false, false, false, false}};
@@ -450,7 +471,7 @@ std::vector<int> renderKeyFrames() const;
   std::set<int> targetFaces() const;             // the faces of the selection
   bool dragging() const
   {
-    return m_drag.type != DragType::None || m_ad.on || m_cd.on || m_tool.kind != MeshTool::None;
+    return m_drag.type != DragType::None || m_ad.on || m_cd.on || m_aud.on || m_tool.kind != MeshTool::None;
   }
   MeshTool meshTool() const { return m_tool.kind; }
   bool startMeshTool(MeshTool kind, bool alt = false);   // alt: Bevel of vertices
@@ -805,6 +826,16 @@ private:
   void changed(const std::string& label = "3D Model Edit");
   void commit(const std::string& label);
   std::map<std::string, std::string> m_newSprites;   // made with the next commit (see Commit)
+  std::map<std::string, std::string> m_newSounds;    // made or removed with the next commit (see Commit)
+  mutable std::map<std::string, std::shared_ptr<const Pcm>> m_pcm;   // decoded sounds
+  int m_selClip = 0, m_selTrack = 0, m_selSound = 0;   // 1-based, 0 = none
+  int m_audioScroll = 0;                             // the first track shown
+  struct ClipDrag {
+    bool on = false, moved = false;
+    int kind = 0;                                    // 1 move, 2 the start, 3 the end
+    double x0 = 0, y0 = 0;
+    AudioClip orig;
+  } m_aud;
   void ensureRender();
   void updateSelectionForObjects();
   bool isEditable(int fi) const;
@@ -1119,6 +1150,29 @@ private:
   bool lightKeyDown(const KeyEvent& ev);
   void drawLights(Canvas& cv) const;
   void lightSideRows(std::vector<SideItem>& rows) const;
+  // the audio timeline (editor_audio.cpp)
+  std::string newSoundKey() const;
+  void addClipOf(int sound, bool commitNow);
+  void removeSound(int sound);
+  bool clipSelected() const;
+  void addTrack();
+  void removeTrack(int track);
+  void audioSideRows(std::vector<SideItem>& rows) const;
+  double audioSideValue(const std::string& id, int i) const;
+  void audioSideSet(const std::string& id, int i, double v);
+  std::string audioSideText(const std::string& id) const;
+  void audioSideSetText(const std::string& id, const std::string& text);
+  bool audioAction(const std::string& id);
+  std::vector<MenuEntry> audioMenu(const std::string& menu) const;
+  void audioGeom(int& y0, int& y1, int& rows, int& first) const;
+  bool overAudio(double x, double y) const;
+  double frameX(double f) const;
+  int clipAt(double x, double y, int& edge) const;
+  bool audioDown(const MouseEvent& ev);
+  void audioDragTo(const MouseEvent& ev);
+  void audioDragEnd(bool cancel);
+  bool audioKeyDown(const KeyEvent& ev);
+  void drawAudio(Canvas& cv) const;
   double lightSideValue(const std::string& id, int i) const;
   void lightSideSet(const std::string& id, int i, double v);
   bool lightAction(const std::string& id);

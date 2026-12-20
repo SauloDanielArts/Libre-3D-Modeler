@@ -41,7 +41,7 @@ libre3dmodeler --batch modelo.ase3d \
 |---|---|
 | `help` | A lista de comandos |
 | `new` | Um modelo novo (um cubo); vira o documento ativo |
-| `info` | O modelo: modo, quadro, objetos (nome, faces, limites, selecionado, oculto), contagem da seleção, materiais, câmeras (alvo, número de keys), luzes (tipo, posição, potência, sombra, keys), World, ossos, ações |
+| `info` | O modelo: modo, quadro, objetos (nome, faces, limites, selecionado, oculto), contagem da seleção, materiais, câmeras (alvo, número de keys), luzes (tipo, posição, potência, sombra, keys), World, ossos, ações, áudio (sons, faixas, clipes) |
 | `actions [menu]` | Todos os botões da barra e da timeline da visão 3D, com os menus: os ids que o `run` aceita, o atalho e se estão ligados agora |
 | `run <id>...` | Executa ações pelo id, como a barra e os menus: `add:Cube`, `editmode`, `selectall`, `extrude`, `inset`, `mirror`, `normout`... |
 | `number <id> <valor>` | Define um botão numérico da barra (os que o `actions` mostra com `"number"`) |
@@ -60,6 +60,8 @@ libre3dmodeler --batch modelo.ase3d \
 | `import <arquivo>` | Adiciona um modelo à cena (OBJ, glTF, GLB, FBX, DAE, STL, PLY) |
 | `export <arquivo> [anim=0] [materials=0] [armature=0]` | Exporta (glTF, GLB, FBX, DAE, OBJ, STL, PLY) |
 | `save [arquivo]` | Salva o documento (.ase3d), ou uma cópia no arquivo |
+| `sound <arquivo>` | Importa um som (WAV, OGG, MP3, FLAC, MIDI) para o banco e põe um clipe no quadro atual |
+| `exportaudio <arquivo.wav>` | Grava a mixagem de áudio em WAV |
 | `undo` / `redo` | O histórico do documento: cada mudança é um passo, como no programa |
 
 Palavras com espaço vão entre aspas: `select "Cadeira Velha"`.

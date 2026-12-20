@@ -136,7 +136,6 @@ void lensFx(const CameraFx& fx, std::vector<uint32_t>& img, std::vector<double>&
   const double hw = w / 2.0, hh = h / 2.0;
   const double diag = std::sqrt(hw * hw + hh * hh);
   const double k = std::max(0.0, std::min(1.0, fx.lensAmount));
-  const double rim = std::min(hw, hh);
   const double fishMax = std::max(0.02, k * 1.4);   // half the angle of view of the fisheye
   const double ca = std::max(0.0, std::min(8.0, fx.chroma)) / std::max(1.0, diag);
   const double vig = std::max(0.0, std::min(1.0, fx.vignette));
@@ -153,14 +152,8 @@ void lensFx(const CameraFx& fx, std::vector<uint32_t>& img, std::vector<double>&
       double s = 1;   // the source is at (u, v) * s
       if (fx.lens == 1) s = (1 + k * r * r) / (1 + k);
       else if (fx.lens == 2) s = 1 - 0.5 * k * r * r;
-      else if (fx.lens == 3) {
-        const double rf = d / std::max(1.0, rim);
-        if (rf > 1) {
-          img[size_t(y) * w + x] = 0;
-          continue;
-        }
-        s = d > 0 ? std::tan(rf * fishMax) / std::tan(fishMax) * diag / d : 0;
-      }
+      else if (fx.lens == 3)   // a full-frame fisheye: the corners stay the corners, nothing is cut
+        s = r > 0 ? std::tan(r * fishMax) / (std::tan(fishMax) * r) : fishMax / std::tan(fishMax);
       const double su = u * s, sv = v * s;
       size_t at = 0, atR = 0, atB = 0;
       const bool on = sample(su, sv, at);

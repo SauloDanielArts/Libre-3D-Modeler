@@ -4,7 +4,9 @@
 #include "model3d/video.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <tuple>
@@ -62,10 +64,25 @@ void patchSize(std::ofstream& f, std::streampos sizeAt, std::streampos dataStart
   f.seekp(end);
 }
 
+// the 16-bit samples of the audio heard during frame i (video frames at fpsNum/fpsDen)
+void audioOfFrame(const std::vector<float>& audio, int i, int fpsNum, int fpsDen, std::vector<int16_t>& out)
+{
+  const int64_t n = int64_t(audio.size() / 2);
+  auto at = [&](int k) { return std::min(n, int64_t(double(k) * 44100 * fpsDen / fpsNum + 0.5)); };
+  const int64_t a = at(i), b = at(i + 1);
+  out.resize(size_t(std::max<int64_t>(0, b - a)) * 2);
+  for (int64_t k = a; k < b; ++k)
+    for (int c = 0; c < 2; ++c) {
+      const float v = std::max(-1.0f, std::min(1.0f, audio[size_t(k * 2 + c)]));
+      out[size_t((k - a) * 2 + c)] = int16_t(std::lround(v * 32767));
+    }
+}
+
 } // namespace
 
 bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int frames,
-              const std::function<bool(int, std::vector<uint32_t>&)>& frameAt, std::string& error)
+              const std::function<bool(int, std::vector<uint32_t>&)>& frameAt, std::string& error,
+              const std::vector<float>* audio)
 {
   if (w < 1 || h < 1 || frames < 1 || fpsNum < 1 || fpsDen < 1) {
     error = "invalid video size or frame rate";
@@ -98,7 +115,9 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   put32(f, 0x10);                                                // dwFlags: HASINDEX
   put32(f, uint32_t(frames));                                    // dwTotalFrames
   put32(f, 0);                                                   // dwInitialFrames
-  put32(f, 1);                                                   // dwStreams
+  const bool sound = audio && !audio->empty();
+  const int64_t soundFrames = sound ? std::min(int64_t(audio->size() / 2), int64_t(double(frames) * 44100 * fpsDen / fpsNum + 0.5)) : 0;
+  put32(f, sound ? 2 : 1);                                       // dwStreams
   put32(f, frameBytes);                                          // dwSuggestedBufferSize
   put32(f, uint32_t(w));
   put32(f, uint32_t(h));
@@ -148,6 +167,42 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   patchSize(f, strfAt, strfAt + std::streamoff(4));
 
   patchSize(f, strlSizeAt, strlSizeAt + std::streamoff(4));
+  if (sound) {
+    // the audio stream: 16-bit PCM, stereo, 44100 Hz
+    fourcc(f, "LIST");
+    const std::streampos aSizeAt = f.tellp();
+    put32(f, 0);
+    fourcc(f, "strl");
+    const std::streampos ahAt = chunkHead(f, "strh");
+    fourcc(f, "auds");
+    put32(f, 0);
+    put32(f, 0);
+    put16(f, 0);
+    put16(f, 0);
+    put32(f, 0);
+    put32(f, 4);                                                 // dwScale: a block
+    put32(f, 44100 * 4);                                         // dwRate: bytes a second
+    put32(f, 0);
+    put32(f, uint32_t(soundFrames));                             // dwLength in blocks
+    put32(f, 44100 * 4);
+    put32(f, 0xFFFFFFFF);
+    put32(f, 4);                                                 // dwSampleSize
+    put16(f, 0);
+    put16(f, 0);
+    put16(f, 0);
+    put16(f, 0);
+    patchSize(f, ahAt, ahAt + std::streamoff(4));
+    const std::streampos afAt = chunkHead(f, "strf");            // WAVEFORMATEX
+    put16(f, 1);
+    put16(f, 2);
+    put32(f, 44100);
+    put32(f, 44100 * 4);
+    put16(f, 4);
+    put16(f, 16);
+    put16(f, 0);
+    patchSize(f, afAt, afAt + std::streamoff(4));
+    patchSize(f, aSizeAt, aSizeAt + std::streamoff(4));
+  }
   patchSize(f, hdrlSizeAt, hdrlSizeAt + std::streamoff(4));
 
   // ---- movie list ----
@@ -158,6 +213,8 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
   fourcc(f, "movi");
 
   std::vector<uint32_t> offsets;
+  std::vector<std::pair<uint32_t, uint32_t>> soundChunks;   // offset, size
+  std::vector<int16_t> pcm;
   const size_t rowSize = stride;
   std::vector<uint8_t> row(rowSize);
   std::vector<uint32_t> px;
@@ -181,6 +238,15 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
       }
       f.write(reinterpret_cast<const char*>(row.data()), stride);
     }
+    if (sound) {
+      audioOfFrame(*audio, i, fpsNum, fpsDen, pcm);
+      if (!pcm.empty()) {
+        soundChunks.push_back({uint32_t(f.tellp() - moviAt), uint32_t(pcm.size() * 2)});
+        fourcc(f, "01wb");
+        put32(f, uint32_t(pcm.size() * 2));
+        for (int16_t v : pcm) put16(f, uint16_t(v));
+      }
+    }
     if (!f) {
       error = "writing " + path + " failed";
       f.close();
@@ -197,6 +263,12 @@ bool writeAvi(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
     put32(f, 0x10);   // keyframe
     put32(f, off);
     put32(f, frameBytes);
+  }
+  for (const auto& sc : soundChunks) {
+    fourcc(f, "01wb");
+    put32(f, 0x10);
+    put32(f, sc.first);
+    put32(f, sc.second);
   }
   patchSize(f, idxAt, idxAt + std::streamoff(4));
 
@@ -400,7 +472,8 @@ void setBt709(IMFMediaType* t)
 } // namespace
 
 bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int frames,
-              const std::function<bool(int, std::vector<uint32_t>&)>& frameAt, std::string& error)
+              const std::function<bool(int, std::vector<uint32_t>&)>& frameAt, std::string& error,
+              const std::vector<float>* audio)
 {
   if (w < 1 || h < 1 || frames < 1 || fpsNum < 1 || fpsDen < 1) {
     error = "invalid video size or frame rate";
@@ -461,7 +534,33 @@ bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
     if (hr == MF_E_TOPO_CODEC_NOT_FOUND)
       return fail("Windows has no H.264 encoder (on N editions, install the Media Feature Pack)", hr);
     if (FAILED(hr)) return fail("the H.264 encoder refused the video format", hr);
+    // the sound: AAC from 16-bit PCM
+    const bool sound = audio && !audio->empty();
+    DWORD aStream = 0;
+    if (sound) {
+      ComPtr<IMFMediaType> aOut;
+      if (FAILED(hr = MFCreateMediaType(&aOut))) return fail("cannot create the audio type", hr);
+      aOut->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+      aOut->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_AAC);
+      aOut->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
+      aOut->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, 44100);
+      aOut->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, 2);
+      aOut->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 24000);   // 192 kbit/s
+      if (FAILED(hr = writer->AddStream(aOut.p, &aStream))) return fail("cannot add the AAC stream", hr);
+      ComPtr<IMFMediaType> aIn;
+      if (FAILED(hr = MFCreateMediaType(&aIn))) return fail("cannot create the audio type", hr);
+      aIn->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+      aIn->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
+      aIn->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
+      aIn->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, 44100);
+      aIn->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, 2);
+      aIn->SetUINT32(MF_MT_AUDIO_BLOCK_ALIGNMENT, 4);
+      aIn->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 44100 * 4);
+      if (FAILED(hr = writer->SetInputMediaType(aStream, aIn.p, nullptr))) return fail("the AAC encoder refused the sound", hr);
+    }
     if (FAILED(hr = writer->BeginWriting())) return fail("cannot start writing", hr);
+    std::vector<int16_t> pcm;
+    int64_t soundAt = 0;   // samples written
 
     // sample times in 100 ns units, computed from the frame index (no drift)
     auto timeOf = [&](int i) { return LONGLONG(10000000.0 * i * fpsDen / fpsNum + 0.5); };
@@ -486,6 +585,27 @@ bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
       sample->SetSampleDuration(timeOf(i + 1) - timeOf(i));
       if (FAILED(hr = writer->WriteSample(stream, sample.p)))
         return fail(("encoding frame " + std::to_string(i + 1) + " failed").c_str(), hr);
+      if (sound) {
+        audioOfFrame(*audio, i, fpsNum, fpsDen, pcm);
+        if (!pcm.empty()) {
+          const DWORD bytes = DWORD(pcm.size() * 2);
+          ComPtr<IMFMediaBuffer> ab;
+          if (FAILED(hr = MFCreateMemoryBuffer(bytes, &ab))) return fail("out of memory", hr);
+          BYTE* ad = nullptr;
+          if (FAILED(hr = ab->Lock(&ad, nullptr, nullptr))) return fail("cannot lock a sound buffer", hr);
+          std::memcpy(ad, pcm.data(), bytes);
+          ab->Unlock();
+          ab->SetCurrentLength(bytes);
+          ComPtr<IMFSample> as;
+          if (FAILED(hr = MFCreateSample(&as))) return fail("out of memory", hr);
+          as->AddBuffer(ab.p);
+          const int64_t n = int64_t(pcm.size() / 2);
+          as->SetSampleTime(LONGLONG(soundAt * 10000000 / 44100));
+          as->SetSampleDuration(LONGLONG((soundAt + n) * 10000000 / 44100 - soundAt * 10000000 / 44100));
+          soundAt += n;
+          if (FAILED(hr = writer->WriteSample(aStream, as.p))) return fail("encoding the sound failed", hr);
+        }
+      }
     }
     if (FAILED(hr = writer->Finalize())) return fail(("writing " + path + " failed").c_str(), hr);
     writer->Release();   // close the file before moving its boxes
@@ -507,10 +627,94 @@ namespace {
 constexpr int32_t kColorNv12 = 21;   // COLOR_FormatYUV420SemiPlanar
 constexpr int32_t kColorI420 = 19;   // COLOR_FormatYUV420Planar
 
+struct AacPacket {
+  std::vector<uint8_t> data;
+  AMediaCodecBufferInfo info;
+};
+
+// the first `samples` of the sound as AAC packets; returns their format (null: no sound)
+AMediaFormat* encodeAac(const std::vector<float>& audio, int64_t samples, std::vector<AacPacket>& out)
+{
+  AMediaCodec* c = AMediaCodec_createEncoderByType("audio/mp4a-latm");
+  if (!c) return nullptr;
+  AMediaFormat* f = AMediaFormat_new();
+  AMediaFormat_setString(f, AMEDIAFORMAT_KEY_MIME, "audio/mp4a-latm");
+  AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_SAMPLE_RATE, 44100);
+  AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_CHANNEL_COUNT, 2);
+  AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_BIT_RATE, 192000);
+  AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_AAC_PROFILE, 2);   // AAC LC
+  AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_MAX_INPUT_SIZE, 16384);
+  const bool started = AMediaCodec_configure(c, f, nullptr, nullptr, AMEDIACODEC_CONFIGURE_FLAG_ENCODE) == AMEDIA_OK &&
+                       AMediaCodec_start(c) == AMEDIA_OK;
+  AMediaFormat_delete(f);
+  if (!started) {
+    AMediaCodec_delete(c);
+    return nullptr;
+  }
+  AMediaFormat* fmt = nullptr;
+  auto timeOf = [](int64_t s) { return uint64_t(s * 1000000 / 44100); };
+  int64_t at = 0;
+  bool inputDone = false, done = false;
+  int idle = 0;
+  while (!done && idle < 1000) {
+    if (!inputDone) {
+      const ssize_t in = AMediaCodec_dequeueInputBuffer(c, 10000);
+      if (in >= 0) {
+        size_t cap = 0;
+        uint8_t* buf = AMediaCodec_getInputBuffer(c, size_t(in), &cap);
+        const int64_t n = buf ? std::min<int64_t>(int64_t(cap / 4), samples - at) : 0;
+        if (n <= 0) {
+          AMediaCodec_queueInputBuffer(c, size_t(in), 0, 0, timeOf(at), AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+          inputDone = true;
+        }
+        else {
+          int16_t* d = reinterpret_cast<int16_t*>(buf);
+          for (int64_t k = 0; k < n * 2; ++k)
+            d[k] = int16_t(std::lround(std::max(-1.0f, std::min(1.0f, audio[size_t(at * 2 + k)])) * 32767));
+          AMediaCodec_queueInputBuffer(c, size_t(in), 0, size_t(n * 4), timeOf(at), 0);
+          at += n;
+        }
+      }
+    }
+    AMediaCodecBufferInfo info;
+    const ssize_t o = AMediaCodec_dequeueOutputBuffer(c, &info, 10000);
+    if (o == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
+      if (fmt) AMediaFormat_delete(fmt);
+      fmt = AMediaCodec_getOutputFormat(c);
+      continue;
+    }
+    if (o < 0) {
+      if (inputDone) ++idle;
+      continue;
+    }
+    size_t size = 0;
+    uint8_t* d = AMediaCodec_getOutputBuffer(c, size_t(o), &size);
+    if (d && info.size > 0 && !(info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG)) {
+      AacPacket p;
+      p.data.assign(d + info.offset, d + info.offset + info.size);
+      p.info = info;
+      p.info.offset = 0;
+      p.info.flags = 0;
+      out.push_back(std::move(p));
+    }
+    AMediaCodec_releaseOutputBuffer(c, size_t(o), false);
+    if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) done = true;
+  }
+  AMediaCodec_stop(c);
+  AMediaCodec_delete(c);
+  if (!done || out.empty()) {
+    if (fmt) AMediaFormat_delete(fmt);
+    out.clear();
+    return nullptr;
+  }
+  return fmt;
+}
+
 } // namespace
 
 bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int frames,
-              const std::function<bool(int, std::vector<uint32_t>&)>& frameAt, std::string& error)
+              const std::function<bool(int, std::vector<uint32_t>&)>& frameAt, std::string& error,
+              const std::vector<float>* audio)
 {
   if (w < 1 || h < 1 || frames < 1 || fpsNum < 1 || fpsDen < 1) {
     error = "invalid video size or frame rate";
@@ -565,9 +769,19 @@ bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
     }
   }
 
+  // the sound, encoded before the frames: the muxer starts with both tracks
+  std::vector<AacPacket> aac;
+  AMediaFormat* aacFormat = nullptr;
+  if (audio && !audio->empty()) {
+    const int64_t n = std::min(int64_t(audio->size() / 2), int64_t(double(frames) * 44100 * fpsDen / fpsNum + 0.5));
+    aacFormat = encodeAac(*audio, n, aac);
+  }
+  ssize_t aacTrack = -1;
+
   const int fd = open(path.c_str(), O_CREAT | O_TRUNC | O_RDWR, 0644);
   AMediaMuxer* muxer = fd >= 0 ? AMediaMuxer_new(fd, AMEDIAMUXER_OUTPUT_FORMAT_MPEG_4) : nullptr;
   if (!muxer) {
+    if (aacFormat) AMediaFormat_delete(aacFormat);
     if (fd >= 0) close(fd);
     AMediaCodec_stop(codec);
     AMediaCodec_delete(codec);
@@ -586,11 +800,14 @@ bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
         AMediaFormat* of = AMediaCodec_getOutputFormat(codec);
         track = AMediaMuxer_addTrack(muxer, of);
         AMediaFormat_delete(of);
+        if (aacFormat) aacTrack = AMediaMuxer_addTrack(muxer, aacFormat);
         if (track < 0 || AMediaMuxer_start(muxer) != AMEDIA_OK) {
           error = "cannot start the MP4 file";
           return false;
         }
         muxing = true;
+        if (aacTrack >= 0)
+          for (const AacPacket& p : aac) AMediaMuxer_writeSampleData(muxer, size_t(aacTrack), p.data.data(), &p.info);
         continue;
       }
       if (idx == AMEDIACODEC_INFO_TRY_AGAIN_LATER) {
@@ -654,6 +871,7 @@ bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
 
   if (muxing) AMediaMuxer_stop(muxer);
   AMediaMuxer_delete(muxer);
+  if (aacFormat) AMediaFormat_delete(aacFormat);
   close(fd);
   AMediaCodec_stop(codec);
   AMediaCodec_delete(codec);
@@ -668,7 +886,7 @@ bool writeMp4(const std::string& path, int w, int h, int fpsNum, int fpsDen, int
 #else
 
 bool writeMp4(const std::string&, int, int, int, int, int, const std::function<bool(int, std::vector<uint32_t>&)>&,
-              std::string& error)
+              std::string& error, const std::vector<float>*)
 {
   error = "MP4 without ffmpeg needs Windows (Media Foundation) or Android (MediaCodec)";
   return false;

@@ -71,6 +71,7 @@
 #include "render/render.h"
 #include "script/engine_delegate.h"
 #include "she/display.h"
+#include "app/file_association.h"
 #include "she/error.h"
 #include "she/system.h"
 #include "ui/intern.h"
@@ -215,6 +216,9 @@ void App::initialize(const AppOptions& options)
       m_mainWindow->showDataRecovery(m_modules->recovery());
 
     m_mainWindow->openWindow();
+
+    // .ase3d files open with this program (for this user)
+    if (isGui()) register_ase3d_files();
 
     // Redraw the whole screen.
     ui::Manager::getDefault()->invalidate();

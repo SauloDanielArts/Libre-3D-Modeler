@@ -13,6 +13,7 @@
 #include "doc/documents_observer.h"
 #include "doc/image_ref.h"
 #include "doc/object_id.h"
+#include "app/ui/model3d_audio.h"
 #include "model3d/editor.h"
 #include "ui/timer.h"
 #include "ui/widget.h"
@@ -92,6 +93,9 @@ namespace app {
     void renderTo(const std::string& mode);
     // mp4 (Media Foundation or ffmpeg), avi or .ase; askedOverwrite: the file selector already asked
     std::string renderAnimationVideo(const std::string& path, bool askedOverwrite = false);
+    // the audio timeline: a sound file into the model; the mix to a WAV file (path "": ask)
+    void importSound(const std::string& path);
+    std::string exportAudio(const std::string& path);
     // the texture of the 3D view (the sprite at the current frame)
     model3d::Texture texture() const { return {m_tex.data(), m_texW, m_texH}; }
     void showMenu(const std::string& menu, const gfx::Point& screenPos);
@@ -212,6 +216,8 @@ namespace app {
     bool m_revert = false;           // a change was not saved: show the document again        // the model text the editor has
     int m_ticks = 0;
     int m_playMs = 0;                      // time on the current frame while playing
+    Model3dAudio m_audio;                  // the sound of the audio timeline
+    bool m_audioPlays = false, m_audioScrub = false;
     std::string m_hotButton;    // the bar button under the mouse
     struct PrimRow { std::string id; gfx::Rect rc, fieldRc; };
     std::vector<PrimRow> m_primRows;

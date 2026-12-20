@@ -20,7 +20,7 @@ if(UNIX AND NOT APPLE)
           DESTINATION share/metainfo)
 
   # GNOME Thumbnailer
-  install(FILES mime/aseprite.xml
+  install(FILES mime/aseprite.xml mime/libre3dmodeler.xml
           DESTINATION share/mime/packages)
   install(PROGRAMS libre3dmodeler-thumbnailer
           DESTINATION bin)

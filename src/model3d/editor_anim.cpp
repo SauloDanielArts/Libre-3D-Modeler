@@ -80,7 +80,7 @@ const char* const kPlanes[] = {"3D", "X (2D)", "Y (2D)", "Z (2D)"};
 
 int Editor::timelineH() const
 {
-  return timelineShown ? ui(kTimelineH) + (graphShown ? graphH() : 0) : 0;
+  return timelineShown ? ui(kTimelineH) + audioH() + (graphShown ? graphH() : 0) : 0;
 }
 
 int Editor::graphH() const
@@ -1590,8 +1590,9 @@ bool Editor::animMouseDown(const MouseEvent& ev)
     m_dirty = true;
     return true;
   }
+  if ((ev.button == Button::Left || ev.button == Button::Right) && overAudio(ev.x, ev.y)) return audioDown(ev);
   if (ev.button == Button::Left && timelineShown && graphShown && ev.y >= m_h - kFootH - timelineH() &&
-      ev.y < m_h - kFootH - ui(kTimelineH) && !sideContains(ev.x, ev.y))
+      ev.y < m_h - kFootH - ui(kTimelineH) - audioH() && !sideContains(ev.x, ev.y))
     return graphDown(ev);
   if (m_animMode == AnimMode::None || ev.button != Button::Left) return false;
   if (tool == ToolAction::Pan || tool == ToolAction::Zoom) return false;
@@ -1785,8 +1786,7 @@ bool Editor::animKeyDown(const KeyEvent& ev)
       }
   }
   if (k == " ") {
-    playing = !playing;
-    say(playing ? "Playing (Space stops)" : "Stopped");
+    togglePlay();
     return true;
   }
   if (k == "tab" && !ctrl) {
@@ -1888,6 +1888,15 @@ bool Editor::animKeyDown(const KeyEvent& ev)
 }
 
 // ===== the timeline =====
+
+void Editor::togglePlay()
+{
+  playing = !playing;
+  // the animation plays in Pose Mode, where the keys are
+  if (playing && m_animMode != AnimMode::Pose) setAnimMode(AnimMode::Pose);
+  say(playing ? "Playing (Space stops)" : "Stopped");
+  m_dirty = true;
+}
 
 void Editor::timelineGeom(int& x0, int& x1, int& y0, int& first, int& shown, double& fw) const
 {
@@ -1998,10 +2007,7 @@ std::vector<Editor::KeyChan> Editor::keyChannels() const
   auto list = owners();
   // a selected camera alone: only its keys (keyFramesShown), not those of every object
   if (list.empty() && ((m_selCam >= 1 && m_selCam <= int(r.cameras.size())) || lightSelected())) return out;
-  if (list.empty()) {
-    for (const auto& kv : r.anim.objs) list.push_back({false, kv.first});
-    for (int i = 1; i <= int(r.anim.bones.size()); ++i) list.push_back({true, i});
-  }
+  // nothing selected: no keys of objects or bones
   for (const auto& o : list) {
     if (o.first) {
       if (o.second < 1 || o.second > int(r.anim.bones.size())) continue;
@@ -2267,18 +2273,15 @@ void Editor::stepKeyOwners(std::set<int>& slots, std::set<int>& visObjs) const
   const Mesh& r = model();
   const int ns = int(r.anim.slots.size());
   std::set<int> objs;
-  bool all = true;
   for (const auto& o : owners())
-    if (!o.first) {
-      objs.insert(o.second);
-      all = false;
-    }
-  if (all && !owners().empty()) return;   // only bones: their own keys
-  for (const Face& fc : r.faces)
-    if (fc.slot >= 1 && fc.slot <= ns && (all || objs.count(fc.obj))) slots.insert(fc.slot);
+    if (!o.first) objs.insert(o.second);
+  // the active slot of the Face tab; else only the keys of the selected objects
   if (sideTab == "face" && ns) slots.insert(std::max(1, std::min(ns, activeSlot)));
+  if (objs.empty()) return;
+  for (const Face& fc : r.faces)
+    if (fc.slot >= 1 && fc.slot <= ns && objs.count(fc.obj)) slots.insert(fc.slot);
   for (const auto& kv : r.anim.vis)
-    if (all || objs.count(kv.first)) visObjs.insert(kv.first);
+    if (objs.count(kv.first)) visObjs.insert(kv.first);
 }
 
 std::vector<HeaderItem> Editor::timelineItems() const
@@ -2329,7 +2332,8 @@ std::vector<HeaderItem> Editor::timelineItems() const
   x -= 1;
   add("tl:delframe", ui(16), "", false, false, "Remove Frame (Alt+Shift+C)\nthe keyframes after it move back");
   x += ui(4);
-  const int gw = textW("Graph", 14);
+  const int gw0 = textW("Graph", 14), aw = textW("Audio", 14);
+  const int gw = gw0 + aw + ui(4);   // the Graph and Audio buttons at the right
   // the Graph Editor at the right; the frame and the track between them when there is room
   const std::string nums = std::to_string(m_frame) + " / " + std::to_string(frameCount());
   const int room = x1 - gw - ui(4) - x;
@@ -2355,8 +2359,11 @@ std::vector<HeaderItem> Editor::timelineItems() const
     x += ui(4);
     add("side:an.track", trw, tn, false, true, "Track (Action)\nthe animation shown and keyed");
   }
+  x = x1 - gw0;
+  add("tl:graph", gw0, "Graph", graphShown, false, "Graph Editor\nthe curves of the active item");
+  // the Audio panel, left of the Graph Editor: always there, to show or hide it
   x = x1 - gw;
-  add("tl:graph", gw, "Graph", graphShown, false, "Graph Editor\nthe curves of the active item");
+  add("tl:audio", aw, "Audio", audioShown, false, "Audio Tracks\nshow or hide the sounds of the animation (WAV, OGG, MP3, FLAC, MIDI)");
   return list;
 }
 
@@ -2365,7 +2372,7 @@ bool Editor::timelineAction(const std::string& id)
   if (id == "tl:hide") timelineShown = false;
   else if (id == "tl:first") goFrame(1);
   else if (id == "tl:prev") goFrame(m_frame - 1);
-  else if (id == "tl:play") playing = !playing;
+  else if (id == "tl:play") togglePlay();
   else if (id == "tl:next") goFrame(m_frame + 1);
   else if (id == "tl:last") goFrame(frameCount());
   else if (id == "tl:key") insertKeys();
@@ -2390,6 +2397,7 @@ bool Editor::timelineAction(const std::string& id)
     say(autoKey ? "Auto Keying on: posing in Pose Mode inserts keyframes" : "Auto Keying off");
   }
   else if (id == "tl:graph") graphShown = !graphShown;
+  else if (id == "tl:audio") audioShown = !audioShown;
   else return false;
   m_dirty = true;
   return true;
@@ -2663,6 +2671,7 @@ void Editor::drawAnim(Canvas& cv) const
   if (m_animMode == AnimMode::Weight) cv.circle(m_mx, m_my, weightRadius, rgba(255, 255, 255, 160));
   if (timelineShown) {
     if (graphShown) drawGraph(cv);
+    if (audioShown) drawAudio(cv);
     drawTimeline(cv);
   }
 }
@@ -2711,7 +2720,7 @@ void Editor::graphGeom(int& x0, int& x1, int& y0, int& y1, int& px0, int& px1, i
 {
   x0 = 0;
   x1 = m_w;
-  y1 = m_h - kFootH - ui(kTimelineH) - 1;
+  y1 = m_h - kFootH - ui(kTimelineH) - audioH() - 1;
   y0 = y1 - graphH() + 1;
   px0 = x0 + 84 + 8;
   px1 = x1 - 8;
@@ -3486,7 +3495,7 @@ bool Editor::animAction(const std::string& id)
     if (!onFrameCommand || !onFrameCommand("link")) say("Link Textures: no repeated or empty texture frames");
   }
   else if (id == "autoKey") autoKey = !autoKey;
-  else if (id == "play") playing = !playing;
+  else if (id == "play") togglePlay();
   else if (id == "timeline") timelineShown = !timelineShown;
   else if (id == "graph") {
     graphShown = !graphShown;

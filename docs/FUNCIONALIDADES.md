@@ -54,6 +54,8 @@ Documentation**).
   ganha um cubo.
 - O modelo fica dentro do sprite e é salvo no arquivo `.ase3d` (o mesmo formato, com a extensão
   própria dos modelos 3D, para não confundir com sprites comuns de outros editores da família).
+- O programa abre arquivos `.ase3d` pelo gerenciador de arquivos (clique duplo ou **Abrir com**): o
+  instalador, o pacote Linux e o app Android registram o tipo, e o programa o registra de novo ao abrir.
 - Cada mudança no modelo é um passo de desfazer e refazer do sprite.
 - A textura acompanha o desenho do sprite no quadro atual.
 - Arquivos feitos com a versão antiga por script (extensão Model Maker 3D) são importados.
@@ -416,7 +418,7 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   Tool, Anim, Rig, Face ou Material) também chaveia o pose e a câmera no quadro atual; no Pose
   Mode, localização, rotação e escala do Item posam pelos overrides, como um arrasto do gizmo.
 - **Linha do tempo** embaixo da vista: botão de recolher (▾), primeiro/anterior/tocar/próximo/
-  último (o Play vira Pause enquanto toca), **Insert Key** (guarda a pose atual, como o I), **Delete Key** (Alt+I), **Auto Key**,
+  último (o Play vira Pause enquanto toca e passa para o Pose Mode, onde a animação aparece), **Insert Key** (guarda a pose atual, como o I), **Delete Key** (Alt+I), **Auto Key**,
   **New Frame** (Alt+N, copia o quadro atual logo depois dele) e **Remove Frame** (Alt+Shift+C),
   o quadro atual (clique para digitar), a **taxa de quadros** (menu com 6 a 60 fps ou um valor
   próprio; também na aba Anim; os modelos novos começam com **12 fps**), a faixa ativa e **Graph**.
@@ -496,6 +498,29 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   objetos essas chaves escondem. No Pose Mode, como no Blender, **H** esconde os ossos
   selecionados e **Alt+H** os mostra (só na vista), então os outros objetos nunca somem por engano.
 - **Faixas (actions)**, com fake user.
+- Na linha do tempo só aparecem as chaves dos objetos **selecionados** (e dos seus ossos): sem nada
+  selecionado, ela não mostra chaves de objetos nem de ossos.
+
+### Áudio
+
+- Um **banco de sons** no modelo e uma **linha do tempo de áudio** com várias faixas, para fazer
+  animações com som. Os sons ficam guardados dentro do arquivo `.ase3d`.
+- **Formatos**: WAV, OGG (Vorbis), MP3, FLAC e MIDI (`.mid`, `.midi`). Os arquivos MIDI tocam com o
+  SoundFont General MIDI que vem com o programa (TimGM6mb).
+- Aba **Audio** da barra lateral: **Import Sound...** (também põe um clipe no quadro atual), a lista
+  de sons (**Place at Frame**, **Remove**), as faixas (nome, volume, **Mute**, **Solo**, **Add Track**,
+  **Remove Track**) e o clipe selecionado (quadro inicial, deslocamento, duração, volume, fade in e
+  fade out, **Split**, **Delete**), e **Export Audio...** (um WAV da mixagem toda).
+- **Painel de áudio** embaixo da linha do tempo (o botão **Audio** no topo da linha do tempo mostra
+  ou esconde, e o botão **Hide** do painel o esconde): uma linha por faixa, com a forma de onda de cada clipe. Arraste um clipe para movê-lo
+  (também para outra faixa), arraste a borda esquerda ou direita para cortar o começo ou o fim. **K**
+  divide o clipe selecionado no quadro atual, **X** ou **Delete** o apaga, **Esc** cancela um
+  arrasto. Os botões **M** e **S** de uma linha a silenciam ou tocam só ela. O botão direito abre um
+  menu; a roda do mouse rola as faixas quando há mais de 6. Tudo pode ser desfeito.
+- **Reprodução**: o Play toca o som junto com a animação, e o quadro segue o som. Ir a um quadro na
+  mão (clique, setas) toca um pedacinho do som ali (scrub).
+- **Vídeos com som**: o Render Animation põe a mixagem no vídeo (AVI: PCM; MP4: AAC). No Linux o som
+  do MP4 precisa do ffmpeg, como o vídeo MP4.
 
 ## 11. Câmeras e render
 
@@ -553,7 +578,7 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
     dois objetos se encontram) ou All Edges (também nas quinas, a partir de um Crease Angle, e nos
     saltos de profundidade). Position: Outside (o modelo mantém o tamanho) ou Inside.
   - **Lente** (Lens): distorção Barrel (barril), Pincushion (almofada) ou Fisheye (olho de peixe,
-    imagem redonda) com uma intensidade (Amount), aberração cromática (vermelho e azul se afastam
+    curvas fortes que ocupam a imagem inteira) com uma intensidade (Amount), aberração cromática (vermelho e azul se afastam
     em direção aos cantos) e vinheta.
   - **Cor** (Color): brilho, contraste e gama.
   - **Sombreamento** (Shading): cel shading (a luz em 2 a 8 faixas), oclusão de ambiente (cantos e

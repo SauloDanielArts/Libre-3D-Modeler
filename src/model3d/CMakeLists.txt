@@ -30,6 +30,7 @@ add_library(model3d-lib
   editor_anim.cpp
   editor_camera.cpp
   editor_light.cpp
+  editor_audio.cpp
   editor_fx.cpp
   camera_fx.cpp
   modifiers.cpp
@@ -38,6 +39,8 @@ add_library(model3d-lib
   editor_tools.cpp
   camera.cpp
   light.cpp
+  audio.cpp
+  audio_decode.cpp
   video.cpp
   outliner.cpp)
 

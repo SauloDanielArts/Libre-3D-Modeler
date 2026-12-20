@@ -50,6 +50,8 @@ The APK is not from the Play Store, so Play Protect may show a warning: tap **In
 ### Notes
 
 - To export MP4 video on Linux, you need **ffmpeg** (`sudo apt install ffmpeg`). On Windows and Android, MP4 export works with no extra programs.
+- `.ase3d` files open in the program with a double click: the program registers the file type when it starts (Windows, Linux) or when it is installed (Windows installer, Android).
+- To export MP4 video **with sound** on Linux, ffmpeg is needed too.
 - To change the language, go to **Edit > Preferences > General > Language** and restart the program.
 
 ## Português
@@ -100,4 +102,6 @@ O APK não vem da Play Store, por isso o Play Protect pode mostrar um aviso: toq
 ### Observações
 
 - Para exportar vídeo em MP4 no Linux, é preciso ter o **ffmpeg** instalado (`sudo apt install ffmpeg`). No Windows e no Android, o MP4 funciona sem programas extras.
+- Os arquivos `.ase3d` abrem no programa com um clique duplo: o programa registra o tipo de arquivo quando abre (Windows, Linux) ou quando é instalado (instalador do Windows, Android).
+- Para exportar vídeo MP4 **com som** no Linux, também é preciso o ffmpeg.
 - Para mudar o idioma, vá em **Editar > Preferências > Geral > Idioma** e reinicie o programa.

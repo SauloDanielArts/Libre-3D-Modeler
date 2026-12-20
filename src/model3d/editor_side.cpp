@@ -90,6 +90,28 @@ const std::map<std::string, std::string>& sideHelp()
     {"lt.worldUnkey", "Delete the World keyframe at this frame."},
     {"lt.unkey", "Deletes the light's keyframe at this frame."},
     {"lt.delete", "Deletes the light (X)."},
+    {"tab:audio", "The sounds of the animation: a bank of sounds\n(WAV, OGG, MP3, FLAC, MIDI) and tracks of clips\nthat play with the animation and go in the videos."},
+    {"au.panel", "Shows the audio tracks above the timeline\n(the Audio button of the timeline)."},
+    {"au.sound:", "Selects this sound of the bank."},
+    {"au.import", "Reads a sound file into the model (it is saved\ninside the .ase3d) and puts it at the current frame."},
+    {"au.place", "Puts the selected sound on the active track\nat the current frame."},
+    {"au.removeSound", "Removes the sound from the model, with its clips."},
+    {"au.track:", "Makes this track the active one."},
+    {"au.addTrack", "Adds an empty track."},
+    {"au.trackName", "The track's name."},
+    {"au.trackVolume", "The volume of the whole track (1: as it is)."},
+    {"au.mute", "The track is not heard."},
+    {"au.solo", "Only the soloed tracks are heard."},
+    {"au.removeTrack", "Removes the track and its clips."},
+    {"au.start", "The frame where the clip starts."},
+    {"au.offset", "Seconds cut from the start of the sound."},
+    {"au.length", "Seconds of the sound that are heard."},
+    {"au.volume", "The clip's volume (1: as it is)."},
+    {"au.fadeIn", "Seconds the clip takes to go up from silence."},
+    {"au.fadeOut", "Seconds the clip takes to go down to silence."},
+    {"au.split", "Cuts the selected clip in two at the current frame (K)."},
+    {"au.deleteClip", "Deletes the selected clip (X)."},
+    {"au.export", "Writes the mix of all the tracks, over the\nwhole timeline, to a WAV file."},
     {"cam.bgPreset", "The background of the renders: transparent,\nphoto studio or showcase backdrops, sky,\nchroma key screens."},
     {"cam.bg", "Transparent, one color, or a gradient\nfrom top to bottom or from the center out."},
     {"cam.bgFg", "The first background color from the foreground color."},
@@ -452,6 +474,7 @@ double Editor::sideValue(const std::string& id, int i) const
   if (id.rfind("fx.", 0) == 0) return fxSideValue(id.substr(3));
   if (id.rfind("mod.", 0) == 0) return modSideValue(id.substr(4));
   if (id.rfind("lt.", 0) == 0) return lightSideValue(id.substr(3), i);
+  if (id.rfind("au.", 0) == 0) return audioSideValue(id.substr(3), i);
   const int k = i >= 0 && i < 3 ? kAx[i] : 0;
   if (id == "loc") {
     const auto c = sideCenter(sideVerts());
@@ -512,6 +535,10 @@ void Editor::sideSet(const std::string& id, int i, double x)
   }
   if (id.rfind("lt.", 0) == 0) {
     lightSideSet(id.substr(3), i, x);
+    return;
+  }
+  if (id.rfind("au.", 0) == 0) {
+    audioSideSet(id.substr(3), i, x);
     return;
   }
   const int k = i >= 0 && i < 3 ? kAx[i] : 0;
@@ -612,6 +639,7 @@ std::string Editor::sideText(const std::string& id) const
   if (id == "cam.name" && m_selCam && m_selCam <= int(model().cameras.size()))
     return model().cameras[m_selCam - 1].name;
   if (id == "lt.name" && lightSelected()) return model().lights[size_t(m_selLight - 1)].name;
+  if (id.rfind("au.", 0) == 0) return audioSideText(id.substr(3));
   if (id == "name" && m_activeObj) return objName(m_activeObj);
   return "";
 }
@@ -624,6 +652,10 @@ void Editor::sideSetText(const std::string& id, const std::string& text)
   }
   if (id.rfind("mat.", 0) == 0) {
     materialSideSetText(id.substr(4), text);
+    return;
+  }
+  if (id.rfind("au.", 0) == 0) {
+    audioSideSetText(id.substr(3), text);
     return;
   }
   if (id == "lt.name") {
@@ -700,8 +732,8 @@ std::vector<SideItem> Editor::sideItems() const
   // the tabs, one under the other in the strip at the right, and the button that folds it
   const char* const tabs[][2] = {{"item", "Item"}, {"tool", "Tool"}, {"view", "View"},
                                  {"anim", "Anim"}, {"rig", "Rig"}, {"face", "Face"}, {"mat", "Material"},
-                                 {"fx", "Effects"}, {"mod", "Modifiers"}, {"light", "Light"}};
-  const int nTabs = 10;
+                                 {"fx", "Effects"}, {"mod", "Modifiers"}, {"light", "Light"}, {"audio", "Audio"}};
+  const int nTabs = 11;
   for (int t = 0; t < nTabs; ++t) {
     SideItem it;
     it.kind = SideItem::Tab;
@@ -823,6 +855,11 @@ std::vector<SideItem> Editor::sideItems() const
   else if (sideTab == "mod") {
     const size_t first = rows.size();
     modSideRows(rows);
+    for (size_t i = first; i < rows.size(); ++i) rows[i].h = rows[i].kind == SideItem::Head ? ui(kHeadH) : ui(kRowH);
+  }
+  else if (sideTab == "audio") {
+    const size_t first = rows.size();
+    audioSideRows(rows);
     for (size_t i = first; i < rows.size(); ++i) rows[i].h = rows[i].kind == SideItem::Head ? ui(kHeadH) : ui(kRowH);
   }
   else if (sideTab == "light") {

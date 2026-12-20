@@ -283,6 +283,8 @@ const char* kHelp =
   "screenshot <file.png>        the view as it is now, with its overlays\n"
   "render <file.png>            what the render camera sees at the current frame\n"
   "import <file>                adds a model file (OBJ, glTF, GLB, FBX, DAE, STL, PLY)\n"
+  "sound <file>                 adds a sound (WAV, OGG, MP3, FLAC, MIDI) at the current frame\n"
+  "exportaudio <file.wav>       the mix of the audio tracks over the whole timeline\n"
   "export <file> [anim=0] [materials=0] [armature=0]\n"
   "save [file]                  saves the document (.ase3d), or a copy to file\n"
   "undo / redo                  the document's history\n";
@@ -498,6 +500,20 @@ private:
       if (!f) return fail("cannot write " + w[1]);
       return done(true, ",\"file\":" + quote(w[1]) + ",\"size\":[" + std::to_string(pw) + "," + std::to_string(ph) + "]");
     }
+    if (c == "sound" || c == "exportaudio") {
+      if (w.size() < 2) return fail(c + " needs a file");
+      if (!view) return fail("the model has no 3D view");
+      if (c == "sound") {
+        const size_t before = ed.model().audio.sounds.size();
+        view->importSound(w[1]);
+        if (ed.model().audio.sounds.size() == before) return fail("the sound could not be read: WAV, OGG, MP3, FLAC or MIDI");
+        const model3d::SoundInfo& s = ed.model().audio.sounds.back();
+        return done(true, ",\"sound\":" + quote(s.name) + ",\"seconds\":" + num(s.seconds));
+      }
+      const std::string out = view->exportAudio(w[1]);
+      if (out.empty()) return fail("cannot write " + w[1]);
+      return done(true, ",\"file\":" + quote(out));
+    }
     if (c == "import" || c == "export" || c == "save" || c == "undo" || c == "redo") {
       Params p;
       const char* id = CommandId::Undo;
@@ -592,6 +608,23 @@ private:
            ",\"keys\":" + std::to_string(l.keys.size()) + "}";
     }
     o += "],\"world\":{\"strength\":" + num(m.world.strength) + ",\"keys\":" + std::to_string(m.world.keys.size()) + "}";
+    o += ",\"audio\":{\"sounds\":[";
+    for (size_t i = 0; i < m.audio.sounds.size(); ++i)
+      o += std::string(i ? "," : "") + "{\"index\":" + std::to_string(i + 1) + ",\"name\":" + quote(m.audio.sounds[i].name) +
+           ",\"seconds\":" + num(m.audio.sounds[i].seconds) + "}";
+    o += "],\"tracks\":[";
+    for (size_t i = 0; i < m.audio.tracks.size(); ++i)
+      o += std::string(i ? "," : "") + "{\"index\":" + std::to_string(i + 1) + ",\"name\":" + quote(m.audio.tracks[i].name) +
+           ",\"mute\":" + (m.audio.tracks[i].mute ? "true" : "false") + ",\"solo\":" + (m.audio.tracks[i].solo ? "true" : "false") + "}";
+    o += "],\"clips\":[";
+    for (size_t i = 0; i < m.audio.clips.size(); ++i) {
+      const model3d::AudioClip& k = m.audio.clips[i];
+      const model3d::SoundInfo* s = model3d::findSound(m.audio, k.sound);
+      o += std::string(i ? "," : "") + "{\"index\":" + std::to_string(i + 1) + ",\"track\":" + std::to_string(k.track + 1) +
+           ",\"sound\":" + quote(s ? s->name : k.sound) + ",\"start\":" + std::to_string(k.start) +
+           ",\"length\":" + num(k.length) + "}";
+    }
+    o += "]}";
     o += ",\"bones\":[";
     for (size_t i = 0; i < m.anim.bones.size(); ++i)
       o += std::string(i ? "," : "") + "{\"index\":" + std::to_string(i + 1) + ",\"name\":" + quote(m.anim.bones[i].name) +

@@ -145,6 +145,14 @@ namespace doc {
       else m_materialSprites[key] = bytes;
     }
 
+    // The sounds of the 3D model's audio timeline: key -> the bytes of the
+    // sound file (WAV, OGG, MP3, FLAC, MIDI), kept as they are.
+    const std::map<std::string, std::string>& sounds() const { return m_sounds; }
+    void setSound(const std::string& key, const std::string& bytes) {
+      if (bytes.empty()) m_sounds.erase(key);
+      else m_sounds[key] = bytes;
+    }
+
     ////////////////////////////////////////
     // Shared Images and CelData (for linked Cels)
 
@@ -188,6 +196,7 @@ namespace doc {
 
     std::string m_model3d;
     std::map<std::string, std::string> m_materialSprites;
+    std::map<std::string, std::string> m_sounds;
 
     // Disable default constructor and copying
     Sprite();

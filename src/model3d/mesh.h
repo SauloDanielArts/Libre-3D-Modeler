@@ -200,6 +200,37 @@ struct World {
   std::vector<WorldKey> keys;
 };
 
+// ===== the audio timeline (see audio.h) =====
+// A sound of the bank; the document keeps the bytes of its file under key.
+struct SoundInfo {
+  std::string key;
+  std::string name;
+  double seconds = 0;   // its length
+};
+
+struct AudioTrack {
+  std::string name = "Audio";
+  double volume = 1;
+  bool mute = false, solo = false;
+};
+
+// A part of a sound on a track, placed at a frame of the timeline.
+struct AudioClip {
+  int track = 0;          // index in Audio::tracks
+  std::string sound;      // SoundInfo::key
+  int start = 1;          // the frame where it starts
+  double offset = 0;      // seconds cut from the start of the sound
+  double length = 0;      // seconds heard
+  double volume = 1;
+  double fadeIn = 0, fadeOut = 0;   // seconds
+};
+
+struct Audio {
+  std::vector<SoundInfo> sounds;
+  std::vector<AudioTrack> tracks;
+  std::vector<AudioClip> clips;
+};
+
 // ===== animation data (see anim.h) =====
 // Values use the axes of the animation: X = model x, Y = model z (forward),
 // Z = model y (up); rotations in degrees (Euler XYZ). Bones are 1-based.
@@ -355,6 +386,7 @@ struct Mesh {
   int activeCam = 0;                        // 1-based index in cameras, 0 = none
   std::vector<Light> lights;
   World world;
+  Audio audio;
   bool hasRender = false;                   // the render output was set
   RenderOutput render;
   Anim anim;                                // hierarchy, keyframes, bones, tracks

@@ -56,9 +56,41 @@ public class L3DActivity extends SDLActivity {
     protected void onCreate(Bundle savedInstanceState) {
         sInstance = this;
         prepareFolders();
+        // "Open with" from another app: SDL opens the file of the intent, so it gets a local copy
+        Intent intent = getIntent();
+        if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
+            String path = localFileOf(intent.getData());
+            setIntent(path != null ? new Intent(Intent.ACTION_VIEW, Uri.fromFile(new File(path))) : new Intent(Intent.ACTION_MAIN));
+        }
         super.onCreate(savedInstanceState);
         if (mLayout != null)
             KeyBar.attach(this, mLayout);
+    }
+
+    // "Open with" while the program runs: the file is opened as a dropped file
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null)
+            return;
+        final Uri uri = intent.getData();
+        new Thread(() -> {
+            String path = localFileOf(uri);
+            if (path != null)
+                SDLActivity.onNativeDropFile(path);
+        }).start();
+    }
+
+    // a local file with the content of a document of another app (kept in step with it)
+    private String localFileOf(Uri uri) {
+        try {
+            if ("file".equals(uri.getScheme()))
+                return uri.getPath();
+            return DocumentSync.localFileFor(this, uri, true);
+        } catch (Exception e) {
+            Log.e(TAG, "cannot open " + uri, e);
+            return null;
+        }
     }
 
     // Hide the system bars again after the file picker or another app was in front

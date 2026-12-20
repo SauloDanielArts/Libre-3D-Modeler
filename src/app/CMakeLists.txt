@@ -155,6 +155,7 @@ add_library(app-lib
   cmd/set_total_frames.cpp
   cmd/set_transparent_color.cpp
   cmd/set_material_sprite.cpp
+  cmd/set_sound.cpp
   cmd/set_model3d.cpp
   cmd/set_user_data.cpp
   cmd/shift_masked_cel.cpp
@@ -429,6 +430,8 @@ add_library(app-lib
   ui/model3d_outliner_view.cpp
   ui/model3d_textures.cpp
   ui/model3d_view.cpp
+  ui/model3d_audio.cpp
+  file_association.cpp
   ui/document_view.cpp
   ui/drop_down_button.cpp
   ui/editor/brush_preview.cpp

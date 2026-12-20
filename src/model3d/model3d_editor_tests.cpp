@@ -17,6 +17,7 @@
 #include "model3d/outliner.h"
 #include "model3d/serialize.h"
 #include "model3d/texture_ops.h"
+#include "model3d/testdata_path.h"
 #include "model3d/uv.h"
 
 #include <algorithm>
@@ -5520,4 +5521,81 @@ TEST(Model3dEditor, Lights)
   ASSERT_TRUE(exportModel(t.ed.model(), "lights.gltf", ExportOptions(), files, err));
   EXPECT_NE(std::string::npos, files[0].data.find("\"KHR_lights_punctual\":{\"lights\":[{\"name\""));
   EXPECT_NE(std::string::npos, files[0].data.find("\"type\":\"point\""));
+}
+
+TEST(Model3dEditor, AudioTimeline)
+{
+  Fixture t(480, 360);
+  t.ed.spriteFrames = 48;
+  t.ed.fps = 24;
+  // a second of a 440 Hz tone, as a WAV file
+  std::vector<float> tone(size_t(kAudioRate) * 2);
+  for (int i = 0; i < kAudioRate; ++i) tone[size_t(i) * 2] = tone[size_t(i) * 2 + 1] = float(0.5 * std::sin(i * 2 * 3.14159265358979 * 440 / kAudioRate));
+  const std::string wav = encodeWav(tone);
+  EXPECT_EQ("WAV", soundFormat(wav));
+  t.ed.setFrame(5);
+  ASSERT_TRUE(t.ed.importSound("tone.wav", wav));
+  const Audio& a = t.ed.model().audio;
+  ASSERT_EQ(1u, a.sounds.size());
+  EXPECT_NEAR(1.0, a.sounds[0].seconds, 0.01);
+  ASSERT_EQ(1u, a.clips.size());
+  EXPECT_EQ(5, a.clips[0].start);
+  EXPECT_TRUE(t.ed.audioShown);
+  // the file goes to the document with the commit
+  ASSERT_EQ(1u, t.commits.back().sounds.size());
+  EXPECT_EQ(wav, t.commits.back().sounds.begin()->second);
+  t.shot("audio_panel");
+
+  // silence before frame 5, the tone after it
+  std::vector<float> mix = t.ed.audioMix(2);
+  auto peak = [&](double t0, double t1) {
+    float p = 0;
+    for (int64_t i = int64_t(t0 * kAudioRate); i < int64_t(t1 * kAudioRate); ++i) p = std::max(p, std::abs(mix[size_t(i) * 2]));
+    return p;
+  };
+  EXPECT_EQ(0.0f, peak(0, 4.0 / 24 - 0.01));
+  EXPECT_NEAR(0.5, peak(0.3, 0.6), 0.01);
+
+  // split at frame 17: two clips that play the same sound
+  t.ed.setFrame(17);
+  ASSERT_TRUE(t.ed.splitClip(1, 17));
+  ASSERT_EQ(2u, a.clips.size());
+  EXPECT_NEAR(0.5, a.clips[0].length, 1e-6);
+  EXPECT_EQ(17, a.clips[1].start);
+  EXPECT_NEAR(0.5, a.clips[1].offset, 1e-6);
+  std::vector<float> split = t.ed.audioMix(2);
+  for (size_t i = 0; i < mix.size(); i += 997) EXPECT_NEAR(mix[i], split[i], 1e-5);
+
+  // the file keeps the tracks and clips; the sound bytes are the document's
+  Mesh back;
+  ASSERT_TRUE(deserialize(serialize(t.ed.model()), back));
+  ASSERT_EQ(2u, back.audio.clips.size());
+  EXPECT_EQ(a.sounds[0].key, back.audio.clips[1].sound);
+  EXPECT_NEAR(0.5, back.audio.clips[1].offset, 1e-6);
+
+  // a muted track is not heard; nor is a deleted clip
+  t.ed.runAction("side:au.track:1");
+  t.ed.runAction("side:au.mute");
+  EXPECT_FALSE(t.ed.hasAudio());
+  t.ed.runAction("side:au.mute");
+  t.ed.deleteClip(2);
+  EXPECT_EQ(1u, a.clips.size());
+
+  // Play turns Pose Mode on
+  t.ed.togglePlay();
+  EXPECT_TRUE(t.ed.playing);
+  EXPECT_TRUE(t.ed.animMode() == Editor::AnimMode::Pose);
+  t.ed.togglePlay();
+
+  // MIDI with the SoundFont of the program
+  setSoundFontPath(testdata::testDataDir() + "../../../data/soundfonts/TimGM6mb.sf2");
+  const unsigned char mid[] = {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 'M', 'T', 'r', 'k', 0, 0, 0, 12,
+                               0, 0x90, 60, 100, 96, 0x80, 60, 0, 0, 0xff, 0x2f, 0};
+  Pcm midi;
+  std::string err;
+  ASSERT_TRUE(decodeSound(std::string(reinterpret_cast<const char*>(mid), sizeof(mid)), midi, err)) << err;
+  EXPECT_GT(midi.seconds(), 0.5);
+  float p = 0;
+  for (float v : midi.s) p = std::max(p, std::abs(v));
+  EXPECT_GT(p, 0.01f);
 }

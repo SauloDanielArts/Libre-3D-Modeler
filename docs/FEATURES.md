@@ -406,7 +406,7 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   frames keep theirs). Editing a variable in the sidebar (Item, Tool, Anim, Rig, Face or Material
   tabs) keys the pose and the camera at the current frame too; in Pose Mode the Item location,
   rotation and scale pose through the overrides, like a gizmo drag.
-- **Timeline** under the view: fold button (▾), first/previous/play/next/last (Play turns into Pause while playing), **Insert Key**
+- **Timeline** under the view: fold button (▾), first/previous/play/next/last (Play turns into Pause while playing, and goes to Pose Mode so the animation shows), **Insert Key**
   (keeps the current pose, like I), **Delete Key** (Alt+I), **Auto Key**, **New Frame** (Alt+N, a
   copy of the current frame right after it) and **Remove Frame** (Alt+Shift+C), the current frame
   (click to type it), the **frame rate** (a menu from 6 to 60 fps or a custom value; also in the
@@ -425,6 +425,8 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   the selected ones together; **Ctrl+C / Ctrl+V** copy them and paste them at the current frame
   (keeping their spacing); **Delete / X** over the timeline delete them; the **right button**
   opens a menu with these actions. They apply to objects, bones, IK, expressions and visibility.
+  Only the keys of the **selected** objects (and their bones) show: with nothing selected, the
+  timeline shows no object or bone keys.
 - **Graph Editor**: channel curves, dragging keyframes in value and frame, T changes the
   interpolation.
 - **Hierarchy (Ctrl+P, as in Blender)**: the parent is the active (last selected) item.
@@ -486,6 +488,27 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   only), so the other objects are never hidden by mistake.
 - **Tracks (actions)**, with fake users.
 
+### Audio
+
+- A **sound bank** in the model and an **audio timeline** with several tracks, to make animations
+  with sound. The sounds are saved inside the `.ase3d` file.
+- **Formats**: WAV, OGG (Vorbis), MP3, FLAC and MIDI (`.mid`, `.midi`). MIDI files play with the
+  General MIDI SoundFont that comes with the program (TimGM6mb).
+- **Audio** tab of the sidebar: **Import Sound...** (it also puts a clip at the current frame),
+  the list of sounds (**Place at Frame**, **Remove**), the tracks (name, volume, **Mute**, **Solo**,
+  **Add Track**, **Remove Track**) and the selected clip (start frame, offset, length, volume, fade in
+  and fade out, **Split**, **Delete**), and **Export Audio...** (a WAV of the whole mix).
+- **Audio panel** under the timeline (the **Audio** button of the timeline header shows or hides
+  it, and the panel's **Hide** button hides it): one row a track, with the waveform of each clip. Drag a clip to move it (also to another
+  track), drag its left or right edge to cut its start or its end. **K** splits the selected clip at
+  the current frame, **X** or **Delete** deletes it, **Esc** cancels a drag. The **M** and **S**
+  buttons of a row mute it or play it alone. Right click opens a menu; the mouse wheel scrolls the
+  tracks when there are more than 6. Every change can be undone.
+- **Playback**: Play plays the sound with the animation, and the frame follows the sound. Going to a
+  frame by hand (click, arrow keys) plays a short piece of the sound there (scrub).
+- **Videos with sound**: Render Animation puts the mix in the video (AVI: PCM; MP4: AAC). On Linux
+  the MP4 sound needs ffmpeg, like the MP4 video.
+
 ## 11. Cameras and rendering
 
 - **Shift+A > Camera** adds a camera aligned to the view.
@@ -528,7 +551,7 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
     On: Silhouette (around the model), Objects (also where two objects meet) or All Edges (also at
     creases, from a Crease Angle, and at depth gaps). Position: Outside (the model keeps its size)
     or Inside.
-  - **Lens**: Barrel, Pincushion or Fisheye (a round picture) distortion with an Amount, chromatic
+  - **Lens**: Barrel, Pincushion or Fisheye (strong curves that fill the whole picture) distortion with an Amount, chromatic
     aberration (red and blue move apart toward the corners) and a vignette.
   - **Color**: brightness, contrast and gamma.
   - **Shading**: cel shading (the light in 2 to 8 bands), ambient occlusion (corners and creases
@@ -588,7 +611,9 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
 
 ## 12. Import and export
 
-- The model is saved in the `.ase3d` file with the sprite.
+- The model is saved in the `.ase3d` file with the sprite. The program opens `.ase3d` files from
+  the file manager (double click or **Open with**): the installer, the Linux package and the
+  Android app register the type, and the program registers it again at start-up.
 - Renders become regular sprites, which can be exported in any format of the editor (PNG, GIF,
   sprite sheets...).
 - **File > Import 3D Model...**: glTF 2.0 (`.gltf`, `.glb`), FBX (binary and text), COLLADA

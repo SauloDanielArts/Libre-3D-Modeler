@@ -55,6 +55,7 @@
 #define ASE_FILE_CHUNK_TILESET              0x2023
 #define ASE_FILE_CHUNK_MODEL3D              0x2F3D // Libre 3D Modeler: the 3D model of the sprite
 #define ASE_FILE_CHUNK_MATERIAL_SPRITE      0x2F3E // Libre 3D Modeler: a material's own texture sprite
+#define ASE_FILE_CHUNK_SOUND                0x2F3F // Libre 3D Modeler: a sound of the audio timeline
 
 #define ASE_FILE_RAW_CEL                    0
 #define ASE_FILE_LINK_CEL                   1
@@ -146,8 +147,8 @@ typedef std::vector<std::pair<uint32_t, std::map<std::string, std::string> > > A
 static void ase_file_read_user_data_chunk(FILE* f, UserData* userData, AsePropertyMaps* maps = nullptr);
 static void ase_file_read_external_files_chunk(FILE* f, std::map<uint32_t, std::string>& files);
 static std::string ase_file_read_model3d_chunk(FILE* f, int chunk_size);
-static void ase_file_read_material_sprite_chunk(FILE* f, int chunk_size, Sprite* sprite);
-static void ase_file_write_material_sprite_chunk(FILE* f, ASE_FrameHeader* frame_header,
+static void ase_file_read_material_sprite_chunk(FILE* f, int chunk_size, Sprite* sprite, bool sound = false);
+static void ase_file_write_material_sprite_chunk(FILE* f, ASE_FrameHeader* frame_header, int type,
                                                  const std::string& key, const std::string& bytes);
 static void ase_file_write_model3d_chunk(FILE* f, ASE_FrameHeader* frame_header, const std::string& text);
 static std::string ase_model3d_from_properties(const AsePropertyMaps& maps, const std::map<uint32_t, std::string>& files);
@@ -348,6 +349,10 @@ bool AseFormat::onLoad(FileOp* fop)
             ase_file_read_material_sprite_chunk(f, chunk_size, sprite.get());
             break;
 
+          case ASE_FILE_CHUNK_SOUND:
+            ase_file_read_material_sprite_chunk(f, chunk_size, sprite.get(), true);
+            break;
+
           case ASE_FILE_CHUNK_COLOR_PROFILE: {
             (void) fgetw(f); //  type
             (void) fgetw(f); //  flags
@@ -477,7 +482,9 @@ bool AseFormat::onSave(FileOp* fop)
       if (!sprite->model3d().empty())
         ase_file_write_model3d_chunk(f, &frame_header, sprite->model3d());
       for (const auto& kv : sprite->materialSprites())
-        ase_file_write_material_sprite_chunk(f, &frame_header, kv.first, kv.second);
+        ase_file_write_material_sprite_chunk(f, &frame_header, ASE_FILE_CHUNK_MATERIAL_SPRITE, kv.first, kv.second);
+      for (const auto& kv : sprite->sounds())
+        ase_file_write_material_sprite_chunk(f, &frame_header, ASE_FILE_CHUNK_SOUND, kv.first, kv.second);
     }
 
     // Write cel chunks
@@ -1649,7 +1656,8 @@ static void ase_file_read_external_files_chunk(FILE* f, std::map<uint32_t, std::
 }
 
 // WORD version (1), STRING key, DWORD length, BYTE[length] the sprite as an .ase file
-static void ase_file_read_material_sprite_chunk(FILE* f, int chunk_size, Sprite* sprite)
+// (a sound chunk has the same layout, with the bytes of the sound file)
+static void ase_file_read_material_sprite_chunk(FILE* f, int chunk_size, Sprite* sprite, bool sound)
 {
   const long start = ftell(f);
   fgetw(f);                       // version (1)
@@ -1661,13 +1669,14 @@ static void ase_file_read_material_sprite_chunk(FILE* f, int chunk_size, Sprite*
   std::string bytes(size_t(length), '\0');
   if (fread(&bytes[0], 1, bytes.size(), f) != bytes.size())
     return;
-  sprite->setMaterialSprite(key, bytes);
+  if (sound) sprite->setSound(key, bytes);
+  else sprite->setMaterialSprite(key, bytes);
 }
 
-static void ase_file_write_material_sprite_chunk(FILE* f, ASE_FrameHeader* frame_header,
+static void ase_file_write_material_sprite_chunk(FILE* f, ASE_FrameHeader* frame_header, int type,
                                                  const std::string& key, const std::string& bytes)
 {
-  ChunkWriter chunk(f, frame_header, ASE_FILE_CHUNK_MATERIAL_SPRITE);
+  ChunkWriter chunk(f, frame_header, type);
   fputw(1, f);
   ase_file_write_string(f, key);
   fputl(long(bytes.size()), f);

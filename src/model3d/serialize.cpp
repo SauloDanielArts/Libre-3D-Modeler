@@ -274,6 +274,13 @@ std::string serialize(const Mesh& m)
     out.push_back("lw " + std::to_string(m.world.ambient) + " " + F(m.world.strength));
   for (const WorldKey& k : m.world.keys)
     out.push_back("wk " + str(k.frame) + " " + std::to_string(k.ambient) + " " + F(k.strength));
+  // sd seconds key name; st volume mute solo name; sc track start offset length volume fadeIn fadeOut key
+  for (const SoundInfo& s : m.audio.sounds) out.push_back("sd " + F(s.seconds) + " " + oneLine(s.key) + " " + oneLine(s.name));
+  for (const AudioTrack& t : m.audio.tracks)
+    out.push_back("st " + F(t.volume) + " " + str(t.mute) + " " + str(t.solo) + " " + oneLine(t.name));
+  for (const AudioClip& c : m.audio.clips)
+    out.push_back("sc " + str(c.track) + " " + str(c.start) + " " + F(c.offset) + " " + F(c.length) + " " + F(c.volume) +
+                  " " + F(c.fadeIn) + " " + F(c.fadeOut) + " " + oneLine(c.sound));
   if (m.density > 0) out.push_back("pd " + F(m.density));
   serializeAnim(m, out);
 
@@ -526,6 +533,38 @@ bool deserialize(const std::string& text, Mesh& out)
       k.strength = std::isfinite(nums[2]) ? std::max(0.0, std::min(100.0, nums[2])) : World().strength;
       m.world.keys.push_back(k);
     }
+    else if (tag == "sd" && nn >= 1) {
+      SoundInfo s;
+      s.seconds = std::isfinite(nums[0]) ? std::max(0.0, nums[0]) : 0;
+      std::string rest;
+      if (restAfterWords(line, 2, rest)) {
+        const size_t sp = rest.find(' ');
+        s.key = rest.substr(0, sp);
+        s.name = sp == std::string::npos ? s.key : rest.substr(sp + 1);
+        if (!s.key.empty()) m.audio.sounds.push_back(s);
+      }
+    }
+    else if (tag == "st" && nn >= 3) {
+      AudioTrack t;
+      t.volume = std::isfinite(nums[0]) ? std::max(0.0, std::min(4.0, nums[0])) : 1;
+      t.mute = nums[1] != 0;
+      t.solo = nums[2] != 0;
+      std::string name;
+      if (restAfterWords(line, 4, name) && !name.empty()) t.name = name;
+      m.audio.tracks.push_back(t);
+    }
+    else if (tag == "sc" && nn >= 7) {
+      AudioClip c;
+      c.track = toInteger(nums[0], ia) ? std::max(0, ia) : 0;
+      c.start = toInteger(nums[1], ia) ? ia : 1;
+      auto pos = [&](size_t k) { return std::isfinite(nums[k]) ? std::max(0.0, nums[k]) : 0.0; };
+      c.offset = pos(2);
+      c.length = pos(3);
+      c.volume = std::min(4.0, pos(4));
+      c.fadeIn = pos(5);
+      c.fadeOut = pos(6);
+      if (restAfterWords(line, 8, c.sound) && !c.sound.empty()) m.audio.clips.push_back(c);
+    }
     else if (tag == "pd" && nn >= 1) {
       if (std::isfinite(nums[0]) && nums[0] > 0) m.density = std::min(4096.0, std::max(0.01, nums[0]));
     }
@@ -651,6 +690,9 @@ bool deserialize(const std::string& text, Mesh& out)
   for (Face& f : m.faces)
     if (f.mat > int(m.materials.size())) f.mat = 0;   // a material that is not there
   if (m.activeCam > int(m.cameras.size())) m.activeCam = m.cameras.empty() ? 0 : 1;
+  // clips on a track that is not there get one
+  for (const AudioClip& c : m.audio.clips)
+    while (c.track >= int(m.audio.tracks.size())) m.audio.tracks.push_back(AudioTrack());
   const int nv = int(m.verts.size());
   for (const Face& f : m.faces)
     for (int vi : f.v)

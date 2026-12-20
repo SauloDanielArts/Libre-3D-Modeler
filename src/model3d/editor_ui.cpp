@@ -444,6 +444,7 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
   else if (menu.rfind("side:fx.", 0) == 0) return fxMenu(menu.substr(8));
   else if (menu.rfind("side:mod.", 0) == 0) return modMenu(menu.substr(9));
   else if (menu.rfind("side:lt.", 0) == 0) return lightMenu(menu.substr(8));
+  else if (menu == "audio") return audioMenu("panel");
   else if (menu == "side:cam.bg" || menu == "side:cam.bgPreset") return backgroundMenu(menu.substr(9));
   else if (menu.rfind("side:pd.", 0) == 0) return densityMenu(menu.substr(8));
   else if (menu == "parent" || menu == "clearparent" || menu == "pose" || menu == "armature" || menu == "tlkeys")
@@ -628,6 +629,7 @@ bool Editor::runAction(const std::string& id)
     return true;
   }
   if (id.rfind("side:lt.", 0) == 0) return lightAction(id.substr(8));
+  if (id.rfind("side:au.", 0) == 0) return audioAction(id.substr(8));
   if (id.rfind("bgpreset:", 0) == 0 || id.rfind("bgmode:", 0) == 0 || id == "side:cam.bgFg" || id == "side:cam.bg2Fg")
     return backgroundAction(id);
   if (id.rfind("side:cam.", 0) == 0) {
@@ -961,6 +963,7 @@ std::map<std::string, std::string> Editor::settings() const
   s["boneWire"] = boneWire ? "1" : "0";
   s["timeline"] = timelineShown ? "1" : "0";
   s["graph"] = graphShown ? "1" : "0";
+  s["audio"] = audioShown ? "1" : "0";
   s["autoArtKey"] = autoArtKey ? "1" : "0";
   s["lockCamera"] = lockCamera ? "1" : "0";
   s["passepartout"] = std::to_string(passepartout);
@@ -1001,13 +1004,14 @@ void Editor::applySettings(const std::map<std::string, std::string>& s)
   if (auto v = get("sides")) sides = std::max(3, std::min(64, std::atoi(v->c_str())));
   if (auto v = get("sidebar")) sideOpen = *v == "1";
   if (auto v = get("sidebarTab"))
-    if (*v == "item" || *v == "tool" || *v == "view" || *v == "anim" || *v == "rig" || *v == "face" || *v == "fx" || *v == "mod" || *v == "light")
+    if (*v == "item" || *v == "tool" || *v == "view" || *v == "anim" || *v == "rig" || *v == "face" || *v == "fx" || *v == "mod" || *v == "light" || *v == "audio")
       sideTab = *v;
   if (auto v = get("boneDisplay")) boneDisplay = std::max(0, std::min(4, std::atoi(v->c_str())));
   if (auto v = get("boneNames")) boneNames = *v == "1";
   if (auto v = get("boneWire")) boneWire = *v == "1";
   if (auto v = get("timeline")) timelineShown = *v == "1";
   if (auto v = get("graph")) graphShown = *v == "1";
+  if (auto v = get("audio")) audioShown = *v == "1";
   if (auto v = get("autoArtKey")) autoArtKey = *v == "1";
   if (auto v = get("lockCamera")) lockCamera = *v == "1";
   if (auto v = get("passepartout")) passepartout = std::max(0.0, std::min(1.0, std::atof(v->c_str())));

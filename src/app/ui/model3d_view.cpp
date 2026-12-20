@@ -25,6 +25,9 @@
 #include "app/cmd/replace_image.h"
 #include "app/cmd/set_cel_position.h"
 #include "app/cmd/set_material_sprite.h"
+#include "app/cmd/set_sound.h"
+#include "base/file_handle.h"
+#include "model3d/audio.h"
 #include "app/cmd/set_model3d.h"
 #include "app/cmd/unlink_cel.h"
 #include "app/color_utils.h"
@@ -387,6 +390,20 @@ Model3dView::Model3dView(Document* document)
   m_ed.onFrameCommand = [this](const std::string& what) { return frameCommand(what); };
   m_ed.onFps = [this](int fps) { setFps(fps); };
   m_ed.onRender = [this](const std::string& mode) { renderTo(mode); };
+  // the audio timeline: the sound files are kept by the document
+  m_ed.soundBytes = [this](const std::string& key) -> const std::string* {
+    const auto& sounds = m_doc->sprite()->sounds();
+    auto it = sounds.find(key);
+    return it != sounds.end() ? &it->second : nullptr;
+  };
+  m_ed.onImportSound = [this] { importSound(""); };
+  if (model3d::soundFontPath().empty()) {
+    // the General MIDI instruments for MIDI files
+    ResourceFinder rf;
+    rf.includeDataDir("soundfonts/TimGM6mb.sf2");
+    if (rf.findFirst()) model3d::setSoundFontPath(rf.filename());
+  }
+  m_ed.onExportAudio = [this] { exportAudio(""); };
   m_ed.onFile = [this](const std::string& what) {
     UIContext* ctx = UIContext::instance();
     if (!is3dContextActive()) return m_ed.say("Select the 3D view tab first");
@@ -795,6 +812,24 @@ bool confirmOverwrite(const std::string& p)
   return ret == 1;
 }
 
+bool readBytes(const std::string& path, std::string& out)
+{
+  base::FileHandle h = base::open_file(path, "rb");
+  if (!h) return false;
+  std::fseek(h.get(), 0, SEEK_END);
+  const long n = std::ftell(h.get());
+  std::fseek(h.get(), 0, SEEK_SET);
+  if (n <= 0) return false;
+  out.resize(size_t(n));
+  return std::fread(&out[0], 1, out.size(), h.get()) == out.size();
+}
+
+bool writeBytes(const std::string& path, const std::string& data)
+{
+  base::FileHandle h = base::open_file(path, "wb");
+  return h && std::fwrite(data.data(), 1, data.size(), h.get()) == data.size();
+}
+
 // the folder of this executable (where a bundled ffmpeg.exe may sit)
 std::string exeFolder()
 {
@@ -1042,6 +1077,10 @@ std::string Model3dView::renderAnimationVideo(const std::string& path, bool aske
   // so the rate is the nearest whole number, not 1000 / ms
   const int fpsNum = std::max(1, int(std::lround(1000.0 / ms))), fpsDen = 1;
   const std::string cam = m_ed.renderCameraName();
+  // the audio timeline, mixed over the length of the video
+  std::vector<float> sound;
+  if (m_ed.hasAudio()) sound = model3d::mixRange(m_ed.model().audio, m_ed.pcmLookup(), fpsNum, double(nf) / fpsNum);
+  const std::vector<float>* soundPtr = sound.empty() ? nullptr : &sound;
 
   int W = 0, H = 0;
   auto frameAt = [&](int i, std::vector<uint32_t>& px) {
@@ -1084,12 +1123,12 @@ std::string Model3dView::renderAnimationVideo(const std::string& path, bool aske
   auto done = [&](const std::string& file, const std::string& kind) {
     return "Rendered animation video (" + kind + ") " + file + ": " + std::to_string(W) + "x" +
            std::to_string(H) + ", " + std::to_string(nf) + " frame(s) through " +
-           (cam.empty() ? std::string("the 3D view") : cam);
+           (cam.empty() ? std::string("the 3D view") : cam) + (soundPtr ? ", with sound" : "");
   };
   auto writeFallbackAvi = [&](const std::string& aviPath) {
     if (!confirmOverwrite(aviPath)) return std::string("Render Animation cancelled");
     std::string error;
-    if (model3d::writeAvi(aviPath, W, H, fpsNum, fpsDen, nf, frameAt, error))
+    if (model3d::writeAvi(aviPath, W, H, fpsNum, fpsDen, nf, frameAt, error, soundPtr))
       return done(aviPath, "avi, uncompressed (ffmpeg not available)");
     return m_videoCancel ? std::string("Render Animation cancelled") : "Render Animation failed: " + error;
   };
@@ -1104,15 +1143,35 @@ std::string Model3dView::renderAnimationVideo(const std::string& path, bool aske
   auto tryFfmpeg = [&](const std::string& outPath, bool mp4Container) -> std::string {
     const std::string sizeArg = std::to_string(W) + "x" + std::to_string(H);
     const std::string rateArg = std::to_string(fpsNum) + "/" + std::to_string(fpsDen);
+    // the sound goes to ffmpeg as a WAV file beside the video, removed at the end
+    const std::string wavPath = outPath + ".sound.wav";
+    struct WavGuard {
+      std::string path;
+      ~WavGuard()
+      {
+        if (!path.empty()) std::remove(path.c_str());
+      }
+    } wavGuard;
+    if (soundPtr && writeBytes(wavPath, model3d::encodeWav(*soundPtr))) wavGuard.path = wavPath;
     for (const char* encoder : {"libx264", "mpeg4"}) {
       for (const std::string& exe : ffmpegCandidates()) {
         FfmpegPipe pipe;
-        std::vector<std::string> args = {"-y",          "-hide_banner", "-loglevel", "error",
-                                         "-f",          "rawvideo",     "-pix_fmt",  "rgba",
-                                         "-s",          sizeArg,        "-r",        rateArg,
-                                         "-i",          "-",            "-an",       "-vf",
-                                         "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v",     encoder,
-                                         "-pix_fmt",    "yuv420p"};
+        std::vector<std::string> args = {"-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt",
+                                         "rgba", "-s", sizeArg, "-r", rateArg, "-i", "-"};
+        if (!wavGuard.path.empty()) {
+          for (const char* a : {"-i", wavGuard.path.c_str(), "-map", "0:v", "-map", "1:a", "-c:a"}) args.push_back(a);
+          args.push_back(mp4Container ? "aac" : "pcm_s16le");
+          if (mp4Container) {
+            args.push_back("-b:a");
+            args.push_back("192k");
+          }
+        }
+        else
+          args.push_back("-an");
+        for (const char* a : {"-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v"}) args.push_back(a);
+        args.push_back(encoder);
+        args.push_back("-pix_fmt");
+        args.push_back("yuv420p");
         if (std::string(encoder) == "libx264") {
           args.push_back("-profile:v");
           args.push_back("high");   // the profile web players and YouTube expect
@@ -1202,7 +1261,7 @@ std::string Model3dView::renderAnimationVideo(const std::string& path, bool aske
   // MP4: Windows (Media Foundation) and Android (MediaCodec) encode H.264 themselves, else ffmpeg
   std::string mfError;
   if (extOfLower(path) == ".mp4") {
-    if (model3d::writeMp4(path, W, H, fpsNum, fpsDen, nf, frameAt, mfError))
+    if (model3d::writeMp4(path, W, H, fpsNum, fpsDen, nf, frameAt, mfError, soundPtr))
       return done(path, "mp4, H.264");
     if (m_videoCancel) return "Render Animation cancelled";
   }
@@ -1969,9 +2028,57 @@ void Model3dView::showSpriteFrame(int f)
   if (m_uvView) m_uvView->followFrame(spriteFrame - 1);
   m_playMs = 0;
   m_ed.setFrame(f);
+  // a frame chosen by hand plays its part of the sound (scrubbing)
+  if (!m_ed.playing && m_ed.hasAudio()) {
+    const double fps = std::max(1, m_ed.fps);
+    m_audioScrub = true;
+    m_audioPlays = m_audio.play(m_ed.model().audio, m_ed.pcmLookup(), fps, model3d::frameTime(m_ed.frame(), fps),
+                                std::max(0.08, 1.0 / fps));
+  }
   syncTexture(false);
   invalidate();
   if (m_uvView) m_uvView->invalidate();
+}
+
+// File > Import Sound (the Audio tab): the file goes inside the model
+void Model3dView::importSound(const std::string& givenPath)
+{
+  std::string path = givenPath;
+  if (path.empty()) {
+    if (!App::instance() || !App::instance()->isGui()) return m_ed.say("Import Sound: give a file (sound <file>)");
+    path = app::show_file_selector(app::m3d::tr("Import Sound"), "", model3d::soundExtensions(), FileSelectorType::Open);
+    if (path.empty()) return;
+  }
+  std::string bytes;
+  if (!readBytes(path, bytes)) return m_ed.say("Import Sound: " + path + " could not be read");
+  m_ed.importSound(base::get_file_name(path), bytes);
+}
+
+// the mix of every track over the whole timeline, as a WAV file
+std::string Model3dView::exportAudio(const std::string& givenPath)
+{
+  std::string path = givenPath;
+  if (path.empty()) {
+    if (!App::instance() || !App::instance()->isGui()) return "Export Audio Mix: give a file";
+    std::string name = m_doc->name();
+    const size_t dot = name.rfind('.');
+    if (dot != std::string::npos && dot > 0) name = name.substr(0, dot);
+    path = app::show_file_selector(app::m3d::tr("Export Audio Mix"), name + "-audio.wav", "wav", FileSelectorType::Save);
+    if (path.empty()) return "";
+  }
+  const double fps = std::max(1, m_ed.fps);
+  // the whole timeline, and the clips that go past its end
+  double secs = m_ed.frameCount() / fps;
+  for (const model3d::AudioClip& c : m_ed.model().audio.clips)
+    secs = std::max(secs, model3d::frameTime(c.start, fps) + c.length);
+  if (!writeBytes(path, model3d::encodeWav(m_ed.audioMix(secs)))) {
+    m_ed.say("Export Audio Mix: " + path + " could not be written");
+    return "";
+  }
+  char buf[64];
+  std::snprintf(buf, sizeof(buf), "%.2f", secs);
+  m_ed.say("Exported the audio mix (" + std::string(buf) + " s) to " + path);
+  return path;
 }
 
 // The 3D animation has its own timeline, separate from the sprite's 2D timeline.
@@ -1982,6 +2089,34 @@ void Model3dView::syncFrame()
   // the frame rate the animation shows: from the first frame's duration
   m_ed.fps = std::max(1, int(std::lround(1000.0 / std::max(1, spr->frameDuration(doc::frame_t(0))))));
   if (m_ed.dragging()) return;
+  if (!m_ed.playing && m_audioPlays && !m_audioScrub) {
+    m_audio.stop();
+    m_audioPlays = false;
+  }
+  if (m_ed.playing && isVisible() && m_ed.hasAudio()) {
+    // with sound, the frame follows the sound card's clock
+    const double fps = std::max(1, m_ed.fps);
+    const int n = m_ed.frameCount();
+    if (!m_audioPlays || m_audioScrub) {
+      m_audioScrub = false;
+      m_audioPlays = m_audio.play(m_ed.model().audio, m_ed.pcmLookup(), fps, model3d::frameTime(m_ed.frame(), fps));
+    }
+    if (m_audioPlays) {
+      int f = 1 + int(m_audio.position() * fps);
+      if (f > n) {
+        // the end of the timeline: again from the first frame
+        m_audio.play(m_ed.model().audio, m_ed.pcmLookup(), fps, 0);
+        f = 1;
+      }
+      if (f != m_ed.frame()) {
+        m_ed.setFrame(f);
+        syncTexture(false);
+        invalidate();
+        if (m_uvView) m_uvView->invalidate();
+      }
+      return;
+    }
+  }
   if (m_ed.playing && isVisible()) {
     const int f = m_ed.frame();
     m_playMs += 40;
@@ -2716,6 +2851,7 @@ void Model3dView::onCommit(const model3d::Editor::Commit& c)
       }
     }
     m3dtex::commitSprites(transaction, m_doc, c);
+    for (const auto& kv : c.sounds) transaction.execute(new cmd::SetSound(spr, kv.first, kv.second));
     transaction.execute(new cmd::SetModel3d(spr, c.text));
     transaction.commit();
     m_known = c.text;

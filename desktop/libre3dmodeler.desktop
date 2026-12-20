@@ -11,4 +11,4 @@ TryExec=libre3dmodeler
 Terminal=false
 StartupNotify=false
 StartupWMClass=libre3dmodeler
-MimeType=image/bmp;image/gif;image/jpeg;image/png;image/x-pcx;image/x-tga;image/vnd.microsoft.icon;video/x-flic;image/webp;image/x-aseprite;
+MimeType=image/bmp;image/gif;image/jpeg;image/png;image/x-pcx;image/x-tga;image/vnd.microsoft.icon;video/x-flic;image/webp;image/x-aseprite;application/x-libre3dmodeler;

@@ -49,4 +49,15 @@ std::vector<uint32_t> renderPicture(const Mesh& m, const std::function<RenderCam
 // Motion blur: the mean of pictures of the same size (a pixel stays empty if most are empty)
 std::vector<uint32_t> meanPicture(const std::vector<std::vector<uint32_t>>& pictures);
 
+// ===== the background of a picture =====
+struct BgPreset {
+  std::string name;
+  int mode;
+  uint32_t color, color2;
+};
+const std::vector<BgPreset>& bgPresets();
+std::string bgPresetName(const RenderOutput& out);   // "Custom" when no preset matches
+// the empty pixels (alpha 0) take the background
+void fillBackground(const RenderOutput& out, std::vector<uint32_t>& img, int w, int h);
+
 } // namespace model3d

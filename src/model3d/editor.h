@@ -13,6 +13,7 @@
 // of it can be tested without a screen.
 
 #include "model3d/anim.h"
+#include "model3d/light.h"
 #include "model3d/mesh.h"
 #include "model3d/tools.h"
 #include "model3d/ops.h"
@@ -376,6 +377,15 @@ public:
   bool lockCamera = false;                       // Lock Camera to View: navigating moves the camera
   double passepartout = 0.5;                     // darkness outside the camera frame
   void toggleCameraView();                       // Numpad 0
+
+  // ===== lights (editor_light.cpp) =====
+  bool renderedView = false;                     // the viewport shows the scene's lights (Shift+Z)
+  int selectedLight() const { return m_selLight; }
+  void selectLight(int i);                       // 1-based, 0 = none (clears the object selection)
+  int addLight(int type);                        // LightType, at the 3D cursor; returns its number
+  void deleteLight(int i);
+  bool lightFlag(int i, ObjFlag f) const;
+  void setLightFlag(int i, ObjFlag f, bool on);
   void enterCameraView(int i);
   void exitCameraView(bool restore);
   void setActiveCameraSelected();                // Ctrl+Numpad 0
@@ -925,6 +935,8 @@ private:
   bool m_dirty = true;
   bool m_bufShading = true;            // the shading m_buf was drawn with
   bool m_bufOrient = false;            // and the face orientation overlay
+  bool m_bufRendered = false;          // and the scene's lights (Rendered view)
+  LightRig m_rig;                      // the lights of the Rendered view
   RenderCamera m_bufCam;               // and the camera
   bool m_objMode = true;
   SelectMode m_mode = SelectMode::Face, m_editSelMode = SelectMode::Face;
@@ -1084,6 +1096,36 @@ private:
   bool cameraGizmoCenter(Vec3& c) const;
   bool cameraGizmoBegin(int handleKind, const std::optional<Vec3>& axis, double x, double y);
   void cameraSideRows(std::vector<SideItem>& rows) const;
+  // ===== light state (editor_light.cpp) =====
+  int m_selLight = 0;
+  struct LightDrag {
+    bool on = false;
+    int kind = 0, i = 0;               // 0 move, 1 rotate
+    double x0 = 0, y0 = 0, x1 = 0, y1 = 0, px = 0, py = 0, wpp = 1;
+    Vec3 toCam{{0, 0, 1}};
+    std::optional<Vec3> axis;
+    std::string lockKey;
+    Light before;
+  } m_ld;
+  bool lightSelected() const;
+  void keyLightEdit(Light& l);
+  void lightInsertKey();
+  void lightDeleteKey();
+  int pickLight(double x, double y) const;
+  bool lightMouseDown(const MouseEvent& ev);
+  bool startLightTransform(int kind);
+  void lightDragTo(const MouseEvent& ev);
+  void lightDragEnd(bool cancel);
+  bool lightKeyDown(const KeyEvent& ev);
+  void drawLights(Canvas& cv) const;
+  void lightSideRows(std::vector<SideItem>& rows) const;
+  double lightSideValue(const std::string& id, int i) const;
+  void lightSideSet(const std::string& id, int i, double v);
+  bool lightAction(const std::string& id);
+  std::vector<MenuEntry> lightMenu(const std::string& menu) const;
+  void backgroundSideRows(std::vector<SideItem>& rows) const;
+  std::vector<MenuEntry> backgroundMenu(const std::string& menu) const;
+  bool backgroundAction(const std::string& id);
   // the Material tab (editor_material.cpp)
   int m_activeMat = 1;
   int m_selMat = -1;                 // the material of the selection last seen (followSelectionMaterial)

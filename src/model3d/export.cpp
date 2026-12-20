@@ -9,6 +9,7 @@
 #include "model3d/modifiers.h"
 
 #include "model3d/anim.h"
+#include "model3d/light.h"
 #include "model3d/obj_export.h"
 
 #include <zlib.h>
@@ -561,6 +562,42 @@ public:
                           join(channels) + "]}");
       }
 
+    // the lights (KHR_lights_punctual): a node each, its -Z along the light
+    std::vector<std::string> lights;
+    for (const Light& l : m_m.lights) {
+      if (l.flags & kNoRender) continue;
+      const Vec3 d = lightDirection(l);
+      // the turn from -Z to d
+      std::array<double, 4> q{{0, 0, 0, 1}};
+      const double c = -d[2];
+      if (c < -0.999999)
+        q = {{0, 1, 0, 0}};
+      else {
+        const Vec3 a = cross(Vec3{{0, 0, -1}}, d);
+        const double s = std::sqrt((1 + c) * 2);
+        q = {{a[0] / s, a[1] / s, a[2] / s, s / 2}};
+      }
+      const double k = 1 / 255.0;
+      std::string e = "{\"name\":" + jsonStr(l.name) + ",\"type\":\"" +
+                      (l.type == kLightSun ? "directional" : l.type == kLightSpot ? "spot" : "point") +
+                      "\",\"color\":[" + num((l.color & 255) * k) + "," + num(((l.color >> 8) & 255) * k) + "," +
+                      num(((l.color >> 16) & 255) * k) + "],\"intensity\":" +
+                      // a sun in lux; watts as candela over the whole sphere (W / 4 pi)
+                      num(l.type == kLightSun ? l.power : l.power / (4 * 3.14159265358979323846));
+      if (l.type == kLightSpot) {
+        const double outer = std::max(1.0, std::min(180.0, l.spotSize)) / 2 * 3.14159265358979323846 / 180;
+        e += ",\"spot\":{\"innerConeAngle\":" + num(outer * (1 - std::max(0.0, std::min(1.0, l.spotBlend)))) +
+             ",\"outerConeAngle\":" + num(outer) + "}";
+      }
+      lights.push_back(e + "}");
+      m_nodes.push_back("{\"name\":" + jsonStr(l.name) + ",\"translation\":[" + num(l.pos[0]) + "," + num(l.pos[1]) +
+                        "," + num(l.pos[2]) + "],\"rotation\":[" + num(q[0]) + "," + num(q[1]) + "," + num(q[2]) + "," +
+                        num(q[3]) + "],\"extensions\":{\"KHR_lights_punctual\":{\"light\":" +
+                        std::to_string(lights.size() - 1) + "}}}");
+      sceneNodes.push_back(int(m_nodes.size()) - 1);
+    }
+    if (!lights.empty()) m_ext.insert("KHR_lights_punctual");
+
     // the document
     std::string j = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"Libre 3D Modeler\"},\"scene\":0,";
     std::string sn;
@@ -574,6 +611,7 @@ public:
       for (const std::string& e : m_ext) used.push_back(jsonStr(e));
       list("extensionsUsed", used);
     }
+    if (!lights.empty()) j += ",\"extensions\":{\"KHR_lights_punctual\":{\"lights\":[" + join(lights) + "]}}";
     list("nodes", m_nodes);
     list("meshes", m_meshes);
     list("materials", m_materials);

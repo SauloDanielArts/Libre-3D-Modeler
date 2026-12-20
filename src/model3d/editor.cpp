@@ -881,12 +881,14 @@ void Editor::ensureRender()
            a.pos == b.pos && a.persp == b.persp && a.k == b.k && a.panX == b.panX && a.panY == b.panY &&
            a.nearClip == b.nearClip && a.farClip == b.farClip;
   };
+  const bool rendered = renderedView && !model().lights.empty();
   if (!m_dirty && m_buf.w == bw && m_buf.h == bh && m_bufShading == shading && m_bufOrient == faceOrientation &&
-      same(cam, m_bufCam))
+      m_bufRendered == rendered && same(cam, m_bufCam))
     return;
   m_bufCam = cam;
   m_bufShading = shading;
   m_bufOrient = faceOrientation;
+  m_bufRendered = rendered;
   RenderOptions opts;
   opts.shading = shading;
   opts.faceOrientation = faceOrientation;
@@ -903,11 +905,20 @@ void Editor::ensureRender()
     std::vector<int> src;
     Mesh ev = evaluate(model(), false, &src);
     if (m_posed) ev = poseMesh(ev, m_frame, &m_ov);
+    if (rendered) {
+      m_rig = buildLightRig(ev, model().lights, model().world, opts.hiddenObjects, 512);
+      opts.lights = &m_rig;
+    }
     render(ev, bufferCamera(), m_buf, nullptr, remapOptions(opts, src));
     remapBuffer(m_buf, src);
   }
-  else
+  else {
+    if (rendered) {
+      m_rig = buildLightRig(m_mesh, model().lights, model().world, opts.hiddenObjects, 512);
+      opts.lights = &m_rig;
+    }
     render(m_mesh, bufferCamera(), m_buf, nullptr, opts);
+  }
   if (modeling && !m_objMode && m_mode != SelectMode::Vertex) darkenEdges(m_buf, 150);
   m_dirty = false;
 }
@@ -2931,6 +2942,11 @@ bool Editor::mouseDown(const MouseEvent& ev)
   m_mx = ev.x;
   m_my = ev.y;
   if (m_ad.on) return animMouseDown(ev);
+  if (m_ld.on) {
+    if (ev.button == Button::Right) lightDragEnd(true);
+    else if (ev.button == Button::Left) lightDragEnd(false);
+    return true;
+  }
   if (m_cd.on) {
     if (ev.button == Button::Right) cameraDragEnd(true);
     else if (ev.button == Button::Left && m_cd.modal) cameraDragEnd(false);
@@ -2992,6 +3008,7 @@ bool Editor::mouseDown(const MouseEvent& ev)
       if (polyBuild && !m_objMode && m_animMode == AnimMode::None && polyBuildClick(ev)) return true;
       if (gizmoBegin(ev)) return true;
     }
+    if (!m_loop.active && lightMouseDown(ev)) return true;
     if (!m_loop.active && cameraMouseDown(ev)) return true;
   }
   const bool painting = tool == ToolAction::Paint || tool == ToolAction::Erase || tool == ToolAction::Fill ||
@@ -3143,6 +3160,10 @@ bool Editor::mouseMoveImpl(const MouseEvent& ev)
   m_my = ev.y;
   if (m_ad.on) {
     animDragTo(ev);
+    return true;
+  }
+  if (m_ld.on) {
+    lightDragTo(ev);
     return true;
   }
   if (m_cd.on) {
@@ -3350,6 +3371,7 @@ bool Editor::keyDownImpl(const KeyEvent& ev)
     return true;
   }
 
+  if (m_drag.type == DragType::None && !m_ad.on && !m_loop.active && !m_cd.on && lightKeyDown(ev)) return true;
   if (m_drag.type == DragType::None && !m_ad.on && !m_loop.active && cameraKeyDown(ev)) return true;
   if (m_drag.type == DragType::None && !m_cd.on && !m_loop.active && animKeyDown(ev)) return true;
 
@@ -3937,6 +3959,7 @@ void Editor::paint(std::vector<uint32_t>& pixels)
   drawStageFront(cv);
   drawOverlay(cv);
   drawCameras(cv);
+  drawLights(cv);
   drawAnim(cv);
   if (m_animMode != AnimMode::None) drawGizmo(cv);   // over the bones
   drawBrushCursor(cv);

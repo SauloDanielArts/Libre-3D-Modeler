@@ -66,6 +66,34 @@ const std::map<std::string, std::string>& sideHelp()
     {"tab:mod", "Modifiers of the active object: Mirror,\nSubdivision Surface and Boolean. The model keeps the faces\nas you edit them; the view, renders and exports\nshow the result. Also Shade Smooth / Flat."},
     {"mod.add", "Adds a modifier at the end of the list:\nMirror, Subdivision Surface or Boolean."},
     {"tab:fx", "Camera effects: a PS1 / N64 look and palettes\non the picture of the active camera."},
+    {"tab:light", "Lights (Point, Sun, Spot) and the world's\nambient light. Camera renders use them;\nthe viewport shows them in Rendered view (Shift+Z)."},
+    {"lt.rendered", "The viewport shows the scene's lights and shadows\n(Shift+Z). Off: the fixed light of Solid view."},
+    {"lt.ambientFg", "The color of the light that reaches every surface."},
+    {"lt.ambient", "How strong the ambient light is (0: none)."},
+    {"lt.pick:", "Selects this light."},
+    {"lt.addPoint", "A light that shines in all directions\nfrom a point (a lamp)."},
+    {"lt.addSun", "Light from far away in one direction:\nthe same everywhere (the sun)."},
+    {"lt.addSpot", "A cone of light (a spotlight)."},
+    {"lt.name", "The light's name."},
+    {"lt.type", "Point, Sun or Spot."},
+    {"lt.colorFg", "The light's color from the foreground color."},
+    {"lt.power", "Point and Spot: watts (1000 W lights a surface\nabout 4.5 units away fully). Sun: 1 is full light."},
+    {"lt.spotSize", "The angle of the cone, in degrees."},
+    {"lt.spotBlend", "How soft the edge of the cone is (0..1)."},
+    {"lt.shadow", "Hard shadows: what is between the light\nand a surface keeps the light off it."},
+    {"lt.loc", "Where the light is."},
+    {"lt.rot", "Where the light points (Sun, Spot)."},
+    {"lt.aim", "Points the light at the 3D cursor."},
+    {"lt.size", "How big the light is drawn in the viewport."},
+    {"lt.key", "Keyframe of the light at this frame:\nlocation, rotation, color, power, cone, shadow (Pose Mode).\nThe values change smoothly between keys; the shadow changes at the key."},
+    {"lt.worldKey", "Keyframe of the World at this frame: ambient color and strength (Pose Mode).\nThe ambient light changes smoothly between keys."},
+    {"lt.worldUnkey", "Delete the World keyframe at this frame."},
+    {"lt.unkey", "Deletes the light's keyframe at this frame."},
+    {"lt.delete", "Deletes the light (X)."},
+    {"cam.bgPreset", "The background of the renders: transparent,\nphoto studio or showcase backdrops, sky,\nchroma key screens."},
+    {"cam.bg", "Transparent, one color, or a gradient\nfrom top to bottom or from the center out."},
+    {"cam.bgFg", "The first background color from the foreground color."},
+    {"cam.bg2Fg", "The second background color from the foreground color."},
     {"fx.camera", "The camera the effects belong to: the active one.\nEach camera has its own effects."},
     {"fx.on", "Turns the effects of this camera on or off.\nThey change Render, the Camera Preview\nand the render command. Not the 3D view."},
     {"fx.preset", "A whole look at once. Changing a value\nafter it makes it Custom."},
@@ -423,6 +451,7 @@ double Editor::sideValue(const std::string& id, int i) const
   if (id.rfind("pd.", 0) == 0) return densitySideValue(id.substr(3));
   if (id.rfind("fx.", 0) == 0) return fxSideValue(id.substr(3));
   if (id.rfind("mod.", 0) == 0) return modSideValue(id.substr(4));
+  if (id.rfind("lt.", 0) == 0) return lightSideValue(id.substr(3), i);
   const int k = i >= 0 && i < 3 ? kAx[i] : 0;
   if (id == "loc") {
     const auto c = sideCenter(sideVerts());
@@ -479,6 +508,10 @@ void Editor::sideSet(const std::string& id, int i, double x)
   }
   if (id.rfind("mod.", 0) == 0) {
     modSideSet(id.substr(4), x);
+    return;
+  }
+  if (id.rfind("lt.", 0) == 0) {
+    lightSideSet(id.substr(3), i, x);
     return;
   }
   const int k = i >= 0 && i < 3 ? kAx[i] : 0;
@@ -578,6 +611,7 @@ std::string Editor::sideText(const std::string& id) const
   if (id.rfind("mat.", 0) == 0) return materialSideText(id.substr(4));
   if (id == "cam.name" && m_selCam && m_selCam <= int(model().cameras.size()))
     return model().cameras[m_selCam - 1].name;
+  if (id == "lt.name" && lightSelected()) return model().lights[size_t(m_selLight - 1)].name;
   if (id == "name" && m_activeObj) return objName(m_activeObj);
   return "";
 }
@@ -590,6 +624,23 @@ void Editor::sideSetText(const std::string& id, const std::string& text)
   }
   if (id.rfind("mat.", 0) == 0) {
     materialSideSetText(id.substr(4), text);
+    return;
+  }
+  if (id == "lt.name") {
+    if (!lightSelected() || text.empty()) return;
+    std::string s = text;
+    for (char& c : s)
+      if (c == '\r' || c == '\n') c = ' ';
+    Light& l = camModel().lights[size_t(m_selLight - 1)];
+    if (s == l.name) return;
+    Mesh& m = camModel();
+    l.name = s;
+    for (const Light& o : m.lights)
+      if (&o != &l && o.name == s) {
+        l.name = uniqueLightName(m, s);
+        break;
+      }
+    changed("Rename Light");
     return;
   }
   if (id == "cam.name") {
@@ -649,8 +700,8 @@ std::vector<SideItem> Editor::sideItems() const
   // the tabs, one under the other in the strip at the right, and the button that folds it
   const char* const tabs[][2] = {{"item", "Item"}, {"tool", "Tool"}, {"view", "View"},
                                  {"anim", "Anim"}, {"rig", "Rig"}, {"face", "Face"}, {"mat", "Material"},
-                                 {"fx", "Effects"}, {"mod", "Modifiers"}};
-  const int nTabs = 9;
+                                 {"fx", "Effects"}, {"mod", "Modifiers"}, {"light", "Light"}};
+  const int nTabs = 10;
   for (int t = 0; t < nTabs; ++t) {
     SideItem it;
     it.kind = SideItem::Tab;
@@ -774,6 +825,11 @@ std::vector<SideItem> Editor::sideItems() const
     modSideRows(rows);
     for (size_t i = first; i < rows.size(); ++i) rows[i].h = rows[i].kind == SideItem::Head ? ui(kHeadH) : ui(kRowH);
   }
+  else if (sideTab == "light") {
+    const size_t first = rows.size();
+    lightSideRows(rows);
+    for (size_t i = first; i < rows.size(); ++i) rows[i].h = rows[i].kind == SideItem::Head ? ui(kHeadH) : ui(kRowH);
+  }
   else if (sideTab == "fx") {
     const size_t first = rows.size();
     fxSideRows(rows);
@@ -819,6 +875,11 @@ std::vector<SideItem> Editor::sideItems() const
     add(SideItem::Number, "cam.outH", "Height", std::to_string(model().render.h) + " px");
     add(SideItem::Toggle, "cam.useRegion", "Use Render Region", "", -1, model().render.useRegion);
     add(SideItem::Toggle, "cam.crop", "Crop to Render Region", "", -1, model().render.crop);
+    {
+      const size_t first = rows.size();
+      backgroundSideRows(rows);
+      for (size_t i = first; i < rows.size(); ++i) rows[i].h = ui(kRowH);
+    }
     add(SideItem::Button, "cam.renderImage", "Render Image");
     add(SideItem::Button, "cam.renderAnim", "Render Animation");
     add(SideItem::Button, "cam.renderKeys", "Render Keyframes");

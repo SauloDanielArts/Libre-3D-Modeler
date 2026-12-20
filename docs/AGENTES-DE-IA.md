@@ -41,7 +41,7 @@ libre3dmodeler --batch modelo.ase3d \
 |---|---|
 | `help` | A lista de comandos |
 | `new` | Um modelo novo (um cubo); vira o documento ativo |
-| `info` | O modelo: modo, quadro, objetos (nome, faces, limites, selecionado, oculto), contagem da seleção, materiais, câmeras (alvo, número de keys), ossos, ações |
+| `info` | O modelo: modo, quadro, objetos (nome, faces, limites, selecionado, oculto), contagem da seleção, materiais, câmeras (alvo, número de keys), luzes (tipo, posição, potência, sombra, keys), World, ossos, ações |
 | `actions [menu]` | Todos os botões da barra e da timeline da visão 3D, com os menus: os ids que o `run` aceita, o atalho e se estão ligados agora |
 | `run <id>...` | Executa ações pelo id, como a barra e os menus: `add:Cube`, `editmode`, `selectall`, `extrude`, `inset`, `mirror`, `normout`... |
 | `number <id> <valor>` | Define um botão numérico da barra (os que o `actions` mostra com `"number"`) |
@@ -73,6 +73,11 @@ Palavras com espaço vão entre aspas: `select "Cadeira Velha"`.
 3. `screenshot` depois de uma mudança, e olhe a imagem.
 4. `undo` quando o resultado estiver errado.
 5. `save` e `export`.
+
+As luzes ficam na aba `light`: `run addlight:sun` (ou `point`, `spot`) adiciona uma e a seleciona,
+`side light` lista os campos, `set lt.power -1 500` define um número, `run side:lt.shadow` liga ou
+desliga a sombra, `run side:lt.key` cria a chave da luz (Pose Mode). O fundo do render é
+`run bgpreset:N` (0 Transparent ... 11 Black).
 
 Os efeitos de câmera (visual PS1 / N64, paletas) ficam na aba `fx`: `side fx` lista os campos;
 `run fxset:preset=1` escolhe um preset (a ordem do menu Preset, 0 é Off), `set fx.pixel -1 2`

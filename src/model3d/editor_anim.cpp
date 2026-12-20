@@ -15,6 +15,7 @@
 
 #include "model3d/camera.h"
 #include "model3d/canvas.h"
+#include "model3d/light.h"
 
 #include <algorithm>
 #include <cmath>
@@ -172,6 +173,7 @@ void Editor::setFrame(int f)
   if (syncCameras(editModelRef(), f) && m_camView >= 1 && m_camView <= int(model().cameras.size())) {
     applyCameraToView(model().cameras[m_camView - 1]);
   }
+  syncLights(editModelRef(), f);
   repose();
   m_dirty = true;
 }
@@ -268,8 +270,10 @@ void Editor::insertKeys()
   if (owners().empty()) {
     if (cam)
       cameraInsertKey();
+    else if (lightSelected())
+      lightInsertKey();
     else if (!matTab)
-      say("Insert Keyframe: select objects, bones or a camera");
+      say("Insert Keyframe: select objects, bones, a camera or a light");
     return;
   }
   if (cam)
@@ -319,15 +323,18 @@ void Editor::keyCurrentState()
   if (m_animMode != AnimMode::Pose) return;
   const bool cam = m_selCam >= 1 && m_selCam <= int(model().cameras.size());
   const bool pose = !owners().empty();
-  if (!cam && !pose) return;
+  const bool light = lightSelected();
+  if (!cam && !pose && !light) return;
   const bool wasKeying = m_keyingNow;
   m_keyingNow = true;
   if (cam)
     putCameraKey(camModel().cameras[m_selCam - 1], m_frame);
+  if (light)
+    putLightKey(camModel().lights[size_t(m_selLight - 1)], m_frame);
   if (pose)
     insertPoseKeys();
   else
-    changed("Camera Keyframe");
+    changed(cam ? "Camera Keyframe" : "Light Keyframe");
   m_keyingNow = wasKeying;
 }
 
@@ -604,6 +611,7 @@ void Editor::deleteKeys()
       (m_animMode == AnimMode::None || m_animMode == AnimMode::Pose) &&
       deleteCameraKey(m.cameras[m_selCam - 1], m_frame))
     ++n;
+  if (lightSelected() && deleteLightKey(m.lights[size_t(m_selLight - 1)], m_frame)) ++n;
   for (int s : slots)
     if (delStep(m.anim.slots[s - 1].keys, m_frame)) ++n;
   for (int id : visObjs)
@@ -1596,6 +1604,7 @@ bool Editor::animMouseDown(const MouseEvent& ev)
   // the gizmo moves, rotates and scales the bones, the joints and the objects
   if (tool == ToolAction::Model && m_animMode != AnimMode::Weight && gizmoBegin(ev)) return true;
   // Pose Mode: a click on a camera selects it (missing it clears it, below)
+  if (m_animMode == AnimMode::Pose && lightMouseDown(ev)) return true;
   if (m_animMode == AnimMode::Pose && cameraMouseDown(ev)) return true;
   if (m_animMode == AnimMode::Bones) {
     std::pair<int, int> j;
@@ -1977,6 +1986,8 @@ std::vector<int> Editor::keyFramesShown() const
   // the selected camera's keys too
   if (m_selCam >= 1 && m_selCam <= int(m.cameras.size()))
     for (const CameraKey& k : m.cameras[m_selCam - 1].keys) fs.insert(k.frame);
+  if (lightSelected())
+    for (const LightKey& k : m.lights[size_t(m_selLight - 1)].keys) fs.insert(k.frame);
   return std::vector<int>(fs.begin(), fs.end());
 }
 
@@ -1986,7 +1997,7 @@ std::vector<Editor::KeyChan> Editor::keyChannels() const
   std::vector<KeyChan> out;
   auto list = owners();
   // a selected camera alone: only its keys (keyFramesShown), not those of every object
-  if (list.empty() && m_selCam >= 1 && m_selCam <= int(r.cameras.size())) return out;
+  if (list.empty() && ((m_selCam >= 1 && m_selCam <= int(r.cameras.size())) || lightSelected())) return out;
   if (list.empty()) {
     for (const auto& kv : r.anim.objs) list.push_back({false, kv.first});
     for (int i = 1; i <= int(r.anim.bones.size()); ++i) list.push_back({true, i});
@@ -2128,6 +2139,18 @@ bool Editor::moveKeyFrames(const std::set<int>& frames, int delta)
     ck.insert(ck.end(), moved.begin(), moved.end());
     std::sort(ck.begin(), ck.end(), [](const CameraKey& a, const CameraKey& b) { return a.frame < b.frame; });
   }
+  if (lightSelected()) {
+    std::vector<LightKey>& lk = m.lights[size_t(m_selLight - 1)].keys;
+    std::vector<LightKey> moved, kept;
+    for (const LightKey& k : lk) (frames.count(k.frame) ? moved : kept).push_back(k);
+    std::set<int> to;
+    for (LightKey& k : moved) to.insert(k.frame += delta);
+    lk.clear();
+    for (const LightKey& k : kept)
+      if (!to.count(k.frame)) lk.push_back(k);
+    lk.insert(lk.end(), moved.begin(), moved.end());
+    std::sort(lk.begin(), lk.end(), [](const LightKey& a, const LightKey& b) { return a.frame < b.frame; });
+  }
   std::set<int> sel;
   for (int f : m_keySel) sel.insert(frames.count(f) ? f + delta : f);
   m_keySel = sel;
@@ -2218,6 +2241,13 @@ bool Editor::deleteSelectedKeys()
     ck.erase(std::remove_if(ck.begin(), ck.end(), [&](const CameraKey& k) { return m_keySel.count(k.frame) > 0; }),
              ck.end());
     n += int(before - ck.size());
+  }
+  if (lightSelected()) {
+    std::vector<LightKey>& lk = m.lights[size_t(m_selLight - 1)].keys;
+    const size_t before = lk.size();
+    lk.erase(std::remove_if(lk.begin(), lk.end(), [&](const LightKey& k) { return m_keySel.count(k.frame) > 0; }),
+             lk.end());
+    n += int(before - lk.size());
   }
   m_keySel.clear();
   if (!n) return false;

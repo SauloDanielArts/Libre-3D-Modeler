@@ -139,6 +139,8 @@ private:
     bool bonesChanged = false;
     int cam = 0;                    // the selected camera (it and objects exclude each other)
     bool camChanged = false;
+    int light = 0;                  // the selected light (as the camera)
+    bool lightChanged = false;
     bool arm = false;               // the armature (Object Mode)
     bool armChanged = false;
   };

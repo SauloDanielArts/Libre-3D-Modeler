@@ -25,6 +25,7 @@
 #include "app/ui/model3d_textures.h"
 #include "app/ui/model3d_view.h"
 #include "app/ui_context.h"
+#include "model3d/light.h"
 #include "doc/document.h"
 #include "doc/documents.h"
 #include "doc/image.h"
@@ -265,7 +266,7 @@ std::vector<std::string> splitWords(const std::string& line)
 const char* kHelp =
   "help                         this list\n"
   "new                          a new model (a cube) becomes the active document\n"
-  "info                         the model: objects, selection, materials, cameras, bones, actions\n"
+  "info                         the model: objects, selection, materials, cameras, lights, bones, actions\n"
   "actions [menu]               the buttons of the bar and their menus (ids for run)\n"
   "run <id>...                  runs actions by id (as the bar and the menus do)\n"
   "number <id> <value>          sets a number button of the bar\n"
@@ -582,7 +583,16 @@ private:
       o += std::string(i ? "," : "") + "{\"index\":" + std::to_string(i + 1) + ",\"name\":" + quote(m.cameras[i].name) +
            ",\"active\":" + (m.activeCam == int(i) + 1 ? "true" : "false") + ",\"target\":" + vec(m.cameras[i].target) +
            ",\"keys\":" + std::to_string(m.cameras[i].keys.size()) + "}";
-    o += "],\"bones\":[";
+    o += "],\"lights\":[";
+    for (size_t i = 0; i < m.lights.size(); ++i) {
+      const model3d::Light& l = m.lights[i];
+      o += std::string(i ? "," : "") + "{\"index\":" + std::to_string(i + 1) + ",\"name\":" + quote(l.name) +
+           ",\"type\":" + quote(model3d::lightTypeName(l.type)) + ",\"location\":" + vec(l.pos) +
+           ",\"power\":" + num(l.power) + ",\"shadow\":" + (l.shadow ? "true" : "false") +
+           ",\"keys\":" + std::to_string(l.keys.size()) + "}";
+    }
+    o += "],\"world\":{\"strength\":" + num(m.world.strength) + ",\"keys\":" + std::to_string(m.world.keys.size()) + "}";
+    o += ",\"bones\":[";
     for (size_t i = 0; i < m.anim.bones.size(); ++i)
       o += std::string(i ? "," : "") + "{\"index\":" + std::to_string(i + 1) + ",\"name\":" + quote(m.anim.bones[i].name) +
            ",\"parent\":" + std::to_string(m.anim.bones[i].parent) + ",\"head\":" + vec(m.anim.bones[i].head) +

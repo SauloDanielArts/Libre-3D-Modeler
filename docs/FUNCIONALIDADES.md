@@ -572,6 +572,35 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
 - **Render Turntable** (aba View > Output): uma órbita completa de 24 quadros em volta do modelo
   (15° por quadro), com o enquadramento da vista atual, num sprite novo — a pose do quadro atual.
 
+### Luzes e fundo
+
+- **Luzes** como as do Blender: **Add > Light > Point** (lâmpada), **Sun** (sol: uma direção, igual
+  em toda parte) e **Spot** (holofote: um cone com borda suave). Cada luz é um objeto no Outliner
+  (ocultar, não renderizar, não selecionar, renomear, apagar) e na aba **Light** da barra lateral:
+  tipo, cor (da cor de frente), potência em watts (força, no sol), tamanho e borda do cone, posição,
+  rotação, **Point at the 3D Cursor** (apontar para o cursor 3D) e o tamanho desenhado.
+- Na visão 3D, a luz selecionada se move com **G** e gira com **R** (X, Y, Z travam um eixo, Ctrl
+  arredonda o ângulo); **X** apaga.
+- **Sombras**: cada luz tem a opção **Shadow**, ligada (sombras duras, que combinam com pixel art e
+  com o visual PS1) ou desligada (mais rápido: a luz só clareia as faces voltadas para ela).
+- **World**: uma luz ambiente (cor e força) que chega em todas as superfícies.
+- A luz cai em 16 degraus, como a luz fixa, ou nas faixas do efeito cel shading.
+- **Onde aparecem**: o render da câmera, as imagens e os vídeos sempre usam as luzes da cena (a luz
+  fixa quando a cena não tem nenhuma). A visão 3D continua com a luz fixa para editar; **Shading >
+  Rendered (Shift+Z)** mostra as luzes da cena nela também.
+- **Keyframes das luzes** (Pose Mode, **I** com a luz selecionada, ou Auto Keying): posição,
+  rotação, cor, potência, cone e sombra. Os valores mudam suavemente entre as chaves, então uma cena
+  pode ir do dia para a noite; a sombra liga ou desliga na chave. As chaves aparecem na timeline,
+  onde se movem e se apagam como as outras. O **World** tem chaves próprias (cor e força da luz
+  ambiente) na aba Light.
+- Exportadas no glTF e GLB (`KHR_lights_punctual`, lido por Unity, Godot, Three.js e Sketchfab).
+  Salvas com o modelo.
+- **Fundo do render** (aba View > Output): **Transparente**, uma **Cor**, um degradê **Linear** ou
+  **Radial** de duas cores, ou um preset: Studio White (estúdio branco), Studio Gray, Dark Infinity
+  (fundo infinito escuro), Showcase Spotlight (vitrine), Warm Paper, Sky (céu), Sunset (pôr do sol),
+  Night, Green Screen, Blue Screen e Black. Vale para imagens, vídeos e turntables; a névoa não o
+  muda.
+
 ## 12. Importação e exportação
 
 - O modelo é salvo no `.ase3d` junto com o sprite.

@@ -15,6 +15,7 @@
 
 #include "model3d/camera.h"
 #include "model3d/canvas.h"
+#include "model3d/light.h"
 
 #include <algorithm>
 #include <cmath>
@@ -89,6 +90,7 @@ void Editor::selectCamera(int i)
   const int n = int(model().cameras.size());
   m_selCam = i >= 1 && i <= n && !cameraFlag(i, kHidden) && !cameraFlag(i, kNoSelect) ? i : 0;
   if (m_selCam) {
+    m_selLight = 0;
     m_selArm = false;
     m_selF.clear();
     m_selV.clear();
@@ -930,6 +932,13 @@ std::vector<uint32_t> Editor::renderFrame(int f, bool current, const Texture* te
     if (kv.second & (kHidden | kNoRender)) opts.hiddenObjects.insert(kv.first);
   opts.matTex = matTex ? *matTex : materialTextures(m_matTex);
   opts.solid = kDefaultMaterialColor;   // faces without a material: the default material
+  opts.output = &out;
+  // the scene's lights at frame f (none: the fixed light)
+  LightRig rig;
+  if (!model().lights.empty()) {
+    rig = buildLightRig(*mesh, current ? model().lights : lightsAt(model(), f), current ? model().world : worldAt(model(), f), opts.hiddenObjects);
+    opts.lights = &rig;
+  }
   (void)tex;
   const CameraFx* fx = ci ? &model().cameras[ci - 1].fx : nullptr;
   std::vector<uint32_t> full = renderPicture(*mesh, [&](int w, int h) { return cameraRender(view, w, h); }, W, H,
@@ -1002,6 +1011,12 @@ std::vector<uint32_t> Editor::renderTurntableFrame(int idx, int count, const Tex
   if (mods) {
     ev = evaluate(model(), true);
     if (m_posed) ev = poseMesh(ev, m_frame, &m_ov);
+  }
+  opts.output = &out;
+  LightRig rig;
+  if (!model().lights.empty()) {
+    rig = buildLightRig(mods ? ev : m_mesh, model().lights, model().world, opts.hiddenObjects);
+    opts.lights = &rig;
   }
   std::vector<uint32_t> full = renderPicture(mods ? ev : m_mesh, [&](int w, int h) { return cameraRender(view, w, h); },
                                              W, H, opts, fx, fxPalette(fx), idx);

@@ -49,7 +49,7 @@ step() { echo; echo "##### $* ($(( ($(date +%s) - START) / 60 )) min)"; }
 
 if [ $WIN = 1 ]; then
   step "Windows $VERSION"
-  RELEASE_VERSION="$VERSION" JOBS="$JOBS" cmd.exe //c build-windows.bat
+  RELEASE_VERSION="$VERSION" JOBS="$JOBS" cmd.exe //c "$(cygpath -w "$REPO/build-windows.bat")"
   ZIP="builds/Libre3DModeler-$VERSION-windows-x64.zip"
   [ -f "$ZIP" ] || { echo "No $ZIP"; exit 1; }
   FILES+=("$ZIP")

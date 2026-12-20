@@ -205,7 +205,7 @@ void Editor::alignCameraToView()
 // after a camera edit: Auto Keying keys it at this frame
 void Editor::keyCameraEdit(Camera& c)
 {
-  if (autoKey) putCameraKey(c, m_frame);
+  if (keyingOn()) putCameraKey(c, m_frame);
 }
 
 int Editor::addCamera(const std::string& name)
@@ -262,6 +262,10 @@ void Editor::cameraInsertKey()
 {
   if (!m_selCam) {
     say("Insert Keyframe: select a camera first");
+    return;
+  }
+  if (m_animMode != AnimMode::Pose) {
+    say(kPoseOnlyKeys);
     return;
   }
   Camera& c = camModel().cameras[m_selCam - 1];

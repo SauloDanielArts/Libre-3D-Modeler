@@ -862,7 +862,7 @@ void Editor::changed(const std::string& label)
     // Auto Keying guards the pose/camera beside committed edits too (sidebar
     // variables of every tab, not only posing by dragging); only when this
     // edit actually changes the model (a selection-only changed() must not key)
-    if (autoKey && !m_keyingNow && serialize(model()) != m_saved) keyCurrentState();
+    if (keyingOn() && !m_keyingNow && serialize(model()) != m_saved) keyCurrentState();
     commit(label);
   }
 }

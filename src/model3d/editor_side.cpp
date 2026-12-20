@@ -253,7 +253,7 @@ const std::map<std::string, std::string>& sideHelp()
     {"an.key", "Keeps the pose of the selection\nat this frame."},
     {"an.unkey", "Removes the keyframe of the selection\nat this frame."},
     {"an.interp", "How the values go from one keyframe\nto the next: Constant, Linear or Bezier."},
-    {"an.autoKey", "Moving, posing, painting or editing\na sidebar variable inserts keyframes by itself."},
+    {"an.autoKey", "In Pose Mode, moving, posing, painting or editing\na sidebar variable inserts keyframes by itself."},
     {"an.play", "Plays the animation (Space)."},
     {"an.timeline", "Shows or hides the timeline."},
     {"an.graph", "The curves of the active item,\nto edit them."},

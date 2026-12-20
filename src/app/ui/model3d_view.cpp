@@ -3393,7 +3393,7 @@ bool Model3dView::applyStroke(Transaction& transaction, Stroke& s)
   if (auto cel = s.layer->cel(doc::frame_t(s.frame))) {
     // with Auto Keying, painting a texture shared by linked frames gives this frame
     // its own copy first (a new texture keyframe), so the other frames keep theirs
-    if (m_ed.autoKey && !s.atlas && cel->links() > 0) {
+    if (m_ed.keyingOn() && !s.atlas && cel->links() > 0) {
       transaction.execute(new cmd::UnlinkCel(cel));
       newKey = true;
     }
@@ -3403,7 +3403,7 @@ bool Model3dView::applyStroke(Transaction& transaction, Stroke& s)
   else {
     auto added = std::make_shared<doc::Cel>(doc::frame_t(s.frame), img);
     transaction.execute(new cmd::AddCel(s.layer, added));
-    newKey = m_ed.autoKey && !s.atlas;
+    newKey = m_ed.keyingOn() && !s.atlas;
   }
   return newKey;
 }

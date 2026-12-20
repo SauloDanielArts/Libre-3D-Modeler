@@ -78,6 +78,8 @@ struct KeyEvent {
 };
 
 // What the left button does: the active tool of the program.
+constexpr const char* kPoseOnlyKeys = "Keyframes are inserted only in Pose Mode (Ctrl+Tab)";
+
 enum class ToolAction { Model, Paint, Erase, Fill, Pick, Pan, Zoom };
 
 enum class SelectMode { Vertex, Edge, Face };
@@ -256,6 +258,8 @@ public:
   int spriteFrames = 1;                          // set by the host
   bool playing = false;                          // the host plays the frames while on
   bool autoKey = false;
+  // keyframes are captured only in Pose Mode: elsewhere an edit must not change the animation
+  bool keyingOn() const { return autoKey && m_animMode == AnimMode::Pose; }
   bool autoArtKey = true;                        // a sprite's active frame keys the 3D timeline
   bool timelineShown = true;
   int boneDisplay = 0;                           // 0 octahedral, 1 stick, 2 b-bone, 3 envelope, 4 wire

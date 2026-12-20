@@ -406,8 +406,10 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   ossos (não os escondidos); no Object Mode, com a armature selecionada, entra no Pose Mode.
 - **Modos**: Pose Mode (Ctrl+Tab), Bone Edit e Weight Paint (sliders Weight e Radius no topo da aba Rig;
   **[** / **]** mudam o tamanho do pincel).
-- **Keyframes** de localização, rotação e escala (I insere, Alt+I apaga); **Auto Keying** (desligado
-  sempre que o programa abre); com ele
+- **Keyframes** de localização, rotação e escala (I insere, Alt+I apaga). Keyframes de objetos,
+  ossos, câmeras e visibilidade só são inseridos **no Pose Mode**: nos outros modos, as edições
+  nunca mudam a animação. O **Auto Keying** (desligado sempre que o programa abre) também só
+  chaveia no Pose Mode; com ele
   ligado, ao terminar uma pintura (traço ou balde) o key frame do objeto pintado é inserido no
   quadro atual na hora, e se a textura do quadro estava ligada a outros ele ganha uma **cópia
   própria** (os outros quadros mantêm a sua). Editar uma variável no painel lateral (abas Item,
@@ -503,7 +505,7 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   **Ctrl+Numpad 0** torna a câmera selecionada a ativa; **Ctrl+Alt+Numpad 0** alinha a ativa à vista.
 - **Lock Camera to View**: navegar na Camera View move a câmera.
 - **Keyframes de câmera** (I / Alt+I): posição, rotação, lente, tipo (perspectiva/ortográfica) e
-  clips, com transição suave. Com o Auto Keying ligado, mover a câmera (inclusive os campos do
+  clips, com transição suave (inseridos só no Pose Mode). Com o Auto Keying ligado, mover a câmera (inclusive os campos do
   painel) a chaveia sozinha. Uma câmera nova não tem key (mesmo com Auto Keying), então ela fica
   onde for movida até receber uma key. Com keys selecionadas na timeline, X / Delete apagam as
   keys, não a câmera.

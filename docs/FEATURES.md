@@ -397,8 +397,10 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   Pose Mode.
 - **Modes**: Pose Mode (Ctrl+Tab), Bone Edit and Weight Paint (Weight and Radius sliders at the top of
   the Rig tab; **[** / **]** change the brush size).
-- **Keyframes** for location, rotation and scale (I inserts, Alt+I deletes); **Auto Keying** (off each
-  time the program starts); with it on,
+- **Keyframes** for location, rotation and scale (I inserts, Alt+I deletes). Keyframes of objects,
+  bones, cameras and visibility are inserted **only in Pose Mode**: in the other modes, edits never
+  change the animation. **Auto Keying** (off each time the program starts) also keys only in Pose
+  Mode; with it on,
   a finished paint stroke (or fill) inserts the painted object's keyframe at the current frame
   right away, and a frame whose texture was linked to others gets **its own copy** (the other
   frames keep theirs). Editing a variable in the sidebar (Item, Tool, Anim, Rig, Face or Material
@@ -493,7 +495,7 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   active camera to the view.
 - **Lock Camera to View**: navigating in Camera View moves the camera.
 - **Camera keyframes** (I / Alt+I): location, rotation, lens, type (perspective/orthographic) and
-  clips, eased between keys. With Auto Keying on, moving the camera (including the sidebar fields)
+  clips, eased between keys (inserted in Pose Mode only). With Auto Keying on, moving the camera (including the sidebar fields)
   keys it by itself. A new camera has no key (also with Auto Keying), so it stays where it is moved
   until a key is inserted. With keys selected on the timeline, X / Delete delete the keys, not the
   camera.

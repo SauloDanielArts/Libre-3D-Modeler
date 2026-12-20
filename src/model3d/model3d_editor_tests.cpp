@@ -1046,6 +1046,9 @@ TEST(Model3dEditor, TimelineKeys)
   t.ed.spriteFrames = 20;
   t.ed.addPrimitive("Cube");
   const int id = t.ed.activeObject();
+  t.ed.insertKeys();   // keys only in Pose Mode
+  EXPECT_EQ(0u, t.ed.model().anim.objs.count(id));
+  t.ed.runAction("animmode:pose");
   t.ed.setFrame(2);
   t.ed.insertKeys();
   t.ed.setFrame(5);
@@ -1386,6 +1389,7 @@ TEST(Model3dEditor, PaintingMakesTheObjectActive)
   // with Auto Keying, the keyframe is there as soon as the stroke ends
   t.ed.spriteFrames = 10;
   t.ed.autoKey = true;
+  t.ed.runAction("animmode:pose");
   t.ed.setFrame(4);
   t.paint();
   const size_t c0 = t.commits.size();
@@ -2686,6 +2690,10 @@ TEST(Model3dEditor, CameraKeysOnAddAndDelete)
   t.ed.autoKey = false;
   ASSERT_EQ(1u, t.ed.model().cameras.size());
   EXPECT_TRUE(t.ed.model().cameras[0].keys.empty());
+  // I keys only in Pose Mode
+  t.key("i");
+  EXPECT_TRUE(t.ed.model().cameras[0].keys.empty());
+  t.ed.runAction("animmode:pose");
   // with its key selected on the timeline, X deletes the key and keeps the camera
   t.key("i");
   ASSERT_EQ(1u, t.ed.model().cameras[0].keys.size());
@@ -2771,6 +2779,7 @@ TEST(Model3dEditor, Cameras)
 
   // keys at frames 1 and 5: frame 3 is in between, the render follows them
   t.ed.spriteFrames = 5;
+  t.ed.runAction("animmode:pose");
   t.ed.setFrame(1);
   t.key("i");
   const double lens1 = t.ed.model().cameras[0].lens;
@@ -4985,6 +4994,7 @@ TEST(Model3dEditor, InsertKeysGuardsPoseAndArt)
   (void)asked0;
   t.ed.runAction("side:mat.new");
   ASSERT_EQ(1, t.ed.activeMaterial());
+  t.ed.runAction("animmode:pose");
   // manual I: pose key + art key, both at frame 1
   t.key("i");
   ASSERT_EQ(1u, t.ed.model().anim.objs.count(obj));

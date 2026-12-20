@@ -258,10 +258,13 @@ void Editor::insertKeys()
   // lose the other one's keyframes.)
   const bool matTab = sideTab == "mat" && activeMaterial();
   if (matTab) materialAction("artKey");
+  if (m_animMode != AnimMode::Pose) {
+    if (!matTab) say(kPoseOnlyKeys);
+    return;
+  }
   // a selected camera keys too (its whole state: location, rotation, lens,
   // type, clips), alone or beside the pose of the selected objects/bones
-  const bool cam = m_selCam >= 1 && m_selCam <= int(model().cameras.size()) &&
-                   (m_animMode == AnimMode::None || m_animMode == AnimMode::Pose);
+  const bool cam = m_selCam >= 1 && m_selCam <= int(model().cameras.size());
   if (owners().empty()) {
     if (cam)
       cameraInsertKey();
@@ -276,6 +279,10 @@ void Editor::insertKeys()
 
 void Editor::insertPoseKeys()
 {
+  if (m_animMode != AnimMode::Pose) {
+    say(kPoseOnlyKeys);
+    return;
+  }
   const auto list = owners();
   if (list.empty()) {
     say("Insert Keyframe: select objects or bones");
@@ -309,9 +316,9 @@ void Editor::insertPoseKeys()
 // its key undo together as one step.
 void Editor::keyCurrentState()
 {
-  const bool cam = m_selCam >= 1 && m_selCam <= int(model().cameras.size()) &&
-                   (m_animMode == AnimMode::None || m_animMode == AnimMode::Pose);
-  const bool pose = m_animMode == AnimMode::Pose && !owners().empty();
+  if (m_animMode != AnimMode::Pose) return;
+  const bool cam = m_selCam >= 1 && m_selCam <= int(model().cameras.size());
+  const bool pose = !owners().empty();
   if (!cam && !pose) return;
   const bool wasKeying = m_keyingNow;
   m_keyingNow = true;
@@ -401,7 +408,7 @@ bool Editor::sidePoseSet(const std::string& id, int i, double x)
   repose();
   if (m_sideEditing)
     m_sideLabel = label;   // sideEndEdit commits (and Auto Keying keys in changed())
-  else if (autoKey)
+  else if (keyingOn())
     insertPoseKeys();
   // else: the override alone poses for the session, like a gizmo drag without Auto Keying
   return true;
@@ -411,7 +418,7 @@ bool Editor::sidePoseSet(const std::string& id, int i, double x)
 // at the current frame right away: the host has already given the frame its own texture
 void Editor::keyPaintedObject(int obj)
 {
-  if (!autoKey || obj <= 0 || dragging()) return;
+  if (!keyingOn() || obj <= 0 || dragging()) return;
   const std::vector<int> alive = objectIds();
   if (!std::binary_search(alive.begin(), alive.end(), obj)) return;
   Mesh& m = editModelRef();
@@ -634,7 +641,7 @@ void Editor::clearPose(int which)
     (o.first ? m_ov.bone : m_ov.obj)[o.second] = v;
   }
   say(which == 0 ? "Location cleared" : which == 1 ? "Rotation cleared" : "Scale cleared");
-  if (autoKey)
+  if (keyingOn())
     insertPoseKeys();
   else
     repose();
@@ -870,6 +877,10 @@ void Editor::parentRigid()
 
 void Editor::keyVisibility(bool show)
 {
+  if (m_animMode != AnimMode::Pose) {
+    say(kPoseOnlyKeys);
+    return;
+  }
   if (m_selObj.empty()) {
     say(show ? "Show: select objects" : "Hide: select objects");
     return;
@@ -1458,7 +1469,7 @@ void Editor::animDragEnd(bool cancel)
       say("Cancelled");
       repose();
     }
-    else if (autoKey) {
+    else if (keyingOn()) {
       // the whole chain moved by Auto IK gets its keys
       if (d.ikBone) {
         Mesh& m = editModelRef();
@@ -2346,7 +2357,7 @@ bool Editor::timelineAction(const std::string& id)
   }
   else if (id == "tl:auto") {
     autoKey = !autoKey;
-    say(autoKey ? "Auto Keying on: posing inserts keyframes" : "Auto Keying off");
+    say(autoKey ? "Auto Keying on: posing in Pose Mode inserts keyframes" : "Auto Keying off");
   }
   else if (id == "tl:graph") graphShown = !graphShown;
   else return false;
@@ -3475,6 +3486,10 @@ bool Editor::animAction(const std::string& id)
   else if (id == "clearParent") parentObjects(true);
   else if (id == "visible") {
     if (!m_activeObj) return false;
+    if (m_animMode != AnimMode::Pose) {
+      say(kPoseOnlyKeys);
+      return true;
+    }
     const bool vis = objVisible(m, m_activeObj, m_frame, &m_ov);
     if (an.vis[m_activeObj].empty() && m_frame > 1) setStep(an.vis[m_activeObj], 1, 1);
     setStep(an.vis[m_activeObj], m_frame, vis ? 0 : 1);

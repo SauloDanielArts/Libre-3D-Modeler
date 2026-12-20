@@ -15,7 +15,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <set>
 
 namespace model3d {
 
@@ -40,15 +39,6 @@ bool splitIndex(const std::string& id, std::string& key, int& index)
 
 const char* const kAxisNames[] = {"X", "Y", "Z"};
 const char* const kOpNames[] = {"Difference", "Union", "Intersect"};
-
-// the objects of the model, by id
-std::vector<int> objectIds(const Mesh& m)
-{
-  std::set<int> ids;
-  for (const Face& f : m.faces)
-    if (f.obj) ids.insert(f.obj);
-  return std::vector<int>(ids.begin(), ids.end());
-}
 
 } // anonymous namespace
 
@@ -119,7 +109,7 @@ void Editor::modSideRows(std::vector<SideItem>& rows) const
     }
     else if (md.kind == kModBoolean) {
       add(SideItem::Choice, "op" + s, "Operation", kOpNames[std::max(0, std::min(2, md.op))]);
-      const std::vector<int> ids = objectIds(model());
+      const std::vector<int> ids = objectIds();
       const bool there = md.operand && std::find(ids.begin(), ids.end(), md.operand) != ids.end();
       add(SideItem::Choice, "operand" + s, "Object", there ? objName(md.operand) : "(none)");
       if (there)
@@ -226,7 +216,7 @@ std::vector<MenuEntry> Editor::modMenu(const std::string& menu) const
   if (k == "op")
     for (int o = 0; o < 3; ++o) add(pre + std::to_string(o), kOpNames[o], md.op == o);
   else if (k == "operand")
-    for (int id : objectIds(model()))
+    for (int id : objectIds())
       if (id != obj) add(pre + std::to_string(id), objName(id), md.operand == id);
   return list;
 }
@@ -266,7 +256,7 @@ bool Editor::addModifier(int kind, int levels)
     if (kind == kModBoolean) {
       for (int s : m_selObj)
         if (s != o && !md.operand) md.operand = s;
-      for (int id : objectIds(m))
+      for (int id : objectIds())
         if (id != o && !md.operand) md.operand = id;
     }
     m.modifiers[o].push_back(md);

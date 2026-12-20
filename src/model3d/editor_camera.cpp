@@ -912,7 +912,20 @@ std::vector<uint32_t> Editor::renderFrame(int f, bool current, const Texture* te
   (void)tex;
   const CameraFx* fx = ci ? &model().cameras[ci - 1].fx : nullptr;
   std::vector<uint32_t> full = renderPicture(*mesh, [&](int w, int h) { return cameraRender(view, w, h); }, W, H,
-                                             opts, fx, fxPalette(fx));
+                                             opts, fx, fxPalette(fx), f);
+  // motion blur: the mean with moments of the last half frame (the camera keeps its place)
+  if (fx && fx->on && fx->motionBlur > 0 && !current && hasAnimData(model())) {
+    const int n = std::min(8, fx->motionBlur);
+    std::vector<std::vector<uint32_t>> pics{full};
+    const bool mods = hasModifiers(model(), true);
+    const Mesh rest = mods ? evaluate(model(), true) : Mesh();
+    for (int i = 1; i <= n; ++i) {
+      const Mesh at = poseMesh(mods ? rest : model(), f - 0.5 * i / n);
+      pics.push_back(renderPicture(at, [&](int w, int h) { return cameraRender(view, w, h); }, W, H, opts, fx,
+                                   fxPalette(fx), f));
+    }
+    full = meanPicture(pics);
+  }
   if (!hasReg) {
     outW = W;
     outH = H;
@@ -970,7 +983,7 @@ std::vector<uint32_t> Editor::renderTurntableFrame(int idx, int count, const Tex
     if (m_posed) ev = poseMesh(ev, m_frame, &m_ov);
   }
   std::vector<uint32_t> full = renderPicture(mods ? ev : m_mesh, [&](int w, int h) { return cameraRender(view, w, h); },
-                                             W, H, opts, fx, fxPalette(fx));
+                                             W, H, opts, fx, fxPalette(fx), idx);
   outW = W;
   outH = H;
   return full;

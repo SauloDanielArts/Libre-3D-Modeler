@@ -195,7 +195,204 @@ void lensFx(const CameraFx& fx, std::vector<uint32_t>& img, std::vector<double>&
     }
 }
 
+// a number from 0 to 1 for a pixel and a frame (the same each time)
+double noise(int x, int y, int frame)
+{
+  uint32_t h = uint32_t(x) * 374761393u + uint32_t(y) * 668265263u + uint32_t(frame) * 2246822519u;
+  h = (h ^ (h >> 13)) * 1274126177u;
+  h ^= h >> 16;
+  return (h & 0xffffff) / double(0x1000000);
+}
+
+double chan(uint32_t c, int s) { return (c >> s) & 255; }
+
+// Ambient occlusion: a pixel with nearer pixels around it gets darker (a corner, a crease)
+void aoFx(const CameraFx& fx, std::vector<uint32_t>& img, const std::vector<double>& z, int w, int h)
+{
+  const int r = std::max(1, std::min(8, fx.aoRadius));
+  const double amount = std::max(0.0, std::min(1.0, fx.ao));
+  const int dirs[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}};
+  const std::vector<uint32_t> src = img;
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      const size_t i = size_t(y) * w + x;
+      if (!(src[i] >> 24)) continue;
+      int near = 0, all = 0;
+      for (const auto& d : dirs)
+        for (int s = 1; s <= r; ++s) {
+          const int px = x + d[0] * s, py = y + d[1] * s;
+          if (px < 0 || py < 0 || px >= w || py >= h) break;
+          const double zn = z[size_t(py) * w + px];
+          ++all;
+          // nearer, but not a whole object in front (that is an edge, not a corner)
+          if (zn < z[i] * 0.995 && z[i] - zn < z[i] * 0.25) ++near;
+        }
+      if (!all || !near) continue;
+      const double f = 1 - amount * std::min(1.0, 2.0 * near / all);
+      img[i] = pack(chan(src[i], 0) * f, chan(src[i], 8) * f, chan(src[i], 16) * f);
+    }
+}
+
+// Depth of field: pixels away from the focus are mixed with the pixels around them
+void dofFx(const CameraFx& fx, std::vector<uint32_t>& img, const std::vector<double>& z, int w, int h)
+{
+  const int maxR = std::max(0, std::min(8, fx.dofBlur));
+  const double range = std::max(0.01, fx.dofRange);
+  const std::vector<uint32_t> src = img;
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      const size_t i = size_t(y) * w + x;
+      const double off = std::isfinite(z[i]) ? std::abs(z[i] - fx.dofFocus) : 1e9;
+      const int r = int(std::lround(maxR * std::max(0.0, std::min(1.0, (off - range) / range))));
+      if (r <= 0) continue;
+      double sr = 0, sg = 0, sb = 0;
+      int n = 0, filled = 0;
+      for (int dy = -r; dy <= r; ++dy)
+        for (int dx = -r; dx <= r; ++dx) {
+          const int px = x + dx, py = y + dy;
+          if (px < 0 || py < 0 || px >= w || py >= h || dx * dx + dy * dy > r * r + r) continue;
+          const uint32_t c = src[size_t(py) * w + px];
+          ++n;
+          if (!(c >> 24)) continue;
+          ++filled;
+          sr += chan(c, 0);
+          sg += chan(c, 8);
+          sb += chan(c, 16);
+        }
+      img[i] = filled * 2 >= n && filled ? pack(sr / filled, sg / filled, sb / filled) : 0;
+    }
+}
+
+// a box blur of r pixels on each side, rows then columns (in place, 3 channels)
+void boxBlur(std::vector<double>& ch, int w, int h, int r)
+{
+  std::vector<double> tmp(ch.size());
+  for (int pass = 0; pass < 2; ++pass) {
+    const bool rows = pass == 0;
+    const int len = rows ? w : h, lines = rows ? h : w;
+    for (int l = 0; l < lines; ++l)
+      for (int c = 0; c < 3; ++c) {
+        auto at = [&](int k) -> size_t { return (rows ? size_t(l) * w + k : size_t(k) * w + l) * 3 + c; };
+        for (int k = 0; k < len; ++k) {
+          double s = 0;
+          for (int j = std::max(0, k - r); j <= std::min(len - 1, k + r); ++j) s += ch[at(j)];
+          tmp[at(k)] = s / (2 * r + 1);
+        }
+      }
+    ch.swap(tmp);
+  }
+}
+
+// Bloom: the parts brighter than the threshold glow around them
+void bloomFx(const CameraFx& fx, std::vector<uint32_t>& img, int w, int h)
+{
+  const double thr = std::max(0.0, std::min(1.0, fx.bloomThreshold)) * 255;
+  std::vector<double> glow(size_t(w) * h * 3, 0);
+  for (size_t i = 0; i < size_t(w) * h; ++i) {
+    const uint32_t c = img[i];
+    if (!(c >> 24) || luma(chan(c, 0), chan(c, 8), chan(c, 16)) < thr) continue;
+    for (int k = 0; k < 3; ++k) glow[i * 3 + k] = std::max(0.0, chan(c, k * 8) - thr * 0.5);
+  }
+  const int r = std::max(1, std::min(8, fx.bloomRadius));
+  boxBlur(glow, w, h, r);
+  boxBlur(glow, w, h, r);
+  const double k = std::max(0.0, std::min(2.0, fx.bloom)) * 2;
+  for (size_t i = 0; i < size_t(w) * h; ++i) {
+    const double gr = glow[i * 3] * k, gg = glow[i * 3 + 1] * k, gb = glow[i * 3 + 2] * k;
+    const uint32_t c = img[i];
+    if (c >> 24) img[i] = pack(chan(c, 0) + gr, chan(c, 8) + gg, chan(c, 16) + gb);
+    else if (gr + gg + gb > 24) img[i] = pack(gr, gg, gb);   // glow over the empty space
+  }
+}
+
+// VHS: lines that move sideways, a band that tears, and color smeared to the right
+void vhsFx(const CameraFx& fx, std::vector<uint32_t>& img, std::vector<double>& key, int w, int h, int frame)
+{
+  const double a = std::max(0.0, std::min(1.0, fx.vhs));
+  const std::vector<uint32_t> src = img;
+  const std::vector<double> srcKey = key;
+  const int band = int(noise(frame, 7, 3) * h);
+  for (int y = 0; y < h; ++y) {
+    double shift = (noise(y / 2, frame, 1) - 0.5) * 2 * a;
+    if (std::abs(y - band) < 1 + int(3 * a)) shift += (noise(y, frame, 2) - 0.3) * 8 * a;
+    const int s = int(std::lround(shift));
+    for (int x = 0; x < w; ++x) {
+      const int sx = x - s;
+      const size_t i = size_t(y) * w + x;
+      if (sx < 0 || sx >= w) {
+        img[i] = 0;
+        continue;
+      }
+      img[i] = src[size_t(y) * w + sx];
+      key[i] = srcKey[size_t(y) * w + sx];
+    }
+  }
+  // the color (not the brightness) smeared over a few pixels to the right
+  const int r = 1 + int(std::lround(3 * a));
+  const std::vector<uint32_t> line = img;
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      const size_t i = size_t(y) * w + x;
+      if (!(line[i] >> 24)) continue;
+      double cb = 0, cr = 0;
+      int n = 0;
+      for (int k = 0; k <= r && x - k >= 0; ++k) {
+        const uint32_t c = line[i - k];
+        if (!(c >> 24)) continue;
+        const double l = luma(chan(c, 0), chan(c, 8), chan(c, 16));
+        cb += chan(c, 16) - l;
+        cr += chan(c, 0) - l;
+        ++n;
+      }
+      const uint32_t c = line[i];
+      const double l = luma(chan(c, 0), chan(c, 8), chan(c, 16));
+      cb /= n;
+      cr /= n;
+      // back to red, green, blue from the brightness and the two color differences
+      const double rr = l + cr, bb = l + cb, gg = (l - 0.299 * rr - 0.114 * bb) / 0.587;
+      img[i] = pack(rr, gg, bb);
+    }
+}
+
+// Black bars to a picture shape, then a frame around it
+void frameFx(const CameraFx& fx, std::vector<uint32_t>& img, int w, int h)
+{
+  const double ratio = fx.letterbox;
+  int bx = 0, by = 0;
+  if (ratio > 0) {
+    if (double(w) / h < ratio) by = int(std::lround((h - w / ratio) / 2));
+    else bx = int(std::lround((w - h * ratio) / 2));
+  }
+  const int b = std::max(0, std::min(64, fx.border));
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      uint32_t& px = img[size_t(y) * w + x];
+      if (y < by || y >= h - by || x < bx || x >= w - bx) px = 0xff000000u;
+      else if (b && (y < by + b || y >= h - by - b || x < bx + b || x >= w - bx - b)) px = fx.borderColor | 0xff000000u;
+    }
+}
+
 } // anonymous namespace
+
+std::vector<uint32_t> meanPicture(const std::vector<std::vector<uint32_t>>& pictures)
+{
+  if (pictures.empty()) return {};
+  const size_t n = pictures[0].size();
+  std::vector<uint32_t> out(n, 0);
+  for (size_t i = 0; i < n; ++i) {
+    double r = 0, g = 0, b = 0;
+    int filled = 0;
+    for (const auto& p : pictures) {
+      if (i >= p.size() || !(p[i] >> 24)) continue;
+      r += chan(p[i], 0);
+      g += chan(p[i], 8);
+      b += chan(p[i], 16);
+      ++filled;
+    }
+    if (filled * 2 >= int(pictures.size()) && filled) out[i] = pack(r / filled, g / filled, b / filled);
+  }
+  return out;
+}
 
 bool sameFx(const CameraFx& a, const CameraFx& b)
 {
@@ -206,7 +403,15 @@ bool sameFx(const CameraFx& a, const CameraFx& b)
          a.scanlines == b.scanlines && a.palMode == b.palMode && a.palette == b.palette && a.tones == b.tones &&
          a.outline == b.outline && a.outlineColor == b.outlineColor && a.outlineWidth == b.outlineWidth &&
          a.outlineEdges == b.outlineEdges && a.outlineAngle == b.outlineAngle && a.outlinePos == b.outlinePos &&
-         a.lens == b.lens && a.lensAmount == b.lensAmount && a.chroma == b.chroma && a.vignette == b.vignette;
+         a.lens == b.lens && a.lensAmount == b.lensAmount && a.chroma == b.chroma && a.vignette == b.vignette &&
+         a.celBands == b.celBands && a.ao == b.ao && a.aoRadius == b.aoRadius && a.silhouette == b.silhouette &&
+         a.silhouetteColor == b.silhouetteColor && a.dofBlur == b.dofBlur && a.dofFocus == b.dofFocus &&
+         a.dofRange == b.dofRange && a.bloom == b.bloom && a.bloomThreshold == b.bloomThreshold &&
+         a.bloomRadius == b.bloomRadius && a.brightness == b.brightness && a.contrast == b.contrast &&
+         a.gamma == b.gamma && a.grain == b.grain && a.vhs == b.vhs && a.motionBlur == b.motionBlur &&
+         a.ink == b.ink && a.inkSize == b.inkSize && a.heightFog == b.heightFog &&
+         a.heightFogLevel == b.heightFogLevel && a.heightFogFade == b.heightFogFade && a.letterbox == b.letterbox &&
+         a.border == b.border && a.borderColor == b.borderColor;
 }
 
 const std::vector<FxPreset>& fxPresets()
@@ -241,6 +446,30 @@ const std::vector<FxPreset>& fxPresets()
     fish.lensAmount = 0.6;
     fish.vignette = 0.4;
     v.push_back({"Fisheye", fish});
+    CameraFx cel = look(1, 8, 0, 0, 0);
+    cel.celBands = 3;
+    cel.outline = true;
+    cel.saturation = 1.2;
+    v.push_back({"Cel Shading", cel});
+    CameraFx vhs = look(2, 8, 0, 0, 0);
+    vhs.vhs = 0.6;
+    vhs.grain = 0.15;
+    vhs.scanlines = 0.2;
+    vhs.saturation = 1.2;
+    v.push_back({"VHS", vhs});
+    CameraFx noir = look(1, 8, 0, 0, 0);
+    noir.saturation = 0;
+    noir.contrast = 1.4;
+    noir.grain = 0.2;
+    noir.vignette = 0.5;
+    noir.letterbox = 2.35;
+    v.push_back({"Film Noir", noir});
+    CameraFx comic = look(1, 8, 0, 0, 0);
+    comic.ink = 1;
+    comic.outline = true;
+    comic.outlineWidth = 2;
+    comic.saturation = 1.3;
+    v.push_back({"Comic", comic});
     return v;
   }();
   return list;
@@ -255,8 +484,14 @@ std::string fxPresetName(const CameraFx& fx)
 }
 
 void screenFx(const CameraFx& fx, std::vector<uint32_t>& img, int w, int h, const std::vector<double>* depth,
-              const RenderCamera* cam, const std::vector<uint32_t>& palette)
+              const RenderCamera* cam, const std::vector<uint32_t>& palette, int frame)
 {
+  const bool hfog = fx.heightFog > 0 && depth && cam && depth->size() >= img.size();
+  const double contrast = std::max(0.0, std::min(3.0, fx.contrast));
+  const double invGamma = 1 / std::max(0.2, std::min(5.0, fx.gamma));
+  const bool grade = fx.brightness != 0 || contrast != 1 || invGamma != 1;
+  const double grain = std::max(0.0, std::min(1.0, fx.grain)) * 90;
+  const int cell = std::max(2, std::min(16, fx.inkSize));
   if (w <= 0 || h <= 0 || img.size() < size_t(w) * size_t(h)) return;
   const bool fog = fx.fog && depth && cam && depth->size() >= img.size();
   const double fr = fx.fogColor & 255, fg = (fx.fogColor >> 8) & 255, fb = (fx.fogColor >> 16) & 255;
@@ -318,6 +553,25 @@ void screenFx(const CameraFx& fx, std::vector<uint32_t>& img, int w, int h, cons
         g += (fg - g) * t;
         b += (fb - b) * t;
       }
+      if (hfog) {
+        // the point of the pixel in the world, from its depth: its height is y
+        const double key = (*depth)[size_t(y) * w + x];
+        Vec3 p;
+        if (cam->persp) {
+          const double zc = key > 0 ? 1 / key : 1e9;
+          const double xc = (x + 0.5 - cam->cx) * zc / cam->k, yc = -(y + 0.5 - cam->cy) * zc / cam->k;
+          for (int k = 0; k < 3; ++k) p[k] = cam->pos[k] + cam->R[k] * xc + cam->U[k] * yc - cam->F[k] * zc;
+        }
+        else {
+          const double u = (x + 0.5 - cam->cx) / cam->k + cam->panX, v = -(y + 0.5 - cam->cy) / cam->k + cam->panY;
+          for (int k = 0; k < 3; ++k) p[k] = cam->R[k] * u + cam->U[k] * v + cam->F[k] * key;
+        }
+        const double t = std::max(0.0, std::min(1.0, (fx.heightFogLevel - p[1]) / std::max(0.01, fx.heightFogFade))) *
+                         std::max(0.0, std::min(1.0, fx.heightFog));
+        r += (fr - r) * t;
+        g += (fg - g) * t;
+        b += (fb - b) * t;
+      }
       if (fx.saturation != 1) {
         const double l = luma(r, g, b);
         r = l + (r - l) * fx.saturation;
@@ -327,6 +581,39 @@ void screenFx(const CameraFx& fx, std::vector<uint32_t>& img, int w, int h, cons
       r *= tr;
       g *= tg;
       b *= tb;
+      if (grade) {
+        auto adj = [&](double v) {
+          v = (v / 255 - 0.5) * contrast + 0.5 + fx.brightness;
+          return 255 * std::pow(std::max(0.0, std::min(1.0, v)), invGamma);
+        };
+        r = adj(r);
+        g = adj(g);
+        b = adj(b);
+      }
+      if (grain > 0) {
+        const double n = (noise(x, y, frame) - 0.5) * grain;
+        r += n;
+        g += n;
+        b += n;
+      }
+      if (fx.ink) {
+        // dark ink where the pattern of the brightness says so
+        const double l = std::max(0.0, std::min(255.0, luma(r, g, b))) / 255;
+        bool inkHere = false;
+        if (fx.ink == 1) {
+          const double cx = (x % cell) + 0.5 - cell / 2.0, cy = (y % cell) + 0.5 - cell / 2.0;
+          inkHere = std::sqrt(cx * cx + cy * cy) < std::sqrt(1 - l) * cell * 0.72;
+        }
+        else {
+          inkHere = (l < 0.8 && (x + y) % cell == 0) || (l < 0.55 && ((x - y) % cell + cell) % cell == 0) ||
+                    (l < 0.3 && y % std::max(2, cell / 2) == 0);
+        }
+        if (inkHere) {
+          r *= 0.2;
+          g *= 0.2;
+          b *= 0.2;
+        }
+      }
       const double d = ditherOffset(fx.dither, x, y);
       if (mode == 2) {
         const int n = int(tones.size());
@@ -347,7 +634,8 @@ void screenFx(const CameraFx& fx, std::vector<uint32_t>& img, int w, int h, cons
 }
 
 std::vector<uint32_t> renderPicture(const Mesh& m, const std::function<RenderCamera(int, int)>& camAt, int W, int H,
-                                    RenderOptions opts, const CameraFx* fx, const std::vector<uint32_t>& palette)
+                                    RenderOptions opts, const CameraFx* fx, const std::vector<uint32_t>& palette,
+                                    int frame)
 {
   const bool on = fx && fx->on;
   const int N = on ? std::max(1, std::min(16, fx->pixel)) : 1;
@@ -358,6 +646,7 @@ std::vector<uint32_t> renderPicture(const Mesh& m, const std::function<RenderCam
     opts.threePoint = fx->threePoint;
     opts.texBits = std::max(1, std::min(8, fx->texBits));
     opts.drawDist = std::max(0.0, fx->drawDist);
+    opts.celBands = fx->celBands >= 2 ? std::min(8, fx->celBands) : 0;
   }
   const RenderCamera cam = camAt(lw, lh);
   RenderBuffer buf;
@@ -376,9 +665,24 @@ std::vector<uint32_t> renderPicture(const Mesh& m, const std::function<RenderCam
       key[size_t(y) * lw + x] = buf.cdep[size_t(y) * buf.w + x];
       face[size_t(y) * lw + x] = buf.cfid[size_t(y) * buf.w + x];
     }
-  if (fx->outline) outlineFx(*fx, m, low, key, face, lw, lh, cam);
+  if (fx->silhouette)
+    for (uint32_t& c : low)
+      if (c >> 24) c = fx->silhouetteColor | 0xff000000u;
+  if (fx->ao > 0 || fx->dofBlur > 0) {
+    std::vector<double> z(key.size(), std::numeric_limits<double>::infinity());
+    for (size_t i = 0; i < z.size(); ++i)
+      if (low[i] >> 24) z[i] = depthOf(key[i], cam);
+    if (fx->ao > 0) aoFx(*fx, low, z, lw, lh);
+    if (fx->outline) outlineFx(*fx, m, low, key, face, lw, lh, cam);
+    if (fx->dofBlur > 0) dofFx(*fx, low, z, lw, lh);
+  }
+  else if (fx->outline)
+    outlineFx(*fx, m, low, key, face, lw, lh, cam);
+  if (fx->bloom > 0) bloomFx(*fx, low, lw, lh);
+  if (fx->vhs > 0) vhsFx(*fx, low, key, lw, lh, frame);
   if (fx->lens || fx->chroma > 0 || fx->vignette > 0) lensFx(*fx, low, key, lw, lh);
-  screenFx(*fx, low, lw, lh, &key, &cam, palette);
+  screenFx(*fx, low, lw, lh, &key, &cam, palette, frame);
+  if (fx->letterbox > 0 || fx->border > 0) frameFx(*fx, low, lw, lh);
   // bigger in square pixels, the part past the output cut evenly at both sides
   const int ox = (lw * N - W) / 2, oy = (lh * N - H) / 2;
   const double dark = std::max(0.0, std::min(1.0, fx->scanlines));

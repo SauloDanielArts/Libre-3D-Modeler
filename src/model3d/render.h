@@ -102,6 +102,7 @@ struct RenderOptions {
   bool threePoint = false;               // three-point texture filter (N64)
   int texBits = 8;                       // bits a channel the texels keep
   double drawDist = 0;                   // faces with a vertex farther than this are not drawn (0: all)
+  int celBands = 0;                      // cel shading: the light in this many bands (0: off)
 };
 
 void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Texture* tex,

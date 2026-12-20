@@ -102,6 +102,31 @@ struct CameraFx {
   double lensAmount = 0.3;        // 0..1
   double chroma = 0;              // chromatic aberration: picture pixels at the corners (0..8)
   double vignette = 0;            // darkness at the corners (0..1)
+  int celBands = 0;               // cel shading: bands of light (0: off, 2..8)
+  double ao = 0;                  // ambient occlusion: darkness in the corners (0..1)
+  int aoRadius = 3;               // picture pixels: 1..8
+  bool silhouette = false;        // the model in one color
+  uint32_t silhouetteColor = 0xff000000u;
+  int dofBlur = 0;                // depth of field: blur radius in picture pixels (0: off, ..8)
+  double dofFocus = 5;            // distance in focus
+  double dofRange = 1;            // depth around the focus that stays sharp
+  double bloom = 0;               // glow of the light parts (0..2)
+  double bloomThreshold = 0.75;   // brightness from which a part glows (0..1)
+  int bloomRadius = 3;            // picture pixels: 1..8
+  double brightness = 0;          // -1..1
+  double contrast = 1;            // 0..3
+  double gamma = 1;               // 0.2..5
+  double grain = 0;               // film grain (0..1), new on each frame
+  double vhs = 0;                 // VHS tape: lines that shake and smeared color (0..1)
+  int motionBlur = 0;             // animation: earlier moments mixed in (0: off, 1..8)
+  int ink = 0;                    // 0 none, 1 halftone, 2 hatching
+  int inkSize = 4;                // cell of the pattern in picture pixels: 2..16
+  double heightFog = 0;           // fog near the ground (0..1)
+  double heightFogLevel = 0.5;    // height where the fog ends
+  double heightFogFade = 1;       // height over which it fades out
+  double letterbox = 0;           // shape of the picture between black bars (0: off, e.g. 2.35)
+  int border = 0;                 // frame around the picture in picture pixels (0: off)
+  uint32_t borderColor = 0xff000000u;
 };
 
 struct Camera {

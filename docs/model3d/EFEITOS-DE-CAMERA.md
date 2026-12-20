@@ -284,3 +284,16 @@ Os dois entram na imagem pequena (antes de ela ser ampliada), nesta ordem: conto
 - **Contorno**: compara cada pixel com o da direita e o de baixo. Há uma borda onde um pixel tem modelo e o outro não; com Objects, também onde os objetos são diferentes; com All Edges, também onde o ângulo entre as faces passa do Crease Angle, ou onde a profundidade salta mais de 8%. A borda marca o pixel de trás (Outside) ou o da frente (Inside). A espessura é um disco em volta da marca, só do mesmo lado da borda. Um pixel de linha no vazio recebe a profundidade da superfície da frente, para a névoa.
 - **Lente**: cada pixel da saída lê um pixel da imagem, sem filtro (pixel art). Barrel: fonte = ponto × (1 + k r²) / (1 + k). Pincushion: fonte = ponto × (1 − k r² / 2). Fisheye: dentro do círculo, ângulo proporcional ao raio, até a metade do campo de visão de k × 80°; fora do círculo fica vazio. A aberração cromática lê o vermelho um pouco mais longe do centro e o azul um pouco mais perto. A vinheta escurece a partir de 30% do raio.
 - **Dados**: os campos novos ficam no `CameraFx` e numa linha `cl` do arquivo, depois da `ce`. Versões antigas ignoram a linha.
+
+## 7. Mais efeitos de imagem
+
+A ordem na imagem pequena: silhueta, oclusão de ambiente, contorno, profundidade de campo, bloom, VHS, lente, depois a seção 3.1 (névoa, neblina por altura, cor, brilho / contraste / gama, grão, tinta, paleta) e por fim as faixas de cinema e a borda, que não passam pela paleta.
+
+- **Cel shading**: no rasterizador. O nível de luz (0 a 16) vai para uma de n faixas, de metade da luz até a luz toda. Vale também para o Shade Smooth, pixel a pixel.
+- **Oclusão de ambiente**: em 8 direções, até o raio, conta os pixels mais perto da câmera (mas não um objeto inteiro na frente, mais de 25% mais perto). Quanto mais, mais escuro.
+- **Profundidade de campo**: o raio do desfoque cresce de 0 (dentro da faixa nítida) até o máximo (uma faixa nítida além dela). O vazio fica vazio se a maior parte em volta for vazia.
+- **Bloom**: as partes mais claras que o limite passam por dois desfoques em caixa e são somadas à imagem.
+- **Neblina por altura**: a posição de cada pixel no mundo vem da profundidade e da câmera; a altura é o y do mundo.
+- **Grão e VHS**: um ruído fixo por pixel e por quadro, então o mesmo quadro sai sempre igual.
+- **Desfoque de movimento**: só nos renders de animação. O quadro é a média com n poses do último meio quadro; a câmera fica no lugar.
+- **Dados**: uma linha `cp` depois da `cl`, com 25 números.

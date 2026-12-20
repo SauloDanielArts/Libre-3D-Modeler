@@ -508,8 +508,8 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   picture of a camera. Each camera has its own effects, saved with the file and undone with Ctrl+Z.
   They change Render Image / Animation / Keyframes / Turntable, the Camera Preview and the
   `render` command; the 3D view stays as it is.
-  - **Presets**: PS1, PS1 Hi-Res, N64, Game Boy, CRT, Toon and Fisheye. Changing a value makes it
-    Custom.
+  - **Presets**: PS1, PS1 Hi-Res, N64, Game Boy, CRT, Toon, Fisheye, Cel Shading, VHS, Film Noir
+    and Comic. Changing a value makes it Custom.
   - **Screen**: pixel size (the picture drawn smaller and made bigger in square pixels), color
     bits with the PS1 4x4 dither or a 2x2 dither, saturation, tint (from the foreground color)
     and scanlines.
@@ -525,6 +525,17 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
     or Inside.
   - **Lens**: Barrel, Pincushion or Fisheye (a round picture) distortion with an Amount, chromatic
     aberration (red and blue move apart toward the corners) and a vignette.
+  - **Color**: brightness, contrast and gamma.
+  - **Shading**: cel shading (the light in 2 to 8 bands), ambient occlusion (corners and creases
+    darker, with a radius) and a silhouette (the model in one color, from the foreground).
+  - **Height Fog**: fog near the ground, in the fog color, up to a height and fading over another.
+  - **Depth of Field**: the parts away from the Focus Distance (past the Sharp Range) get blurred.
+  - **Bloom**: the parts brighter than a threshold glow around them.
+  - **Film**: grain (new on each frame), a VHS tape look (lines that shake, a band that tears,
+    smeared color) and motion blur in animation renders (moments of the last half frame mixed).
+  - **Ink**: a halftone (dots) or hatching (lines) pattern, denser where the picture is dark.
+  - **Frame**: letterbox bars (4:3, 16:9, 1.85:1, 2.35:1, 2.76:1) and a border in a color from the
+    foreground.
 - **View > Duplicate View** opens a second 3D view of the same model, with the same camera
   view; both follow every edit.
 - **Rendering** into a new sprite: the current frame or only the keyed frames. **Render Animation**

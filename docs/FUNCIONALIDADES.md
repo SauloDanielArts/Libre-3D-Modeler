@@ -532,8 +532,8 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   de uma câmera. Cada câmera tem os seus efeitos, salvos com o arquivo e desfeitos com Ctrl+Z.
   Eles mudam Render Image / Animation / Keyframes / Turntable, o Camera Preview e o comando
   `render`; a vista 3D fica como está.
-  - **Presets**: PS1, PS1 Hi-Res, N64, Game Boy, CRT, Toon e Fisheye. Mudar um valor depois torna o
-    preset Custom.
+  - **Presets**: PS1, PS1 Hi-Res, N64, Game Boy, CRT, Toon, Fisheye, Cel Shading, VHS, Film Noir e
+    Comic. Mudar um valor depois torna o preset Custom.
   - **Tela**: tamanho do pixel (a imagem é desenhada menor e ampliada em pixels quadrados), bits
     de cor com o pontilhado 4x4 do PS1 ou um pontilhado 2x2, saturação, tingimento (da cor de
     frente) e linhas de CRT.
@@ -550,6 +550,20 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   - **Lente** (Lens): distorção Barrel (barril), Pincushion (almofada) ou Fisheye (olho de peixe,
     imagem redonda) com uma intensidade (Amount), aberração cromática (vermelho e azul se afastam
     em direção aos cantos) e vinheta.
+  - **Cor** (Color): brilho, contraste e gama.
+  - **Sombreamento** (Shading): cel shading (a luz em 2 a 8 faixas), oclusão de ambiente (cantos e
+    quinas mais escuros, com um raio) e silhueta (o modelo numa cor só, tirada da cor de frente).
+  - **Neblina por altura** (Height Fog): névoa perto do chão, na cor da névoa, até uma altura e
+    sumindo ao longo de outra.
+  - **Profundidade de campo** (Depth of Field): o que está longe da distância de foco (além da
+    faixa nítida) fica desfocado.
+  - **Bloom**: as partes mais claras que um limite brilham em volta.
+  - **Filme** (Film): grão (novo a cada quadro), visual de fita VHS (linhas que tremem, uma faixa
+    que rasga, cor borrada) e desfoque de movimento nos renders de animação (momentos do último
+    meio quadro misturados).
+  - **Tinta** (Ink): meio-tom (pontos) ou hachura (linhas), mais denso onde a imagem é escura.
+  - **Moldura** (Frame): faixas de cinema (4:3, 16:9, 1.85:1, 2.35:1, 2.76:1) e uma borda numa cor
+    tirada da cor de frente.
 - **Render Turntable** (aba View > Output): uma órbita completa de 24 quadros em volta do modelo
   (15° por quadro), com o enquadramento da vista atual, num sprite novo — a pose do quadro atual.
 

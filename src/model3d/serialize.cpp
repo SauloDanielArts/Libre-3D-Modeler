@@ -223,6 +223,18 @@ std::string serialize(const Mesh& m)
         out.push_back("cl " + str(x.outline) + " " + std::to_string(x.outlineColor) + " " + str(x.outlineWidth) +
                       " " + str(x.outlineEdges) + " " + F(x.outlineAngle) + " " + str(x.outlinePos) + " " +
                       str(x.lens) + " " + F(x.lensAmount) + " " + F(x.chroma) + " " + F(x.vignette));
+      // cp celBands ao aoRadius silhouette silhouetteColor dofBlur dofFocus dofRange bloom
+      //    bloomThreshold bloomRadius brightness contrast gamma grain vhs motionBlur ink inkSize
+      //    heightFog heightFogLevel heightFogFade letterbox border borderColor
+      auto cp = [&](const CameraFx& e) {
+        return str(e.celBands) + " " + F(e.ao) + " " + str(e.aoRadius) + " " + str(e.silhouette) + " " +
+               std::to_string(e.silhouetteColor) + " " + str(e.dofBlur) + " " + F(e.dofFocus) + " " + F(e.dofRange) +
+               " " + F(e.bloom) + " " + F(e.bloomThreshold) + " " + str(e.bloomRadius) + " " + F(e.brightness) + " " +
+               F(e.contrast) + " " + F(e.gamma) + " " + F(e.grain) + " " + F(e.vhs) + " " + str(e.motionBlur) + " " +
+               str(e.ink) + " " + str(e.inkSize) + " " + F(e.heightFog) + " " + F(e.heightFogLevel) + " " +
+               F(e.heightFogFade) + " " + F(e.letterbox) + " " + str(e.border) + " " + std::to_string(e.borderColor);
+      };
+      if (cp(x) != cp(d)) out.push_back("cp " + cp(x));
     }
     for (const CameraKey& k : c.keys)
       out.push_back("ck " + str(k.frame) + " " + F(k.yaw) + " " + F(k.pitch) + " " + F(k.roll) + " " +
@@ -390,6 +402,41 @@ bool deserialize(const std::string& text, Mesh& out)
       x.lensAmount = real(7, 0, 1);
       x.chroma = real(8, 0, 8);
       x.vignette = real(9, 0, 1);
+    }
+    else if (tag == "cp" && nn >= 25 && !m.cameras.empty()) {
+      CameraFx& x = m.cameras.back().fx;
+      auto whole = [&](int k, int lo, int hi) {
+        return std::isfinite(nums[k]) ? std::max(lo, std::min(hi, int(std::lround(nums[k])))) : lo;
+      };
+      auto real = [&](int k, double lo, double hi) { return std::isfinite(nums[k]) ? std::max(lo, std::min(hi, nums[k])) : lo; };
+      auto color = [&](int k) {
+        return std::isfinite(nums[k]) && nums[k] >= 0 && nums[k] <= 4294967295.0 ? uint32_t(nums[k]) : 0xff000000u;
+      };
+      x.celBands = whole(0, 0, 8);
+      x.ao = real(1, 0, 1);
+      x.aoRadius = whole(2, 1, 8);
+      x.silhouette = nums[3] == 1;
+      x.silhouetteColor = color(4);
+      x.dofBlur = whole(5, 0, 8);
+      x.dofFocus = real(6, 0, 100000);
+      x.dofRange = real(7, 0.01, 100000);
+      x.bloom = real(8, 0, 2);
+      x.bloomThreshold = real(9, 0, 1);
+      x.bloomRadius = whole(10, 1, 8);
+      x.brightness = real(11, -1, 1);
+      x.contrast = real(12, 0, 3);
+      x.gamma = real(13, 0.2, 5);
+      x.grain = real(14, 0, 1);
+      x.vhs = real(15, 0, 1);
+      x.motionBlur = whole(16, 0, 8);
+      x.ink = whole(17, 0, 2);
+      x.inkSize = whole(18, 2, 16);
+      x.heightFog = real(19, 0, 1);
+      x.heightFogLevel = real(20, -100000, 100000);
+      x.heightFogFade = real(21, 0.01, 100000);
+      x.letterbox = real(22, 0, 10);
+      x.border = whole(23, 0, 64);
+      x.borderColor = color(24);
     }
     else if (tag == "ck" && nn >= 11 && !m.cameras.empty()) {
       CameraKey k;

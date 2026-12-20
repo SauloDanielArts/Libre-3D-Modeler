@@ -122,7 +122,17 @@ struct Look {
   bool threePoint = false;       // camera effects: the N64 texture filter
   int texBits = 8;               // camera effects: bits a channel the texels keep
   bool smooth = false;           // Shade Smooth: the light of each pixel comes from the corners (Pt::l)
+  int bands = 0;                 // cel shading (celLevel)
 };
+
+// Cel shading: a light level (0..16) put in one of n bands, from half light to full
+int celLevel(double level, int n)
+{
+  if (n < 2) return int(std::floor(level + 0.5));
+  const double t = std::max(0.0, std::min(1.0, (level / 16 - 0.62) / 0.38));
+  const int b = std::min(n - 1, int(std::floor(t * n)));
+  return int(std::floor(16 * (0.5 + 0.5 * b / (n - 1)) + 0.5));
+}
 
 // the three texels nearest (u, v) mixed over the triangle of the texel square it is in (N64)
 uint32_t threePointTexel(const Texture& t, int stride, double u, double v)
@@ -263,7 +273,8 @@ void rasterTri(RenderBuffer& b, const Pt& A, const Pt& B, const Pt& C, int fid, 
         if (iz > b.cdep[idx]) {
           // Shade Smooth: the light between the corners, in the same 16 levels
           int lv = level;
-          if (sm) lv = std::max(0, std::min(16, int(std::floor(ls + ldx * double(x - xs) + 0.5))));
+          if (sm) lv = std::max(0, std::min(16, lk.bands ? celLevel(ls + ldx * double(x - xs), lk.bands)
+                                                         : int(std::floor(ls + ldx * double(x - xs) + 0.5))));
           if (tex) {
             const long long k = x - xs;
             const double q = qs + qdx * k;
@@ -526,6 +537,7 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
       const double l = dot(n, kLight);
       level = int(std::floor(16 * (0.62 + 0.38 * std::max(0.0, l)) + 0.5));
       if (level > 16) level = 16;
+      if (opts.celBands) level = celLevel(level, opts.celBands);
     }
     if (inside) level = int(std::floor(level * 0.75 + 0.5));
     if (opts.darken.count(rec.fi)) level = int(std::floor(level * 0.72 + 0.5));
@@ -556,6 +568,7 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
     look.threePoint = opts.threePoint;
     look.texBits = opts.texBits;
     look.smooth = smooth;
+    look.bands = opts.celBands;
     if (mt) {
       auto byte = [](double x) { return uint32_t(std::max(0.0, std::min(1.0, x)) * 255 + 0.5); };
       const uint32_t tint = byte(mt->color[0]) | (byte(mt->color[1]) << 8) | (byte(mt->color[2]) << 16) |
@@ -582,6 +595,7 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
     plain.threePoint = opts.threePoint;
     plain.texBits = opts.texBits;
     plain.smooth = smooth;
+    plain.bands = opts.celBands;
     // a concave face (not cut by the near plane): its own triangles
     std::vector<std::array<int, 3>> tris;
     if (pts.size() == f.v.size() && pts.size() > 3) tris = triangulate(m, f);

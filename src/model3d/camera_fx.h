@@ -32,15 +32,21 @@ const std::vector<FxPreset>& fxPresets();
 // the name of the preset the effects are equal to, or "Custom"
 std::string fxPresetName(const CameraFx& fx);
 
-// The screen part on a picture of w x h (0 = empty pixel): fog (from the depth keys of cam),
-// saturation, tint, then a palette or fewer bits a channel, with the dither.
+// The screen part on a picture of w x h (0 = empty pixel): fog and height fog (from the depth
+// keys of cam), saturation, tint, brightness, contrast, gamma, grain, ink, then a palette or
+// fewer bits a channel, with the dither. frame changes the grain.
 void screenFx(const CameraFx& fx, std::vector<uint32_t>& img, int w, int h, const std::vector<double>* depth,
-              const RenderCamera* cam, const std::vector<uint32_t>& palette);
+              const RenderCamera* cam, const std::vector<uint32_t>& palette, int frame = 0);
 
 // Draws m at W x H (0 = empty pixel, the others opaque). camAt gives the camera of a
 // picture of w x h. With fx on, the picture is drawn at W / pixel x H / pixel with the
-// geometry effects, goes through screenFx and is made bigger in square pixels.
+// geometry effects, goes through the picture effects and screenFx and is made bigger in
+// square pixels. frame changes the grain and the VHS lines.
 std::vector<uint32_t> renderPicture(const Mesh& m, const std::function<RenderCamera(int, int)>& camAt, int W, int H,
-                                    RenderOptions opts, const CameraFx* fx, const std::vector<uint32_t>& palette);
+                                    RenderOptions opts, const CameraFx* fx, const std::vector<uint32_t>& palette,
+                                    int frame = 0);
+
+// Motion blur: the mean of pictures of the same size (a pixel stays empty if most are empty)
+std::vector<uint32_t> meanPicture(const std::vector<std::vector<uint32_t>>& pictures);
 
 } // namespace model3d

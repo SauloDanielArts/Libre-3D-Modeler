@@ -300,6 +300,27 @@ TEST(Model3dRender, CameraEffects)
   EXPECT_EQ(0u, f[0]);
   EXPECT_EQ(0u, f[39]);
   EXPECT_NE(0u, f[size_t(15) * 40 + 20]);
+
+  // silhouette: one color; letterbox 2.35: black bars at the top and the bottom
+  CameraFx sil;
+  sil.on = true;
+  sil.silhouette = true;
+  sil.silhouetteColor = 0xff00ff00u;
+  sil.letterbox = 2.35;
+  const std::vector<uint32_t> s = renderPicture(m, camAt, 40, 30, opts, &sil, {});
+  EXPECT_EQ(0xff000000u, s[0]);
+  EXPECT_EQ(0xff000000u, s[size_t(29) * 40 + 39]);
+  for (size_t i = 0; i < s.size(); ++i)
+    if (plain[i] && i / 40 >= 7 && i / 40 < 23) EXPECT_EQ(0xff00ff00u, s[i]);
+
+  // cel shading: fewer levels of light than the plain render
+  CameraFx cel;
+  cel.on = true;
+  cel.celBands = 2;
+  const std::vector<uint32_t> c = renderPicture(m, camAt, 40, 30, opts, &cel, {});
+  std::set<uint32_t> plainColors(plain.begin(), plain.end()), celColors(c.begin(), c.end());
+  EXPECT_LE(celColors.size(), 3u);
+  EXPECT_LT(celColors.size(), plainColors.size());
 }
 
 TEST(Model3dRender, MaterialColorTextureAlphaAndSides)

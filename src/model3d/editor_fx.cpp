@@ -37,6 +37,9 @@ std::string hexColor(uint32_t c)
 
 const char* const kDitherNames[] = {"Off", "PS1 4x4", "Bayer 2x2"};
 const char* const kPalModeNames[] = {"Off", "Nearest Color", "Tones by Brightness"};
+const char* const kEdgeNames[] = {"Silhouette", "Objects", "All Edges"};
+const char* const kPosNames[] = {"Outside", "Inside"};
+const char* const kLensNames[] = {"Off", "Barrel", "Pincushion", "Fisheye"};
 
 } // anonymous namespace
 
@@ -99,6 +102,19 @@ void Editor::fxSideRows(std::vector<SideItem>& rows) const
   add(SideItem::Choice, "palMode", "Mode", kPalModeNames[std::max(0, std::min(2, fx.palMode))]);
   add(SideItem::Choice, "palette", "Palette", fx.palette.empty() ? "(none)" : fx.palette);
   add(SideItem::Number, "tones", "Tones", std::to_string(fx.tones));
+  add(SideItem::Head, "", "Outline");
+  add(SideItem::Toggle, "outline", "Outline", "", fx.outline);
+  add(SideItem::Info, "", "Line Color", hexColor(fx.outlineColor));
+  add(SideItem::Button, "outlineFg", "Line Color from Foreground");
+  add(SideItem::Number, "outlineWidth", "Thickness", std::to_string(fx.outlineWidth));
+  add(SideItem::Choice, "outlineEdges", "Lines On", kEdgeNames[std::max(0, std::min(2, fx.outlineEdges))]);
+  add(SideItem::Choice, "outlinePos", "Position", kPosNames[std::max(0, std::min(1, fx.outlinePos))]);
+  if (fx.outlineEdges == 2) add(SideItem::Number, "outlineAngle", "Crease Angle", num(fx.outlineAngle, 0));
+  add(SideItem::Head, "", "Lens");
+  add(SideItem::Choice, "lens", "Distortion", kLensNames[std::max(0, std::min(3, fx.lens))]);
+  add(SideItem::Number, "lensAmount", "Amount", num(fx.lensAmount, 2));
+  add(SideItem::Number, "chroma", "Chromatic Aberration", num(fx.chroma, 1));
+  add(SideItem::Number, "vignette", "Vignette", num(fx.vignette, 2));
   add(SideItem::Head, "", "Output");
   add(SideItem::Toggle, "panel:campreview", "Camera Preview", "", cameraPreviewShown);
   add(SideItem::Button, "cam.renderImage", "Render Image");
@@ -120,6 +136,11 @@ double Editor::fxSideValue(const std::string& id) const
   if (id == "fogStart") return fx.fogStart;
   if (id == "fogEnd") return fx.fogEnd;
   if (id == "tones") return fx.tones;
+  if (id == "outlineWidth") return fx.outlineWidth;
+  if (id == "outlineAngle") return fx.outlineAngle;
+  if (id == "lensAmount") return fx.lensAmount;
+  if (id == "chroma") return fx.chroma;
+  if (id == "vignette") return fx.vignette;
   return 0;
 }
 
@@ -161,6 +182,11 @@ void Editor::fxSideSet(const std::string& id, double v)
     else if (id == "fogStart") fx.fogStart = real(0, 100000);
     else if (id == "fogEnd") fx.fogEnd = real(0, 100000);
     else if (id == "tones") fx.tones = whole(2, 8);
+    else if (id == "outlineWidth") fx.outlineWidth = whole(1, 8), fx.outline = true;
+    else if (id == "outlineAngle") fx.outlineAngle = real(1, 179);
+    else if (id == "lensAmount") fx.lensAmount = real(0, 1);
+    else if (id == "chroma") fx.chroma = real(0, 8);
+    else if (id == "vignette") fx.vignette = real(0, 1);
     else return;
     fx.on = true;   // a value changed: the effects show
   }, "Camera Effects");
@@ -199,6 +225,15 @@ std::vector<MenuEntry> Editor::fxMenu(const std::string& menu) const
   else if (menu == "palMode") {
     for (int i = 0; i < 3; ++i) add("fxset:palMode=" + std::to_string(i), kPalModeNames[i], fx.palMode == i);
   }
+  else if (menu == "outlineEdges") {
+    for (int i = 0; i < 3; ++i) add("fxset:outlineEdges=" + std::to_string(i), kEdgeNames[i], fx.outlineEdges == i);
+  }
+  else if (menu == "outlinePos") {
+    for (int i = 0; i < 2; ++i) add("fxset:outlinePos=" + std::to_string(i), kPosNames[i], fx.outlinePos == i);
+  }
+  else if (menu == "lens") {
+    for (int i = 0; i < 4; ++i) add("fxset:lens=" + std::to_string(i), kLensNames[i], fx.lens == i);
+  }
   else if (menu == "palette") {
     if (paletteNames)
       for (const std::string& n : paletteNames()) add("fxset:palette=" + n, n, n == fx.palette);
@@ -221,9 +256,14 @@ bool Editor::fxAction(const std::string& id)
       say("Camera effects: " + presets[size_t(n)].name);
       return true;
     }
-    if (k != "dither" && k != "filter" && k != "palMode" && k != "palette") return false;
+    if (k != "dither" && k != "filter" && k != "palMode" && k != "palette" && k != "outlineEdges" &&
+        k != "outlinePos" && k != "lens")
+      return false;
     editFx([&](CameraFx& fx) {
       if (k == "dither") fx.dither = std::max(0, std::min(2, n));
+      else if (k == "outlineEdges") fx.outlineEdges = std::max(0, std::min(2, n)), fx.outline = true;
+      else if (k == "outlinePos") fx.outlinePos = std::max(0, std::min(1, n)), fx.outline = true;
+      else if (k == "lens") fx.lens = std::max(0, std::min(3, n));
       else if (k == "filter") fx.threePoint = n == 1;
       else if (k == "palMode") fx.palMode = std::max(0, std::min(2, n));
       else fx.palette = v;
@@ -235,12 +275,14 @@ bool Editor::fxAction(const std::string& id)
   if (!fxCamera()) return false;
   if (k == "on") editFx([](CameraFx& fx) { fx.on = !fx.on; }, "Camera Effects");
   else if (k == "fog") editFx([](CameraFx& fx) { fx.fog = !fx.fog; fx.on = fx.on || fx.fog; }, "Camera Effects");
+  else if (k == "outline")
+    editFx([](CameraFx& fx) { fx.outline = !fx.outline; fx.on = fx.on || fx.outline; }, "Camera Effects");
   else if (k == "tintReset") editFx([](CameraFx& fx) { fx.tint = 0xffffffffu; }, "Camera Effects");
-  else if (k == "tintFg" || k == "fogFg") {
+  else if (k == "tintFg" || k == "fogFg" || k == "outlineFg") {
     if (!fgColor) return false;
     const uint32_t c = fgColor() | 0xff000000u;
     editFx([&](CameraFx& fx) {
-      (k == "tintFg" ? fx.tint : fx.fogColor) = c;
+      (k == "tintFg" ? fx.tint : k == "fogFg" ? fx.fogColor : fx.outlineColor) = c;
       fx.on = true;
     }, "Camera Effects");
   }

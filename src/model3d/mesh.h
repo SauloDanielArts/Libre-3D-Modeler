@@ -92,6 +92,16 @@ struct CameraFx {
   int palMode = 0;                // 0 none, 1 nearest color, 2 tones by brightness
   std::string palette;            // a palette name (the host loads it)
   int tones = 4;                  // tones by brightness: 2..8
+  bool outline = false;
+  uint32_t outlineColor = 0xff000000u;
+  int outlineWidth = 1;           // in picture pixels: 1..8
+  int outlineEdges = 1;           // 0 silhouette, 1 objects, 2 all edges (creases, depth gaps)
+  double outlineAngle = 40;       // degrees between faces that make a crease
+  int outlinePos = 0;             // 0 outside (on the far side), 1 inside
+  int lens = 0;                   // 0 none, 1 barrel, 2 pincushion, 3 fisheye
+  double lensAmount = 0.3;        // 0..1
+  double chroma = 0;              // chromatic aberration: picture pixels at the corners (0..8)
+  double vignette = 0;            // darkness at the corners (0..1)
 };
 
 struct Camera {

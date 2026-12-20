@@ -47,6 +47,154 @@ CameraFx look(int pixel, int colorBits, int dither, double snap, double affine)
   return fx;
 }
 
+// the distance from the camera of a depth key (infinity: nothing)
+double depthOf(double key, const RenderCamera& cam)
+{
+  if (cam.persp) return key > 0 ? 1 / key : std::numeric_limits<double>::infinity();
+  return dot(cam.pos, cam.F) - key;
+}
+
+// Lines on the edges of the picture: where the covered pixels end, where objects meet and
+// (all edges) at creases and depth gaps. The depth keys of the lines follow the front surface.
+void outlineFx(const CameraFx& fx, const Mesh& m, std::vector<uint32_t>& img, std::vector<double>& key,
+               const std::vector<int>& face, int w, int h, const RenderCamera& cam)
+{
+  const size_t n = size_t(w) * h;
+  const double inf = std::numeric_limits<double>::infinity();
+  std::vector<double> z(n, inf);
+  for (size_t i = 0; i < n; ++i)
+    if (img[i] >> 24) z[i] = depthOf(key[i], cam);
+  std::vector<Vec3> normal(m.faces.size());
+  std::vector<char> hasNormal(m.faces.size(), 0);
+  auto faceAt = [&](size_t i) { return face[i] > 0 && face[i] <= int(m.faces.size()) ? face[i] - 1 : -1; };
+  auto normalOf = [&](int f) -> const Vec3& {
+    if (!hasNormal[size_t(f)]) {
+      normal[size_t(f)] = faceNormal(m, m.faces[size_t(f)]);
+      hasNormal[size_t(f)] = 1;
+    }
+    return normal[size_t(f)];
+  };
+  const double cosMax = std::cos(std::max(1.0, std::min(179.0, fx.outlineAngle)) * 3.14159265358979323846 / 180);
+  auto edge = [&](size_t a, size_t b) {
+    const bool ca = (img[a] >> 24) != 0, cb = (img[b] >> 24) != 0;
+    if (ca != cb) return true;
+    if (!ca || fx.outlineEdges < 1) return false;
+    const int fa = faceAt(a), fb = faceAt(b);
+    if (fa < 0 || fb < 0 || fa == fb) return false;
+    if (m.faces[size_t(fa)].obj != m.faces[size_t(fb)].obj) return true;
+    if (fx.outlineEdges < 2) return false;
+    if (dot(normalOf(fa), normalOf(fb)) < cosMax) return true;
+    return std::abs(z[a] - z[b]) > 0.08 * std::min(z[a], z[b]);
+  };
+  // each edge marks the far pixel (outside) or the near one (inside), with the depth of the other side
+  const bool outside = fx.outlinePos == 0;
+  std::vector<double> mark(n, std::numeric_limits<double>::quiet_NaN());
+  auto put = [&](size_t a, size_t b) {
+    const size_t far = z[a] >= z[b] ? a : b, near = far == a ? b : a;
+    const size_t at = outside ? far : near;
+    const double side = outside ? z[near] : z[far];
+    if (!(mark[at] == mark[at]) || (outside ? side < mark[at] : side > mark[at])) mark[at] = side;
+  };
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      const size_t i = size_t(y) * w + x;
+      if (x + 1 < w && edge(i, i + 1)) put(i, i + 1);
+      if (y + 1 < h && edge(i, i + w)) put(i, i + w);
+    }
+  // thicker lines: a disc around each mark, only on its own side of the edge
+  const int r = std::max(1, std::min(8, fx.outlineWidth)) - 1;
+  const uint32_t c = fx.outlineColor | 0xff000000u;
+  std::vector<double> front(n, std::numeric_limits<double>::quiet_NaN());
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      const double side = mark[size_t(y) * w + x];
+      if (!(side == side)) continue;
+      for (int dy = -r; dy <= r; ++dy)
+        for (int dx = -r; dx <= r; ++dx) {
+          const int px = x + dx, py = y + dy;
+          if (px < 0 || py < 0 || px >= w || py >= h || dx * dx + dy * dy > r * r + r) continue;
+          const size_t j = size_t(py) * w + px;
+          if (outside ? z[j] < side * (1 - 1e-6) : !(z[j] < side)) continue;
+          if (!(front[j] == front[j]) || side < front[j]) front[j] = side;
+        }
+    }
+  for (size_t j = 0; j < n; ++j) {
+    if (!(front[j] == front[j])) continue;
+    // a line on empty space takes the depth of the surface in front, for the fog
+    if (outside && std::isfinite(front[j]) && !(img[j] >> 24))
+      key[j] = cam.persp ? 1 / front[j] : dot(cam.pos, cam.F) - front[j];
+    img[j] = c;
+  }
+}
+
+// The lens: barrel, pincushion or fisheye distortion, chromatic aberration and vignette.
+// Moves the depth keys with the colors.
+void lensFx(const CameraFx& fx, std::vector<uint32_t>& img, std::vector<double>& key, int w, int h)
+{
+  const std::vector<uint32_t> src = img;
+  const std::vector<double> srcKey = key;
+  const double hw = w / 2.0, hh = h / 2.0;
+  const double diag = std::sqrt(hw * hw + hh * hh);
+  const double k = std::max(0.0, std::min(1.0, fx.lensAmount));
+  const double rim = std::min(hw, hh);
+  const double fishMax = std::max(0.02, k * 1.4);   // half the angle of view of the fisheye
+  const double ca = std::max(0.0, std::min(8.0, fx.chroma)) / std::max(1.0, diag);
+  const double vig = std::max(0.0, std::min(1.0, fx.vignette));
+  auto sample = [&](double u, double v, size_t& at) {
+    const int sx = int(std::floor(u + hw)), sy = int(std::floor(v + hh));
+    if (sx < 0 || sy < 0 || sx >= w || sy >= h) return false;
+    at = size_t(sy) * w + sx;
+    return (src[at] >> 24) != 0;
+  };
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      const double u = x + 0.5 - hw, v = y + 0.5 - hh;
+      const double d = std::sqrt(u * u + v * v), r = d / diag;
+      double s = 1;   // the source is at (u, v) * s
+      if (fx.lens == 1) s = (1 + k * r * r) / (1 + k);
+      else if (fx.lens == 2) s = 1 - 0.5 * k * r * r;
+      else if (fx.lens == 3) {
+        const double rf = d / std::max(1.0, rim);
+        if (rf > 1) {
+          img[size_t(y) * w + x] = 0;
+          continue;
+        }
+        s = d > 0 ? std::tan(rf * fishMax) / std::tan(fishMax) * diag / d : 0;
+      }
+      const double su = u * s, sv = v * s;
+      size_t at = 0, atR = 0, atB = 0;
+      const bool on = sample(su, sv, at);
+      double rr = 0, gg = 0, bb = 0;
+      bool any = on;
+      if (on) {
+        rr = src[at] & 255;
+        gg = (src[at] >> 8) & 255;
+        bb = (src[at] >> 16) & 255;
+        key[size_t(y) * w + x] = srcKey[at];
+      }
+      if (ca > 0) {
+        // red a bit bigger, blue a bit smaller, more toward the corners
+        const double e = ca * r * diag / std::max(1.0, std::sqrt(su * su + sv * sv));
+        const bool onR = sample(su * (1 + e), sv * (1 + e), atR), onB = sample(su * (1 - e), sv * (1 - e), atB);
+        rr = onR ? src[atR] & 255 : 0;
+        bb = onB ? (src[atB] >> 16) & 255 : 0;
+        if (!any && (onR || onB)) key[size_t(y) * w + x] = srcKey[onR ? atR : atB];
+        any = any || onR || onB;
+      }
+      if (!any) {
+        img[size_t(y) * w + x] = 0;
+        continue;
+      }
+      if (vig > 0) {
+        const double t = std::max(0.0, (r - 0.3) / 0.7), f = 1 - vig * t * t;
+        rr *= f;
+        gg *= f;
+        bb *= f;
+      }
+      img[size_t(y) * w + x] = pack(rr, gg, bb);
+    }
+}
+
 } // anonymous namespace
 
 bool sameFx(const CameraFx& a, const CameraFx& b)
@@ -55,7 +203,10 @@ bool sameFx(const CameraFx& a, const CameraFx& b)
          a.threePoint == b.threePoint && a.texBits == b.texBits && a.drawDist == b.drawDist && a.fog == b.fog &&
          a.fogColor == b.fogColor && a.fogStart == b.fogStart && a.fogEnd == b.fogEnd &&
          a.saturation == b.saturation && a.tint == b.tint && a.colorBits == b.colorBits && a.dither == b.dither &&
-         a.scanlines == b.scanlines && a.palMode == b.palMode && a.palette == b.palette && a.tones == b.tones;
+         a.scanlines == b.scanlines && a.palMode == b.palMode && a.palette == b.palette && a.tones == b.tones &&
+         a.outline == b.outline && a.outlineColor == b.outlineColor && a.outlineWidth == b.outlineWidth &&
+         a.outlineEdges == b.outlineEdges && a.outlineAngle == b.outlineAngle && a.outlinePos == b.outlinePos &&
+         a.lens == b.lens && a.lensAmount == b.lensAmount && a.chroma == b.chroma && a.vignette == b.vignette;
 }
 
 const std::vector<FxPreset>& fxPresets()
@@ -81,6 +232,15 @@ const std::vector<FxPreset>& fxPresets()
     crt.scanlines = 0.4;
     crt.saturation = 1.1;
     v.push_back({"CRT", crt});
+    CameraFx toon = look(2, 8, 0, 0, 0);
+    toon.saturation = 1.15;
+    toon.outline = true;
+    v.push_back({"Toon", toon});
+    CameraFx fish = look(1, 8, 0, 0, 0);
+    fish.lens = 3;
+    fish.lensAmount = 0.6;
+    fish.vignette = 0.4;
+    v.push_back({"Fisheye", fish});
     return v;
   }();
   return list;
@@ -209,7 +369,16 @@ std::vector<uint32_t> renderPicture(const Mesh& m, const std::function<RenderCam
       if ((c >> 24) >= 0x80) low[size_t(y) * lw + x] = c | 0xff000000u;
     }
   if (!on) return low;
-  screenFx(*fx, low, lw, lh, &buf.cdep, &cam, palette);
+  std::vector<double> key(size_t(lw) * lh, 0);
+  std::vector<int> face(size_t(lw) * lh, 0);
+  for (int y = 0; y < lh && y < buf.h; ++y)
+    for (int x = 0; x < lw && x < buf.w; ++x) {
+      key[size_t(y) * lw + x] = buf.cdep[size_t(y) * buf.w + x];
+      face[size_t(y) * lw + x] = buf.cfid[size_t(y) * buf.w + x];
+    }
+  if (fx->outline) outlineFx(*fx, m, low, key, face, lw, lh, cam);
+  if (fx->lens || fx->chroma > 0 || fx->vignette > 0) lensFx(*fx, low, key, lw, lh);
+  screenFx(*fx, low, lw, lh, &key, &cam, palette);
   // bigger in square pixels, the part past the output cut evenly at both sides
   const int ox = (lw * N - W) / 2, oy = (lh * N - H) / 2;
   const double dark = std::max(0.0, std::min(1.0, fx->scanlines));

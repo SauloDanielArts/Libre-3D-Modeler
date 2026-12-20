@@ -274,3 +274,13 @@ O teste visual (render de um cubo com cada preset) fica fora do repositório.
 1. **Efeitos por câmera ou por cena?** A proposta é por câmera, como no Unity. Por cena é mais simples, mas todas as câmeras ficam iguais.
 2. **Nome da aba**: "Effects" na barra lateral, ou um painel próprio, como Outliner e UV Editing.
 3. **Vista da câmera (Numpad 0)**: mostrar os efeitos de tela já na primeira etapa, ou deixar para depois.
+
+---
+
+## 6. Contorno e lente (depois da primeira versão)
+
+Os dois entram na imagem pequena (antes de ela ser ampliada), nesta ordem: contorno, lente, depois a névoa, a cor e a paleta da seção 3.1. Assim o contorno e a lente também passam pela paleta e pelo pontilhado.
+
+- **Contorno**: compara cada pixel com o da direita e o de baixo. Há uma borda onde um pixel tem modelo e o outro não; com Objects, também onde os objetos são diferentes; com All Edges, também onde o ângulo entre as faces passa do Crease Angle, ou onde a profundidade salta mais de 8%. A borda marca o pixel de trás (Outside) ou o da frente (Inside). A espessura é um disco em volta da marca, só do mesmo lado da borda. Um pixel de linha no vazio recebe a profundidade da superfície da frente, para a névoa.
+- **Lente**: cada pixel da saída lê um pixel da imagem, sem filtro (pixel art). Barrel: fonte = ponto × (1 + k r²) / (1 + k). Pincushion: fonte = ponto × (1 − k r² / 2). Fisheye: dentro do círculo, ângulo proporcional ao raio, até a metade do campo de visão de k × 80°; fora do círculo fica vazio. A aberração cromática lê o vermelho um pouco mais longe do centro e o azul um pouco mais perto. A vinheta escurece a partir de 30% do raio.
+- **Dados**: os campos novos ficam no `CameraFx` e numa linha `cl` do arquivo, depois da `ce`. Versões antigas ignoram a linha.

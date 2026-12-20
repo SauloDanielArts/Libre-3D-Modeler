@@ -215,6 +215,14 @@ std::string serialize(const Mesh& m)
                     " " + std::to_string(x.tint) + " " + str(x.colorBits) + " " + str(x.dither) + " " +
                     F(x.scanlines) + " " + str(x.palMode) + " " + str(x.tones) +
                     (x.palette.empty() ? std::string() : " " + oneLine(x.palette)));
+      // cl outline outlineColor width edges angle position lens lensAmount chroma vignette
+      const CameraFx d;
+      if (x.outline != d.outline || x.outlineColor != d.outlineColor || x.outlineWidth != d.outlineWidth ||
+          x.outlineEdges != d.outlineEdges || x.outlineAngle != d.outlineAngle || x.outlinePos != d.outlinePos ||
+          x.lens != d.lens || x.lensAmount != d.lensAmount || x.chroma != d.chroma || x.vignette != d.vignette)
+        out.push_back("cl " + str(x.outline) + " " + std::to_string(x.outlineColor) + " " + str(x.outlineWidth) +
+                      " " + str(x.outlineEdges) + " " + F(x.outlineAngle) + " " + str(x.outlinePos) + " " +
+                      str(x.lens) + " " + F(x.lensAmount) + " " + F(x.chroma) + " " + F(x.vignette));
     }
     for (const CameraKey& k : c.keys)
       out.push_back("ck " + str(k.frame) + " " + F(k.yaw) + " " + F(k.pitch) + " " + F(k.roll) + " " +
@@ -365,6 +373,23 @@ bool deserialize(const std::string& text, Mesh& out)
       x.tones = whole(17, 2, 8);
       std::string pal;
       if (restAfterWords(line, 19, pal)) x.palette = pal;
+    }
+    else if (tag == "cl" && nn >= 10 && !m.cameras.empty()) {
+      CameraFx& x = m.cameras.back().fx;
+      auto whole = [&](int k, int lo, int hi) {
+        return std::isfinite(nums[k]) ? std::max(lo, std::min(hi, int(std::lround(nums[k])))) : lo;
+      };
+      auto real = [&](int k, double lo, double hi) { return std::isfinite(nums[k]) ? std::max(lo, std::min(hi, nums[k])) : lo; };
+      x.outline = nums[0] == 1;
+      x.outlineColor = std::isfinite(nums[1]) && nums[1] >= 0 && nums[1] <= 4294967295.0 ? uint32_t(nums[1]) : 0xff000000u;
+      x.outlineWidth = whole(2, 1, 8);
+      x.outlineEdges = whole(3, 0, 2);
+      x.outlineAngle = real(4, 1, 179);
+      x.outlinePos = whole(5, 0, 1);
+      x.lens = whole(6, 0, 3);
+      x.lensAmount = real(7, 0, 1);
+      x.chroma = real(8, 0, 8);
+      x.vignette = real(9, 0, 1);
     }
     else if (tag == "ck" && nn >= 11 && !m.cameras.empty()) {
       CameraKey k;

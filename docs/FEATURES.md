@@ -508,7 +508,8 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   picture of a camera. Each camera has its own effects, saved with the file and undone with Ctrl+Z.
   They change Render Image / Animation / Keyframes / Turntable, the Camera Preview and the
   `render` command; the 3D view stays as it is.
-  - **Presets**: PS1, PS1 Hi-Res, N64, Game Boy and CRT. Changing a value makes it Custom.
+  - **Presets**: PS1, PS1 Hi-Res, N64, Game Boy, CRT, Toon and Fisheye. Changing a value makes it
+    Custom.
   - **Screen**: pixel size (the picture drawn smaller and made bigger in square pixels), color
     bits with the PS1 4x4 dither or a 2x2 dither, saturation, tint (from the foreground color)
     and scanlines.
@@ -518,6 +519,12 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   - **Palette**: each pixel takes the nearest color of a palette, or the palette's tones from dark
     to light (2 to 8 tones, as on a Game Boy). The palettes are those of the program and of the
     user, or the sprite's.
+  - **Outline**: cartoon lines in a color from the foreground, 1 to 8 picture pixels thick. Lines
+    On: Silhouette (around the model), Objects (also where two objects meet) or All Edges (also at
+    creases, from a Crease Angle, and at depth gaps). Position: Outside (the model keeps its size)
+    or Inside.
+  - **Lens**: Barrel, Pincushion or Fisheye (a round picture) distortion with an Amount, chromatic
+    aberration (red and blue move apart toward the corners) and a vignette.
 - **View > Duplicate View** opens a second 3D view of the same model, with the same camera
   view; both follow every edit.
 - **Rendering** into a new sprite: the current frame or only the keyed frames. **Render Animation**

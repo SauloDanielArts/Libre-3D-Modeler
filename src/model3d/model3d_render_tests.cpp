@@ -273,6 +273,33 @@ TEST(Model3dRender, CameraEffects)
   const std::vector<uint32_t> g = renderPicture(m, camAt, 40, 30, opts, &gb, pal);
   for (uint32_t c : g)
     if (c) EXPECT_TRUE(std::find(pal.begin(), pal.end(), c) != pal.end());
+
+  // outline outside: red lines around the cube, on pixels that were empty; inside: on the cube
+  auto count = [](const std::vector<uint32_t>& img, uint32_t c) { return std::count(img.begin(), img.end(), c); };
+  CameraFx line;
+  line.on = true;
+  line.outline = true;
+  line.outlineColor = 0xff0000ffu;
+  const std::vector<uint32_t> o = renderPicture(m, camAt, 40, 30, opts, &line, {});
+  EXPECT_GT(count(o, 0xff0000ffu), 20);
+  EXPECT_LT(count(o, 0u), count(plain, 0u));
+  for (size_t i = 0; i < o.size(); ++i)
+    if (plain[i]) EXPECT_NE(0xff0000ffu, o[i]);
+  line.outlinePos = 1;
+  line.outlineWidth = 2;
+  const std::vector<uint32_t> in = renderPicture(m, camAt, 40, 30, opts, &line, {});
+  EXPECT_EQ(count(in, 0u), count(plain, 0u));
+  EXPECT_GT(count(in, 0xff0000ffu), count(o, 0xff0000ffu));
+
+  // fisheye: nothing outside the circle
+  CameraFx fish;
+  fish.on = true;
+  fish.lens = 3;
+  fish.lensAmount = 0.6;
+  const std::vector<uint32_t> f = renderPicture(m, camAt, 40, 30, opts, &fish, {});
+  EXPECT_EQ(0u, f[0]);
+  EXPECT_EQ(0u, f[39]);
+  EXPECT_NE(0u, f[size_t(15) * 40 + 20]);
 }
 
 TEST(Model3dRender, MaterialColorTextureAlphaAndSides)

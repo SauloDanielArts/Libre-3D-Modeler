@@ -122,6 +122,16 @@ TEST(Model3dSerialize, CameraEffectsRoundTrip)
   fx.palMode = 2;
   fx.palette = "aap-64";
   fx.tones = 6;
+  fx.outline = true;
+  fx.outlineColor = 0xff102030u;
+  fx.outlineWidth = 3;
+  fx.outlineEdges = 2;
+  fx.outlineAngle = 25;
+  fx.outlinePos = 1;
+  fx.lens = 1;
+  fx.lensAmount = 0.45;
+  fx.chroma = 1.5;
+  fx.vignette = 0.3;
   const std::string text = serialize(m);
   Mesh back;
   ASSERT_TRUE(deserialize(text, back));

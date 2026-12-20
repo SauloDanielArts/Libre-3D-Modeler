@@ -610,7 +610,7 @@ bool Editor::runAction(const std::string& id)
     if (!m_selCam || m_selCam > int(model().cameras.size())) return false;
     Camera& c = camModel().cameras[m_selCam - 1];
     c.ortho = id.substr(12) == "ortho";
-    if (autoKey) putCameraKey(c, m_frame);
+    keyCameraEdit(c);
     if (m_camView == m_selCam) applyCameraToView(c);
     changed("Camera Type");
     return true;
@@ -945,7 +945,6 @@ std::map<std::string, std::string> Editor::settings() const
   s["boneWire"] = boneWire ? "1" : "0";
   s["timeline"] = timelineShown ? "1" : "0";
   s["graph"] = graphShown ? "1" : "0";
-  s["autoKey"] = autoKey ? "1" : "0";
   s["autoArtKey"] = autoArtKey ? "1" : "0";
   s["lockCamera"] = lockCamera ? "1" : "0";
   s["passepartout"] = std::to_string(passepartout);
@@ -993,7 +992,6 @@ void Editor::applySettings(const std::map<std::string, std::string>& s)
   if (auto v = get("boneWire")) boneWire = *v == "1";
   if (auto v = get("timeline")) timelineShown = *v == "1";
   if (auto v = get("graph")) graphShown = *v == "1";
-  if (auto v = get("autoKey")) autoKey = *v == "1";
   if (auto v = get("autoArtKey")) autoArtKey = *v == "1";
   if (auto v = get("lockCamera")) lockCamera = *v == "1";
   if (auto v = get("passepartout")) passepartout = std::max(0.0, std::min(1.0, std::atof(v->c_str())));

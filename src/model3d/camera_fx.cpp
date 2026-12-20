@@ -206,12 +206,13 @@ double noise(int x, int y, int frame)
 
 double chan(uint32_t c, int s) { return (c >> s) & 255; }
 
-// Ambient occlusion: a pixel with nearer pixels around it gets darker (a corner, a crease)
+// Ambient occlusion: a pixel in a hollow (the pixels at both sides nearer than a flat
+// surface would put them: a corner, a crease) gets darker
 void aoFx(const CameraFx& fx, std::vector<uint32_t>& img, const std::vector<double>& z, int w, int h)
 {
   const int r = std::max(1, std::min(8, fx.aoRadius));
   const double amount = std::max(0.0, std::min(1.0, fx.ao));
-  const int dirs[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}};
+  const int dirs[4][2] = {{1, 0}, {0, 1}, {1, 1}, {1, -1}};
   const std::vector<uint32_t> src = img;
   for (int y = 0; y < h; ++y)
     for (int x = 0; x < w; ++x) {
@@ -220,15 +221,17 @@ void aoFx(const CameraFx& fx, std::vector<uint32_t>& img, const std::vector<doub
       int near = 0, all = 0;
       for (const auto& d : dirs)
         for (int s = 1; s <= r; ++s) {
-          const int px = x + d[0] * s, py = y + d[1] * s;
-          if (px < 0 || py < 0 || px >= w || py >= h) break;
-          const double zn = z[size_t(py) * w + px];
+          const int ax = x + d[0] * s, ay = y + d[1] * s, bx = x - d[0] * s, by = y - d[1] * s;
+          if (ax < 0 || ay < 0 || ax >= w || ay >= h || bx < 0 || by < 0 || bx >= w || by >= h) break;
+          const double za = z[size_t(ay) * w + ax], zb = z[size_t(by) * w + bx];
+          if (!std::isfinite(za) || !std::isfinite(zb)) break;
           ++all;
-          // nearer, but not a whole object in front (that is an edge, not a corner)
-          if (zn < z[i] * 0.995 && z[i] - zn < z[i] * 0.25) ++near;
+          // a hollow, but not an object far in front (that is an edge, not a corner)
+          const double mid = (za + zb) / 2;
+          if (mid < z[i] * 0.99 && z[i] - std::min(za, zb) < z[i] * 0.3) ++near;
         }
       if (!all || !near) continue;
-      const double f = 1 - amount * std::min(1.0, 2.0 * near / all);
+      const double f = 1 - amount * std::min(1.0, 1.5 * near / all);
       img[i] = pack(chan(src[i], 0) * f, chan(src[i], 8) * f, chan(src[i], 16) * f);
     }
 }
@@ -301,7 +304,6 @@ void bloomFx(const CameraFx& fx, std::vector<uint32_t>& img, int w, int h)
     const double gr = glow[i * 3] * k, gg = glow[i * 3 + 1] * k, gb = glow[i * 3 + 2] * k;
     const uint32_t c = img[i];
     if (c >> 24) img[i] = pack(chan(c, 0) + gr, chan(c, 8) + gg, chan(c, 16) + gb);
-    else if (gr + gg + gb > 24) img[i] = pack(gr, gg, gb);   // glow over the empty space
   }
 }
 
@@ -602,7 +604,8 @@ void screenFx(const CameraFx& fx, std::vector<uint32_t>& img, int w, int h, cons
         bool inkHere = false;
         if (fx.ink == 1) {
           const double cx = (x % cell) + 0.5 - cell / 2.0, cy = (y % cell) + 0.5 - cell / 2.0;
-          inkHere = std::sqrt(cx * cx + cy * cy) < std::sqrt(1 - l) * cell * 0.72;
+          // the dot covers about (1 - brightness) of the cell
+          inkHere = std::sqrt(cx * cx + cy * cy) < std::sqrt((1 - l) / 3.14159265358979) * cell;
         }
         else {
           inkHere = (l < 0.8 && (x + y) % cell == 0) || (l < 0.55 && ((x - y) % cell + cell) % cell == 0) ||

@@ -1963,6 +1963,9 @@ std::vector<int> Editor::keyFramesShown() const
     if (const std::vector<StepKey>* k = stepKeysOf(m, c, false))
       for (const StepKey& a : *k) fs.insert(a.f);
   }
+  // the selected camera's keys too
+  if (m_selCam >= 1 && m_selCam <= int(m.cameras.size()))
+    for (const CameraKey& k : m.cameras[m_selCam - 1].keys) fs.insert(k.frame);
   return std::vector<int>(fs.begin(), fs.end());
 }
 
@@ -1971,6 +1974,8 @@ std::vector<Editor::KeyChan> Editor::keyChannels() const
   const Mesh& r = model();
   std::vector<KeyChan> out;
   auto list = owners();
+  // a selected camera alone: only its keys (keyFramesShown), not those of every object
+  if (list.empty() && m_selCam >= 1 && m_selCam <= int(r.cameras.size())) return out;
   if (list.empty()) {
     for (const auto& kv : r.anim.objs) list.push_back({false, kv.first});
     for (int i = 1; i <= int(r.anim.bones.size()); ++i) list.push_back({true, i});
@@ -2100,6 +2105,18 @@ bool Editor::moveKeyFrames(const std::set<int>& frames, int delta)
     if (std::vector<AnimKey>* k = animKeysOf(m, c, false)) shiftKeys(*k, frames, delta);
     if (std::vector<StepKey>* k = stepKeysOf(m, c, false)) shiftKeys(*k, frames, delta);
   }
+  if (m_selCam >= 1 && m_selCam <= int(m.cameras.size())) {
+    std::vector<CameraKey>& ck = m.cameras[m_selCam - 1].keys;
+    std::vector<CameraKey> moved, kept;
+    for (const CameraKey& k : ck) (frames.count(k.frame) ? moved : kept).push_back(k);
+    std::set<int> to;
+    for (CameraKey& k : moved) to.insert(k.frame += delta);
+    ck.clear();
+    for (const CameraKey& k : kept)
+      if (!to.count(k.frame)) ck.push_back(k);
+    ck.insert(ck.end(), moved.begin(), moved.end());
+    std::sort(ck.begin(), ck.end(), [](const CameraKey& a, const CameraKey& b) { return a.frame < b.frame; });
+  }
   std::set<int> sel;
   for (int f : m_keySel) sel.insert(frames.count(f) ? f + delta : f);
   m_keySel = sel;
@@ -2183,6 +2200,13 @@ bool Editor::deleteSelectedKeys()
   for (const KeyChan& c : chans) {
     if (std::vector<AnimKey>* k = animKeysOf(m, c, false)) n += eraseKeys(*k, m_keySel);
     if (std::vector<StepKey>* k = stepKeysOf(m, c, false)) n += eraseKeys(*k, m_keySel);
+  }
+  if (m_selCam >= 1 && m_selCam <= int(m.cameras.size())) {
+    std::vector<CameraKey>& ck = m.cameras[m_selCam - 1].keys;
+    const size_t before = ck.size();
+    ck.erase(std::remove_if(ck.begin(), ck.end(), [&](const CameraKey& k) { return m_keySel.count(k.frame) > 0; }),
+             ck.end());
+    n += int(before - ck.size());
   }
   m_keySel.clear();
   if (!n) return false;

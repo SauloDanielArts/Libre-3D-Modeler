@@ -2677,6 +2677,25 @@ TEST(Model3dEditor, TurntableRender)
   EXPECT_EQ("turntable", mode);
 }
 
+TEST(Model3dEditor, CameraKeysOnAddAndDelete)
+{
+  // a new camera has no key, also with Auto Keying: nothing puts it back on a frame change
+  Fixture t(400, 600);
+  t.ed.autoKey = true;
+  t.ed.runAction("add:Camera");
+  t.ed.autoKey = false;
+  ASSERT_EQ(1u, t.ed.model().cameras.size());
+  EXPECT_TRUE(t.ed.model().cameras[0].keys.empty());
+  // with its key selected on the timeline, X deletes the key and keeps the camera
+  t.key("i");
+  ASSERT_EQ(1u, t.ed.model().cameras[0].keys.size());
+  t.ed.selectKeyFrames({1});
+  ASSERT_FALSE(t.ed.selectedKeyFrames().empty());
+  t.key("x");
+  ASSERT_EQ(1u, t.ed.model().cameras.size());
+  EXPECT_TRUE(t.ed.model().cameras[0].keys.empty());
+}
+
 TEST(Model3dEditor, Cameras)
 {
   Fixture t(400, 600);

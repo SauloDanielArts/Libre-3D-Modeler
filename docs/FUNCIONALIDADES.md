@@ -406,7 +406,8 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   ossos (não os escondidos); no Object Mode, com a armature selecionada, entra no Pose Mode.
 - **Modos**: Pose Mode (Ctrl+Tab), Bone Edit e Weight Paint (sliders Weight e Radius no topo da aba Rig;
   **[** / **]** mudam o tamanho do pincel).
-- **Keyframes** de localização, rotação e escala (I insere, Alt+I apaga); **Auto Keying**; com ele
+- **Keyframes** de localização, rotação e escala (I insere, Alt+I apaga); **Auto Keying** (desligado
+  sempre que o programa abre); com ele
   ligado, ao terminar uma pintura (traço ou balde) o key frame do objeto pintado é inserido no
   quadro atual na hora, e se a textura do quadro estava ligada a outros ele ganha uma **cópia
   própria** (os outros quadros mantêm a sua). Editar uma variável no painel lateral (abas Item,
@@ -503,7 +504,9 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
 - **Lock Camera to View**: navegar na Camera View move a câmera.
 - **Keyframes de câmera** (I / Alt+I): posição, rotação, lente, tipo (perspectiva/ortográfica) e
   clips, com transição suave. Com o Auto Keying ligado, mover a câmera (inclusive os campos do
-  painel) a chaveia sozinha.
+  painel) a chaveia sozinha. Uma câmera nova não tem key (mesmo com Auto Keying), então ela fica
+  onde for movida até receber uma key. Com keys selecionadas na timeline, X / Delete apagam as
+  keys, não a câmera.
 - **Câmeras no Pose Mode**: um clique também seleciona a câmera lá, e sem nada posando o gizmo e
   o G / R / S são dela (ossos/objetos posando ficam com eles); o I chaveia a câmera junto do pose.
 - **Render Region**: Ctrl+B marca, Ctrl+Alt+B apaga; recortar ou não a imagem.

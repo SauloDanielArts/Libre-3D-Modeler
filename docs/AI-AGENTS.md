@@ -40,7 +40,7 @@ libre3dmodeler --batch model.ase3d \
 |---|---|
 | `help` | The list of commands |
 | `new` | A new model (a cube); it becomes the active document |
-| `info` | The model: mode, frame, objects (name, faces, bounds, selected, hidden), selection counts, materials, cameras, bones, actions |
+| `info` | The model: mode, frame, objects (name, faces, bounds, selected, hidden), selection counts, materials, cameras (target, number of keys), bones, actions |
 | `actions [menu]` | Every button of the 3D view's bar and timeline, with its menus: the ids `run` takes, their shortcut, and if they are on or off now |
 | `run <id>...` | Runs actions by id, as the bar and the menus do: `add:Cube`, `editmode`, `selectall`, `extrude`, `inset`, `mirror`, `normout`... |
 | `number <id> <value>` | Sets a number button of the bar (the ones `actions` shows with `"number"`) |

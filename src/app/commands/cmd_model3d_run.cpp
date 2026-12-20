@@ -580,7 +580,8 @@ private:
     o += "],\"cameras\":[";
     for (size_t i = 0; i < m.cameras.size(); ++i)
       o += std::string(i ? "," : "") + "{\"index\":" + std::to_string(i + 1) + ",\"name\":" + quote(m.cameras[i].name) +
-           ",\"active\":" + (m.activeCam == int(i) + 1 ? "true" : "false") + "}";
+           ",\"active\":" + (m.activeCam == int(i) + 1 ? "true" : "false") + ",\"target\":" + vec(m.cameras[i].target) +
+           ",\"keys\":" + std::to_string(m.cameras[i].keys.size()) + "}";
     o += "],\"bones\":[";
     for (size_t i = 0; i < m.anim.bones.size(); ++i)
       o += std::string(i ? "," : "") + "{\"index\":" + std::to_string(i + 1) + ",\"name\":" + quote(m.anim.bones[i].name) +

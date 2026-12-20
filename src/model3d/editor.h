@@ -1060,6 +1060,7 @@ private:
   // Parent: the world's); nullopt when no camera is being moved or selected
   std::optional<Axes> cameraAxesFor(Orientation o) const;
   Mesh& camModel() { return editModelRef(); }
+  void keyCameraEdit(Camera& c);
   void applyCameraToView(const Camera& c);
   std::string viewSnapshot() const;
   void cameraAfterEvent();

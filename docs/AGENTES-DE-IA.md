@@ -41,7 +41,7 @@ libre3dmodeler --batch modelo.ase3d \
 |---|---|
 | `help` | A lista de comandos |
 | `new` | Um modelo novo (um cubo); vira o documento ativo |
-| `info` | O modelo: modo, quadro, objetos (nome, faces, limites, selecionado, oculto), contagem da seleção, materiais, câmeras, ossos, ações |
+| `info` | O modelo: modo, quadro, objetos (nome, faces, limites, selecionado, oculto), contagem da seleção, materiais, câmeras (alvo, número de keys), ossos, ações |
 | `actions [menu]` | Todos os botões da barra e da timeline da visão 3D, com os menus: os ids que o `run` aceita, o atalho e se estão ligados agora |
 | `run <id>...` | Executa ações pelo id, como a barra e os menus: `add:Cube`, `editmode`, `selectall`, `extrude`, `inset`, `mirror`, `normout`... |
 | `number <id> <valor>` | Define um botão numérico da barra (os que o `actions` mostra com `"number"`) |

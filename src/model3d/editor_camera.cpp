@@ -195,11 +195,17 @@ void Editor::alignCameraToView()
     c.pitch = m_view.pitch;
     c.dist = m_view.dist;
     c.roll = 0;
-    if (autoKey) putCameraKey(c, m_frame);
+    keyCameraEdit(c);
     changed("Align Camera to View");
   }
   enterCameraView(i);
   say("Active camera aligned to the view: " + model().cameras[i - 1].name);
+}
+
+// after a camera edit: Auto Keying keys it at this frame
+void Editor::keyCameraEdit(Camera& c)
+{
+  if (autoKey) putCameraKey(c, m_frame);
 }
 
 int Editor::addCamera(const std::string& name)
@@ -222,7 +228,11 @@ int Editor::addCamera(const std::string& name)
   if (!m.hasRender) m.hasRender = true;
   selectCamera(i);
   say("Added " + c.name + " (aligned to the view)" + (m.activeCam == i ? ", active camera" : ""));
+  // a new camera has no keyframe, also with Auto Keying (as in Blender)
+  const bool wasKeying = m_keyingNow;
+  m_keyingNow = true;
   changed("Add Camera");
+  m_keyingNow = wasKeying;
   return i;
 }
 
@@ -342,7 +352,7 @@ void Editor::cameraAfterEvent()
     c.lens = m_view.lens;
     c.ortho = m_view.ortho;
     m_camSnap = snap;
-    if (autoKey) putCameraKey(c, m_frame);
+    keyCameraEdit(c);
     if (dragging())
       m_camDirty = true;
     else
@@ -552,7 +562,7 @@ void Editor::cameraDragEnd(bool cancel)
     m_dirty = true;
     return;
   }
-  if (autoKey) putCameraKey(c, m_frame);
+  keyCameraEdit(c);
   say(c.name + (d.kind == 0 ? " moved" : d.kind == 1 ? " rotated" : " resized") +
       (autoKey ? " (Auto Keying)" : !c.keys.empty() ? "  -  I: insert keyframe" : ""));
   changed(d.kind == 0 ? "Move Camera" : d.kind == 1 ? "Rotate Camera" : "Camera Size");
@@ -738,7 +748,14 @@ bool Editor::cameraKeyDown(const KeyEvent& ev)
   if (m_camView && (k == "1" || k == "3" || k == "7" || k == "9")) exitCameraView(false);
   // Pose Mode too, but only as the selection: with bones/objects posing, G/R/S
   // and I are theirs (and never mid pose drag)
+  // with keys selected on the timeline, X / Delete delete the keys, not the selected camera
+  if (m_selCam && !m_keySel.empty() && !ctrl && !shift && !alt && (k == "x" || k == "delete")) {
+    deleteSelectedKeys();
+    return true;
+  }
+  // over the timeline the keys are the target of the camera shortcuts too
   if (m_selCam && m_selCam <= int(model().cameras.size()) && m_objMode && !m_ad.on && !ctrl &&
+      !overTimelineFrames(m_mx, m_my) &&
       (m_animMode == AnimMode::None || (m_animMode == AnimMode::Pose && owners().empty()))) {
     if ((k == "g" || k == "r" || k == "s") && !shift && !alt) {
       startCameraTransform(k == "g" ? 0 : k == "r" ? 1 : 2);
@@ -1121,8 +1138,8 @@ void Editor::cameraSideSet(const std::string& id, int i, double v)
     camEdited = true;
     if (m_camView == m_selCam) applyCameraToView(c);
   }
-  if (autoKey && camEdited && m_selCam >= 1 && m_selCam <= int(camModel().cameras.size()))
-    putCameraKey(camModel().cameras[m_selCam - 1], m_frame);
+  if (camEdited && m_selCam >= 1 && m_selCam <= int(camModel().cameras.size()))
+    keyCameraEdit(camModel().cameras[m_selCam - 1]);
   m_dirty = true;
   if (m_sideEditing)
     m_sideLabel = label;

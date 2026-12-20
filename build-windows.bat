@@ -11,7 +11,12 @@ rem    notests   nao compila nem roda os testes
 rem    nopack    nao monta builds\windows nem o .zip
 rem    nozip     monta builds\windows, mas nao gera o .zip
 rem
-rem  Variavel opcional: MSYS2_ROOT (padrao C:\msys64)
+rem  Variaveis opcionais:
+rem    MSYS2_ROOT       pasta do MSYS2 (padrao C:\msys64)
+rem    RELEASE_VERSION  versao de uma release (ex.: 1.2.3): o programa mostra essa
+rem                     versao e o .zip leva esse nome em vez da data
+rem    JOBS             compilacoes em paralelo (ex.: 2 com pouca memoria)
+rem  Release completa (Windows, Linux e Android): packaging\release.sh
 rem  Manual completo: docs\AMBIENTE-DE-DESENVOLVIMENTO.md
 rem ==========================================================================
 setlocal EnableExtensions DisableDelayedExpansion
@@ -87,13 +92,16 @@ if "%DO_CLEAN%"=="1" (
   if exist build rmdir /s /q build
 )
 echo === [4/7] Configurando com o CMake ^(Ninja, %BUILD_TYPE%, testes %ENABLE_TESTS%^)...
-call :sh "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=%BUILD_TYPE% -DENABLE_TESTS=%ENABLE_TESTS%" || goto :fail
+if defined RELEASE_VERSION (set "TAG=-DRELEASE_TAG=ON -DRELEASE_VERSION=%RELEASE_VERSION%") else (set "TAG=-DRELEASE_TAG=OFF")
+call :sh "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=%BUILD_TYPE% -DENABLE_TESTS=%ENABLE_TESTS% %TAG%" || goto :fail
 
 rem ---- 5. compilar --------------------------------------------------------
 echo === [5/7] Compilando...
 set "TARGETS=libre3dmodeler"
 if "%DO_TESTS%"=="1" set "TARGETS=libre3dmodeler %TEST_TARGETS%"
-call :sh "ninja -C build %TARGETS%" || goto :fail
+set "JOBSARG="
+if defined JOBS set "JOBSARG=-j%JOBS%"
+call :sh "ninja -C build %JOBSARG% %TARGETS%" || goto :fail
 
 rem ---- 6. testes ----------------------------------------------------------
 if "%DO_TESTS%"=="1" (
@@ -114,6 +122,7 @@ call :sh "set -e; OUT=builds/windows; rm -rf $OUT; mkdir -p $OUT/app; cp build/b
 if "%DO_ZIP%"=="0" goto :done
 for /f %%D in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd"') do set "TODAY=%%D"
 set "ZIP=builds\Libre3DModeler-%TODAY%-windows-x64.zip"
+if defined RELEASE_VERSION set "ZIP=builds\Libre3DModeler-%RELEASE_VERSION%-windows-x64.zip"
 echo === Gerando %ZIP%...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop';" ^

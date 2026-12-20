@@ -254,6 +254,10 @@ programa ao mesmo tempo disputam a mesma pasta `build/` e as configurações do 
 
 ## 5. Pacotes para distribuir
 
+Para uma release completa (os três pacotes e a publicação no GitHub), use
+`bash packaging/release.sh X.Y.Z`: veja o [PUBLICAR-VERSAO.md](PUBLICAR-VERSAO.md). Abaixo, o que
+cada pacote faz por dentro.
+
 ### Windows
 
 O `build-windows.bat` já gera tudo. Por dentro ele:

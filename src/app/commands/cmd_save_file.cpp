@@ -309,6 +309,25 @@ SaveFileCommand::SaveFileCommand()
 
 // Saves the active document in a file.
 // [main thread]
+namespace {
+
+// a 3D model kept in a file that is not .ase3d (a plain .ase): Save asks for a .ase3d file,
+// as the Save button of the 3D view does
+bool needsModelFile(const Document* doc)
+{
+  return doc->isModel3dDocument() && doc->isAssociatedToFile() &&
+         base::string_to_lower(base::get_file_extension(doc->filename())) != "ase3d";
+}
+
+// a context whose active document is doc (a texture's 3D model)
+struct DocContext : Context {
+  doc::Site site;
+protected:
+  void onGetActiveSite(doc::Site* s) const override { *s = site; }
+};
+
+} // anonymous namespace
+
 void SaveFileCommand::onExecute(Context* context)
 {
   Document* document = context->activeDocument();
@@ -316,7 +335,14 @@ void SaveFileCommand::onExecute(Context* context)
   // A material's texture sprite is saved inside its 3D model's file
   if (Document* owner = document->textureOwner()) {
     m3dtex::flush(document);
-    if (owner->isAssociatedToFile())
+    // a model without a file, or not in a .ase3d: Save As for the model (the 3D view's Ctrl+S)
+    if ((!owner->isAssociatedToFile() || needsModelFile(owner)) && m_filename.empty() && context->isUIAvailable()) {
+      DocContext ctx;
+      ctx.site.document(owner);
+      ctx.site.sprite(owner->sprite());
+      saveAsDialog(&ctx, "Save File");
+    }
+    else if (owner->isAssociatedToFile())
       save_document_in_background(context, owner, true, "");
     else if (StatusBar::instance())
       StatusBar::instance()->setStatusText(3000, "%s",
@@ -326,7 +352,8 @@ void SaveFileCommand::onExecute(Context* context)
 
   // If the document is associated to a file in the file-system, we can
   // save it directly without user interaction.
-  if (document->isAssociatedToFile()) {
+  if (document->isAssociatedToFile() &&
+      !(needsModelFile(document) && m_filename.empty() && context->isUIAvailable())) {
     ContextWriter writer(context);
     Document* documentWriter = writer.document();
 

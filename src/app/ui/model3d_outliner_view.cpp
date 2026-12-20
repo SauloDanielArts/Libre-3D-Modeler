@@ -73,6 +73,13 @@ void drawIcon(Graphics* g, const std::string& kind, int cx, int cy, bool dim)
     g->drawRect(c, gfx::Rect(cx - 6, cy - 3, 8, 7));
     for (int i = 0; i < 4; ++i) g->drawVLine(c, cx + 2 + i, cy - i, 1 + 2 * i);
   }
+  else if (kind == "light") {
+    // a bulb: a round glass and its base
+    const gfx::Color c = col(kOrange);
+    g->drawRect(c, gfx::Rect(cx - 3, cy - 5, 7, 6));
+    g->drawHLine(c, cx - 2, cy + 2, 5);
+    g->drawHLine(c, cx - 1, cy + 4, 3);
+  }
   else if (kind == "scene") {
     const gfx::Color c = col(kText);
     g->drawRect(c, gfx::Rect(cx - 5, cy - 4, 11, 9));

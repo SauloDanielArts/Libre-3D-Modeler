@@ -13,6 +13,7 @@
 #include "model3d/anim.h"
 #include "model3d/camera.h"
 #include "model3d/editor.h"
+#include "model3d/export.h"
 #include "model3d/outliner.h"
 #include "model3d/serialize.h"
 #include "model3d/texture_ops.h"
@@ -5413,4 +5414,110 @@ TEST(Model3dEditor, ThreeDTimelineAndSpriteFramesAreIndependent)
   ASSERT_TRUE(deserialize(serialize(t.ed.model()), saved));
   EXPECT_EQ(1u, saved.materials[0].artKeys.size());
   EXPECT_EQ(5, materialArtFrame(saved, 1, 3));
+}
+
+// lights: shadows, color, the background of the renders, the file and keys only in Pose Mode
+TEST(Model3dEditor, Lights)
+{
+  Fixture t(400, 300);
+  Mesh m;
+  addPrimitive(m, Primitive::Plane, 8);
+  addPrimitive(m, Primitive::Cube, 1, 8, Vec3{{0, 0.5, 0}});
+  t.ed.setModelText(serialize(m));
+  t.ed.runAction("add:Camera");
+  int w = 0, h = 0;
+  auto pic = [&] { return t.ed.renderFrame(1, true, nullptr, w, h); };
+  auto lum = [](uint32_t c) { return int(c & 255) + int((c >> 8) & 255) + int((c >> 16) & 255); };
+  const std::vector<uint32_t> fixed = pic();
+  savePNG("lights_fixed", fixed, w, h);
+
+  t.ed.runAction("addlight:sun");
+  ASSERT_EQ(1u, t.ed.model().lights.size());
+  EXPECT_EQ(1, t.ed.selectedLight());
+  EXPECT_TRUE(t.ed.model().lights[0].keys.empty());
+  // low, from behind the cube: its shadow falls toward the camera
+  const Vec3 cp = cameraPosition(t.ed.model().cameras[0]);
+  t.ed.sideSet("lt.rot", 1, std::atan2(-cp[0], -cp[2]) * 180 / 3.14159265358979);
+  t.ed.sideSet("lt.rot", 0, 35);
+  const std::vector<uint32_t> sun = pic();
+  savePNG("lights_sun", sun, w, h);
+  t.ed.runAction("side:lt.shadow");
+  EXPECT_FALSE(t.ed.model().lights[0].shadow);
+  const std::vector<uint32_t> noShadow = pic();
+  savePNG("lights_sun_noshadow", noShadow, w, h);
+  int shaded = 0;
+  for (size_t i = 0; i < sun.size(); ++i) shaded += lum(sun[i]) + 60 < lum(noShadow[i]);
+  EXPECT_GT(shaded, 50);   // the cube's shadow on the floor
+
+  // a red point light: the picture is red
+  t.ed.runAction("side:lt.delete");
+  EXPECT_TRUE(t.ed.model().lights.empty());
+  t.ed.fgColor = [] { return 0xff0000ffu; };
+  t.ed.runAction("addlight:point");
+  t.ed.runAction("side:lt.colorFg");
+  const std::vector<uint32_t> red = pic();
+  savePNG("lights_point_red", red, w, h);
+  long r = 0, b = 0;
+  for (uint32_t c : red) {
+    r += c & 255;
+    b += (c >> 16) & 255;
+  }
+  EXPECT_GT(r, b * 3);
+  t.ed.renderedView = true;   // the viewport with the scene's lights (Shift+Z)
+  t.shot("lights_viewport_rendered");
+  t.ed.renderedView = false;
+
+  // the background: a preset fills what is empty
+  t.ed.runAction("bgpreset:9");   // Green Screen
+  EXPECT_EQ(kBgColor, t.ed.model().render.bg);
+  const std::vector<uint32_t> green = pic();
+  savePNG("lights_green_screen", green, w, h);
+  EXPECT_EQ(0xff40b100u, green[0]);
+  t.ed.runAction("bgpreset:3");   // Dark Infinity: radial
+  savePNG("lights_dark_infinity", pic(), w, h);
+
+  // the file keeps them
+  Mesh back;
+  ASSERT_TRUE(deserialize(serialize(t.ed.model()), back));
+  ASSERT_EQ(1u, back.lights.size());
+  EXPECT_EQ(int(kLightPoint), back.lights[0].type);
+  EXPECT_EQ(0xff0000ffu, back.lights[0].color);
+  EXPECT_EQ(kBgRadial, back.render.bg);
+
+  // I keys the light only in Pose Mode
+  t.ed.selectLight(1);
+  t.key("i");
+  EXPECT_TRUE(t.ed.model().lights[0].keys.empty());
+  t.ed.runAction("animmode:pose");
+  t.ed.selectLight(1);
+  t.key("i");
+  EXPECT_EQ(1u, t.ed.model().lights[0].keys.size());
+
+  // the lighting changes between two keys: power and World smoothly, the shadow at the key
+  t.ed.spriteFrames = 20;
+  t.ed.runAction("side:lt.worldKey");
+  t.ed.setFrame(11);
+  t.ed.sideSet("lt.power", 0, 0);
+  t.ed.runAction("side:lt.shadow");
+  t.ed.sideSet("lt.ambient", 0, 1);
+  t.ed.runAction("side:lt.key");
+  t.ed.runAction("side:lt.worldKey");
+  EXPECT_EQ(2u, t.ed.model().lights[0].keys.size());
+  EXPECT_EQ(2u, t.ed.model().world.keys.size());
+  t.ed.setFrame(6);
+  EXPECT_NEAR(500, t.ed.model().lights[0].power, 1);
+  EXPECT_TRUE(t.ed.model().lights[0].shadow);
+  EXPECT_NEAR(0.55, t.ed.model().world.strength, 0.01);
+  t.ed.setFrame(11);
+  EXPECT_FALSE(t.ed.model().lights[0].shadow);
+  ASSERT_TRUE(deserialize(serialize(t.ed.model()), back));
+  ASSERT_EQ(2u, back.world.keys.size());
+  EXPECT_FALSE(back.lights[0].keys[1].shadow);
+
+  // glTF: KHR_lights_punctual
+  std::vector<ExportFile> files;
+  std::string err;
+  ASSERT_TRUE(exportModel(t.ed.model(), "lights.gltf", ExportOptions(), files, err));
+  EXPECT_NE(std::string::npos, files[0].data.find("\"KHR_lights_punctual\":{\"lights\":[{\"name\""));
+  EXPECT_NE(std::string::npos, files[0].data.find("\"type\":\"point\""));
 }

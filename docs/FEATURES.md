@@ -558,6 +558,34 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   at the output resolution, with the camera's location and lens at each frame and the sprite's
   frame durations.
 
+### Lights and background
+
+- **Lights** like those of Blender: **Add > Light > Point** (a lamp), **Sun** (one direction, the
+  same everywhere) and **Spot** (a cone with a soft edge). Each light is an object in the Outliner
+  (hide, no render, no select, rename, delete) and in the **Light** tab of the sidebar: type, color
+  (from the foreground color), power in watts (strength for a sun), spot size and blend, location,
+  rotation, **Point at the 3D Cursor** and the drawn size.
+- In the 3D view a selected light moves with **G** and turns with **R** (X, Y, Z lock an axis,
+  Ctrl snaps the angle); **X** deletes it.
+- **Shadows**: each light has a **Shadow** option, on (hard shadows, which suit pixel art and the
+  PS1 look) or off (faster: the light only brightens the faces that look at it).
+- **World**: an ambient light (color and strength) that reaches every surface.
+- The light falls off in 16 steps like the fixed light, or in the bands of the cel shading effect.
+- **Where they show**: the camera render, pictures and videos always use the scene's lights (the
+  fixed light when the scene has none). The 3D view keeps the fixed light to edit; **Shading >
+  Rendered (Shift+Z)** shows the scene's lights there too.
+- **Light keyframes** (Pose Mode, **I** with the light selected, or Auto Keying): location,
+  rotation, color, power, spot cone and shadow. The values change smoothly between keys, so a scene
+  can go from day to night; the shadow turns on or off at the key. The keys show on the timeline,
+  where they move and delete like other keys. The **World** has its own keys (ambient color and
+  strength) in the Light tab.
+- Exported to glTF and GLB (`KHR_lights_punctual`, read by Unity, Godot, Three.js and Sketchfab).
+  Saved with the model.
+- **Render background** (View tab > Output): **Transparent**, a **Color**, a **Linear** or **Radial**
+  gradient of two colors, or a preset: Studio White, Studio Gray, Dark Infinity, Showcase Spotlight,
+  Warm Paper, Sky, Sunset, Night, Green Screen, Blue Screen and Black. It is used by pictures, videos
+  and turntables; fog leaves it as it is.
+
 ## 12. Import and export
 
 - The model is saved in the `.ase3d` file with the sprite.

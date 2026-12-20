@@ -250,6 +250,30 @@ std::string serialize(const Mesh& m)
       s += " " + F(r.region[0]) + " " + F(r.region[1]) + " " + F(r.region[2]) + " " + F(r.region[3]);
     out.push_back(s);
   }
+  // cb background color color2
+  {
+    const RenderOutput& r = m.render;
+    const RenderOutput d;
+    if (r.bg != d.bg || r.bgColor != d.bgColor || r.bgColor2 != d.bgColor2)
+      out.push_back("cb " + str(r.bg) + " " + std::to_string(r.bgColor) + " " + std::to_string(r.bgColor2));
+  }
+  // lt type x y z yaw pitch color power spotSize spotBlend shadow flags size name
+  // lk frame x y z yaw pitch color power spotSize spotBlend shadow
+  for (const Light& l : m.lights) {
+    out.push_back("lt " + str(l.type) + " " + F(l.pos[0]) + " " + F(l.pos[1]) + " " + F(l.pos[2]) + " " + F(l.yaw) +
+                  " " + F(l.pitch) + " " + std::to_string(l.color) + " " + F(l.power) + " " + F(l.spotSize) + " " +
+                  F(l.spotBlend) + " " + str(l.shadow) + " " + str(l.flags & kObjFlagBits) + " " + F(l.size) + " " +
+                  oneLine(l.name));
+    for (const LightKey& k : l.keys)
+      out.push_back("lk " + str(k.frame) + " " + F(k.pos[0]) + " " + F(k.pos[1]) + " " + F(k.pos[2]) + " " +
+                    F(k.yaw) + " " + F(k.pitch) + " " + std::to_string(k.color) + " " + F(k.power) + " " +
+                    F(k.spotSize) + " " + F(k.spotBlend) + " " + str(k.shadow));
+  }
+  // lw ambient strength; wk frame ambient strength
+  if (m.world.ambient != World().ambient || m.world.strength != World().strength || !m.world.keys.empty())
+    out.push_back("lw " + std::to_string(m.world.ambient) + " " + F(m.world.strength));
+  for (const WorldKey& k : m.world.keys)
+    out.push_back("wk " + str(k.frame) + " " + std::to_string(k.ambient) + " " + F(k.strength));
   if (m.density > 0) out.push_back("pd " + F(m.density));
   serializeAnim(m, out);
 
@@ -449,6 +473,58 @@ bool deserialize(const std::string& text, Mesh& out)
       k.clipStart = nn >= 13 ? nums[12] : m.cameras.back().clipStart;
       k.clipEnd = nn >= 14 ? nums[13] : m.cameras.back().clipEnd;
       m.cameras.back().keys.push_back(k);
+    }
+    else if (tag == "cb" && nn >= 3) {
+      auto col = [&](size_t k, uint32_t d) {
+        return std::isfinite(nums[k]) && nums[k] >= 0 && nums[k] <= 4294967295.0 ? uint32_t(nums[k]) : d;
+      };
+      m.render.bg = toInteger(nums[0], ia) && ia >= kBgTransparent && ia <= kBgRadial ? ia : kBgTransparent;
+      m.render.bgColor = col(1, RenderOutput().bgColor);
+      m.render.bgColor2 = col(2, RenderOutput().bgColor2);
+    }
+    else if (tag == "lt" && nn >= 13) {
+      auto col = [&](size_t k) {
+        return std::isfinite(nums[k]) && nums[k] >= 0 && nums[k] <= 4294967295.0 ? uint32_t(nums[k]) : 0xffffffffu;
+      };
+      Light l;
+      l.type = toInteger(nums[0], ia) && ia >= kLightPoint && ia <= kLightSpot ? ia : kLightPoint;
+      l.pos = Vec3{{nums[1], nums[2], nums[3]}};
+      l.yaw = nums[4];
+      l.pitch = nums[5];
+      l.color = col(6);
+      l.power = std::max(0.0, std::min(1e7, nums[7]));
+      l.spotSize = std::max(1.0, std::min(180.0, nums[8]));
+      l.spotBlend = std::max(0.0, std::min(1.0, nums[9]));
+      l.shadow = nums[10] != 0;
+      l.flags = toInteger(nums[11], ia) && ia > 0 ? ia & (kHidden | kNoRender | kNoSelect) : 0;
+      l.size = std::max(0.01, std::min(100.0, nums[12]));
+      std::string name;
+      if (restAfterWords(line, 14, name) && !name.empty()) l.name = name;
+      m.lights.push_back(l);
+    }
+    else if (tag == "lk" && nn >= 10 && !m.lights.empty()) {
+      LightKey k;
+      k.frame = toInteger(nums[0], ia) ? ia : 1;
+      k.pos = Vec3{{nums[1], nums[2], nums[3]}};
+      k.yaw = nums[4];
+      k.pitch = nums[5];
+      k.color = std::isfinite(nums[6]) && nums[6] >= 0 && nums[6] <= 4294967295.0 ? uint32_t(nums[6]) : 0xffffffffu;
+      k.power = std::max(0.0, std::min(1e7, nums[7]));
+      k.spotSize = std::max(1.0, std::min(180.0, nums[8]));
+      k.spotBlend = std::max(0.0, std::min(1.0, nums[9]));
+      k.shadow = nn < 11 || nums[10] != 0;
+      m.lights.back().keys.push_back(k);
+    }
+    else if (tag == "lw" && nn >= 2) {
+      m.world.ambient = std::isfinite(nums[0]) && nums[0] >= 0 && nums[0] <= 4294967295.0 ? uint32_t(nums[0]) : World().ambient;
+      m.world.strength = std::isfinite(nums[1]) ? std::max(0.0, std::min(100.0, nums[1])) : World().strength;
+    }
+    else if (tag == "wk" && nn >= 3) {
+      WorldKey k;
+      k.frame = toInteger(nums[0], ia) ? ia : 1;
+      k.ambient = std::isfinite(nums[1]) && nums[1] >= 0 && nums[1] <= 4294967295.0 ? uint32_t(nums[1]) : World().ambient;
+      k.strength = std::isfinite(nums[2]) ? std::max(0.0, std::min(100.0, nums[2])) : World().strength;
+      m.world.keys.push_back(k);
     }
     else if (tag == "pd" && nn >= 1) {
       if (std::isfinite(nums[0]) && nums[0] > 0) m.density = std::min(4096.0, std::max(0.01, nums[0]));

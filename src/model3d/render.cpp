@@ -6,6 +6,7 @@
 // published by the Free Software Foundation.
 
 #include "model3d/render.h"
+#include "model3d/light.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,14 +19,27 @@ namespace {
 const double kHuge = std::numeric_limits<double>::infinity();
 const double kNear = 0.02;
 
+// a point of a surface for the scene's lights: world position and normal
+struct Wn {
+  double px = 0, py = 0, pz = 0, nx = 0, ny = 0, nz = 0;
+};
+
+Wn lerpWn(const Wn& a, const Wn& b, double t)
+{
+  return Wn{a.px + (b.px - a.px) * t, a.py + (b.py - a.py) * t, a.pz + (b.pz - a.pz) * t,
+            a.nx + (b.nx - a.nx) * t, a.ny + (b.ny - a.ny) * t, a.nz + (b.nz - a.nz) * t};
+}
+
 // a projected polygon point: screen x, y, depth key, perspective factor, texture u, v, light (Shade Smooth)
 struct Pt {
   double x, y, iz, q, u, v, l;
+  Wn w;
 };
 
 // camera-space point for clipping: right, up, distance, texture u, v, light
 struct Cs {
   double x, y, z, u, v, l;
+  Wn w;
 };
 
 long long floorLL(double x) { return (long long)std::floor(x); }
@@ -49,7 +63,7 @@ std::vector<Cs> clipDepth(const std::vector<Cs>& list, double z, bool keepFar)
     if (ain != cin) {
       const double t = (z - a.z) / (c.z - a.z);
       out.push_back(Cs{a.x + (c.x - a.x) * t, a.y + (c.y - a.y) * t, z, a.u + (c.u - a.u) * t, a.v + (c.v - a.v) * t,
-                       a.l + (c.l - a.l) * t});
+                       a.l + (c.l - a.l) * t, lerpWn(a.w, c.w, t)});
     }
   }
   return out;
@@ -60,8 +74,13 @@ struct UVBox {
 };
 
 bool facePoints(const RenderCamera& cam, const Mesh& m, const Face& f, const std::vector<Projected>& P,
-                std::vector<Pt>& pts, UVBox& ub, const std::vector<double>& light)
+                std::vector<Pt>& pts, UVBox& ub, const std::vector<double>& light, const std::vector<Vec3>& nrm)
 {
+  auto wn = [&](std::size_t k) {
+    const Vec3& p = m.verts[f.v[k]].p;
+    const Vec3 n = k < nrm.size() ? nrm[k] : Vec3{{0, 0, 0}};
+    return Wn{p[0], p[1], p[2], n[0], n[1], n[2]};
+  };
   const double nearClip = cam.nearClip >= 0 ? cam.nearClip : kNear;
   const bool hasFar = cam.farClip >= 0;
   bool clipNeeded = false;
@@ -75,20 +94,20 @@ bool facePoints(const RenderCamera& cam, const Mesh& m, const Face& f, const std
     for (std::size_t k = 0; k < f.v.size(); ++k) {
       const Vec3& p = m.verts[f.v[k]].p;
       const Vec3 d{{p[0] - cam.pos[0], p[1] - cam.pos[1], p[2] - cam.pos[2]}};
-      cs.push_back(Cs{dot(d, cam.R), dot(d, cam.U), -dot(d, cam.F), f.uv[k].u, f.uv[k].v, light[k]});
+      cs.push_back(Cs{dot(d, cam.R), dot(d, cam.U), -dot(d, cam.F), f.uv[k].u, f.uv[k].v, light[k], wn(k)});
     }
     std::vector<Cs> out = clipDepth(cs, nearClip, true);
     if (hasFar && out.size() >= 3) out = clipDepth(out, cam.farClip, false);
     for (const Cs& c : out) {
       const double q = 1 / c.z;
-      pts.push_back(Pt{cam.cx + c.x * q * cam.k, cam.cy - c.y * q * cam.k, q, q, c.u, c.v, c.l});
+      pts.push_back(Pt{cam.cx + c.x * q * cam.k, cam.cy - c.y * q * cam.k, q, q, c.u, c.v, c.l, c.w});
     }
   }
   else {
     for (std::size_t k = 0; k < f.v.size(); ++k) {
       const Projected& pp = P[f.v[k]];
       if (!pp.ok) return false;
-      pts.push_back(Pt{pp.x, pp.y, pp.iz, pp.q, f.uv[k].u, f.uv[k].v, light[k]});
+      pts.push_back(Pt{pp.x, pp.y, pp.iz, pp.q, f.uv[k].u, f.uv[k].v, light[k], wn(k)});
     }
   }
   if (pts.size() < 3) return false;
@@ -123,7 +142,21 @@ struct Look {
   int texBits = 8;               // camera effects: bits a channel the texels keep
   bool smooth = false;           // Shade Smooth: the light of each pixel comes from the corners (Pt::l)
   int bands = 0;                 // cel shading (celLevel)
+  const LightRig* rig = nullptr; // the scene's lights: computed on each pixel (Pt::w)
+  double dim = 1;                // the scene's light times this (inside, selected)
 };
+
+// a color in the scene's light: each channel times its light, in steps of 1/16
+uint32_t shadeRGB(uint32_t c, const double l[3], int bands)
+{
+  uint32_t out = c & 0xff000000u;
+  for (int i = 0; i < 3; ++i) {
+    double k = std::max(0.0, l[i]);
+    k = bands >= 2 ? std::floor(k * bands + 0.5) / bands : std::floor(k * 16 + 0.5) / 16;
+    out |= uint32_t(std::min(255.0, std::floor(((c >> (8 * i)) & 255) * k))) << (8 * i);
+  }
+  return out;
+}
 
 // Cel shading: a light level (0..16) put in one of n bands, from half light to full
 int celLevel(double level, int n)
@@ -225,6 +258,19 @@ void rasterTri(RenderBuffer& b, const Pt& A, const Pt& B, const Pt& C, int fid, 
   const bool sm = lk.smooth;
   const double l0 = A.l, l1 = B.l, l2 = C.l;
   const double ldx = w0dx * l0 + w1dx * l1 + w2dx * l2;
+  // the scene's lights: world point and normal, perspective-correct like u, v
+  const bool lit3 = lk.rig != nullptr;
+  double W0[6], W1[6], W2[6], Wdx[6], Ws[6];
+  if (lit3) {
+    const Pt* ps[3] = {&A, &B, &C};
+    double* dst[3] = {W0, W1, W2};
+    for (int j = 0; j < 3; ++j) {
+      const Wn& w = ps[j]->w;
+      const double v[6] = {w.px, w.py, w.pz, w.nx, w.ny, w.nz};
+      for (int i = 0; i < 6; ++i) dst[j][i] = v[i] * ps[j]->q;
+    }
+    for (int i = 0; i < 6; ++i) Wdx[i] = w0dx * W0[i] + w1dx * W1[i] + w2dx * W2[i];
+  }
   const double eps = -1e-7;
   const uint32_t solidC = tex ? 0 : addEmission(shadeColor(solid | 0xff000000u, level), lk);
   const int stride = tex ? (tex->stride > 0 ? tex->stride : tex->w) : 0;
@@ -266,6 +312,8 @@ void rasterTri(RenderBuffer& b, const Pt& A, const Pt& B, const Pt& C, int fid, 
       const double us = w0 * a0 + w1 * a1 + w2 * a2;
       const double vs = w0 * c0 + w1 * c1 + w2 * c2;
       const double ls = w0 * l0 + w1 * l1 + w2 * l2;
+      if (lit3)
+        for (int i = 0; i < 6; ++i) Ws[i] = w0 * W0[i] + w1 * W1[i] + w2 * W2[i];
       const std::size_t row = std::size_t(y) * W;
       const long long xs = minx + lo, xe = minx + hi;
       for (long long x = xs; x <= xe; ++x) {
@@ -275,6 +323,18 @@ void rasterTri(RenderBuffer& b, const Pt& A, const Pt& B, const Pt& C, int fid, 
           int lv = level;
           if (sm) lv = std::max(0, std::min(16, lk.bands ? celLevel(ls + ldx * double(x - xs), lk.bands)
                                                          : int(std::floor(ls + ldx * double(x - xs) + 0.5))));
+          auto shadeAt = [&](uint32_t c) -> uint32_t {
+            if (!lit3) return addEmission(shadeColor(c | 0xff000000u, lv), lk);
+            const double k = double(x - xs);
+            const double q = qs + qdx * k;
+            const double iq = q != 0 ? 1 / q : 0;
+            double v[6];
+            for (int i = 0; i < 6; ++i) v[i] = (Ws[i] + Wdx[i] * k) * iq;
+            double l[3];
+            lk.rig->shade(Vec3{{v[0], v[1], v[2]}}, normalize(Vec3{{v[3], v[4], v[5]}}), l);
+            for (double& e : l) e *= lk.dim;
+            return addEmission(shadeRGB(c | 0xff000000u, l, lk.bands), lk);
+          };
           if (tex) {
             const long long k = x - xs;
             const double q = qs + qdx * k;
@@ -295,13 +355,13 @@ void rasterTri(RenderBuffer& b, const Pt& A, const Pt& B, const Pt& C, int fid, 
             const int ca = int(c >> 24);
             if (lk.blend && ca > 0 && ca < 255) {
               // partly transparent: over what is behind, which stays visible (no depth written)
-              b.col[idx] = blendOver(addEmission(shadeColor(c | 0xff000000u, lv), lk), ca, b.col[idx]);
+              b.col[idx] = blendOver(shadeAt(c), ca, b.col[idx]);
               b.cfid[idx] = fid;
               b.cti[idx] = ti;
             }
             else if (ca >= lk.cutoff && !(lk.blend && ca == 0)) {
               b.cdep[idx] = iz;
-              b.col[idx] = addEmission(shadeColor(c | 0xff000000u, lv), lk);
+              b.col[idx] = shadeAt(c);
               b.cfid[idx] = fid;
               b.cti[idx] = ti;
             }
@@ -311,7 +371,7 @@ void rasterTri(RenderBuffer& b, const Pt& A, const Pt& B, const Pt& C, int fid, 
             }
           }
           else if (lk.blend && int(solid >> 24) < 255) {
-            b.col[idx] = blendOver(sm ? addEmission(shadeColor(solid | 0xff000000u, lv), lk) : solidC, int(solid >> 24), b.col[idx]);
+            b.col[idx] = blendOver(sm || lit3 ? shadeAt(solid) : solidC, int(solid >> 24), b.col[idx]);
             b.cfid[idx] = fid;
             if (iz > b.dep[idx]) {
               b.dep[idx] = iz;
@@ -320,7 +380,7 @@ void rasterTri(RenderBuffer& b, const Pt& A, const Pt& B, const Pt& C, int fid, 
           }
           else {
             b.cdep[idx] = iz;
-            b.col[idx] = sm ? addEmission(shadeColor(solid | 0xff000000u, lv), lk) : solidC;
+            b.col[idx] = sm || lit3 ? shadeAt(solid) : solidC;
             b.cfid[idx] = fid;
             if (iz > b.dep[idx]) {
               b.dep[idx] = iz;
@@ -523,6 +583,7 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
   const std::vector<std::vector<Vec3>> cn = anySmooth ? cornerNormals(m) : std::vector<std::vector<Vec3>>();
   std::vector<Pt> pts;
   std::vector<double> light;
+  std::vector<Vec3> nrm;
   for (const Rec& rec : order) {
     const Face& f = m.faces[rec.fi];
     const Material* mt = faceMaterial(m, f);
@@ -549,8 +610,17 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
         if (rec.facing <= 1e-9) c = Vec3{{-c[0], -c[1], -c[2]}};
         light[k] = std::min(16.0, 16 * (0.62 + 0.38 * std::max(0.0, dot(c, kLight)))) * dim;
       }
+    // the scene's lights: the normal of each corner (Shade Smooth) or of the face
+    const LightRig* rig = lit && !opts.faceOrientation ? opts.lights : nullptr;
+    nrm.clear();
+    if (rig)
+      for (std::size_t k = 0; k < f.v.size(); ++k) {
+        Vec3 c = smooth ? cn[size_t(rec.fi)][k] : n;
+        if (smooth && rec.facing <= 1e-9) c = Vec3{{-c[0], -c[1], -c[2]}};
+        nrm.push_back(c);
+      }
     UVBox ub;
-    if (!facePoints(cam, m, f, P, pts, ub, light)) continue;
+    if (!facePoints(cam, m, f, P, pts, ub, light, nrm)) continue;
     // camera effects: the vertices on a pixel grid (they jump), the texture less or not perspective-correct
     if (opts.snap > 0 || opts.affine > 0)
       for (Pt& p : pts) {
@@ -569,6 +639,8 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
     look.texBits = opts.texBits;
     look.smooth = smooth;
     look.bands = opts.celBands;
+    look.rig = rig;
+    look.dim = dim;
     if (mt) {
       auto byte = [](double x) { return uint32_t(std::max(0.0, std::min(1.0, x)) * 255 + 0.5); };
       const uint32_t tint = byte(mt->color[0]) | (byte(mt->color[1]) << 8) | (byte(mt->color[2]) << 16) |
@@ -596,6 +668,8 @@ void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Textu
     plain.texBits = opts.texBits;
     plain.smooth = smooth;
     plain.bands = opts.celBands;
+    plain.rig = rig;
+    plain.dim = dim;
     // a concave face (not cut by the near plane): its own triangles
     std::vector<std::array<int, 3>> tris;
     if (pts.size() == f.v.size() && pts.size() > 3) tris = triangulate(m, f);

@@ -84,6 +84,8 @@ struct Texture {
   int wrap = 0;       // past the border: 0 repeat, 1 clamp, 2 mirror (TexWrap)
 };
 
+struct LightRig;   // light.h
+
 struct RenderOptions {
   uint32_t solid = 0xffb0b0b0;          // color without a texture
   bool holes = false;                    // transparent texels as a checkerboard
@@ -103,6 +105,8 @@ struct RenderOptions {
   int texBits = 8;                       // bits a channel the texels keep
   double drawDist = 0;                   // faces with a vertex farther than this are not drawn (0: all)
   int celBands = 0;                      // cel shading: the light in this many bands (0: off)
+  const LightRig* lights = nullptr;      // the scene's lights, on each pixel (null: the fixed light)
+  const RenderOutput* output = nullptr;  // renderPicture: the background of the picture
 };
 
 void render(const Mesh& m, const RenderCamera& cam, RenderBuffer& b, const Texture* tex,

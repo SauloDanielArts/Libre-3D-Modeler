@@ -270,6 +270,9 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
     for (const char* p : kPrimitives) add(std::string("add:") + p, p);
     sep();
     add("add:Camera", "Camera");
+    add("addlight:point", "Light: Point");
+    add("addlight:sun", "Light: Sun");
+    add("addlight:spot", "Light: Spot");
     add("add:armature", "Armature");
     add("add:bone", "Bone");
     sep();
@@ -440,6 +443,8 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
   else if (menu.rfind("side:mat.", 0) == 0) return materialMenu(menu.substr(9));
   else if (menu.rfind("side:fx.", 0) == 0) return fxMenu(menu.substr(8));
   else if (menu.rfind("side:mod.", 0) == 0) return modMenu(menu.substr(9));
+  else if (menu.rfind("side:lt.", 0) == 0) return lightMenu(menu.substr(8));
+  else if (menu == "side:cam.bg" || menu == "side:cam.bgPreset") return backgroundMenu(menu.substr(9));
   else if (menu.rfind("side:pd.", 0) == 0) return densityMenu(menu.substr(8));
   else if (menu == "parent" || menu == "clearparent" || menu == "pose" || menu == "armature" || menu == "tlkeys")
     return animMenu(menu);
@@ -532,6 +537,7 @@ std::vector<MenuEntry> Editor::menuItems(const std::string& menu) const
     add("shade:solid", "Solid", "", !wireframe && shading);
     add("shade:flat", "Flat (texture only)", "", !wireframe && !shading);
     add("shade:wire", "Wireframe", "", wireframe);
+    add("shade:rendered", "Rendered (the scene's lights)", "Shift+Z", renderedView && !wireframe);
     sep();
     add("xray", "X-Ray", "Z", xray);
     add("faceorient", "Face Orientation (blue front, red back)", "", faceOrientation);
@@ -615,6 +621,15 @@ bool Editor::runAction(const std::string& id)
     changed("Camera Type");
     return true;
   }
+  if (id.rfind("addlight:", 0) == 0) {
+    const std::string t = id.substr(9);
+    setAnimMode(AnimMode::None);
+    addLight(t == "sun" ? kLightSun : t == "spot" ? kLightSpot : kLightPoint);
+    return true;
+  }
+  if (id.rfind("side:lt.", 0) == 0) return lightAction(id.substr(8));
+  if (id.rfind("bgpreset:", 0) == 0 || id.rfind("bgmode:", 0) == 0 || id == "side:cam.bgFg" || id == "side:cam.bg2Fg")
+    return backgroundAction(id);
   if (id.rfind("side:cam.", 0) == 0) {
     const std::string c = id.substr(9);
     if (c == "view") toggleCameraView();
@@ -907,9 +922,10 @@ bool Editor::runAction(const std::string& id)
   }
   else if (id == "floor:grid") { checkerFloor = false; say("Floor: grid lines"); }
   else if (id == "floor:checker") { checkerFloor = true; say("Floor: checkerboard"); }
-  else if (id == "shade:solid") { wireframe = false; shading = true; say("Viewport shading: Solid"); }
-  else if (id == "shade:flat") { wireframe = false; shading = false; say("Viewport shading: Flat"); }
-  else if (id == "shade:wire") { wireframe = true; say("Viewport shading: Wireframe"); }
+  else if (id == "shade:solid") { wireframe = false; shading = true; renderedView = false; say("Viewport shading: Solid"); }
+  else if (id == "shade:flat") { wireframe = false; shading = false; renderedView = false; say("Viewport shading: Flat"); }
+  else if (id == "shade:wire") { wireframe = true; renderedView = false; say("Viewport shading: Wireframe"); }
+  else if (id == "shade:rendered") { wireframe = false; shading = true; renderedView = true; say("Viewport shading: Rendered"); }
   else if (id.rfind("gz_", 0) == 0) {
     const std::string m = id.substr(3);
     const GizmoMode g = m == "move" ? GizmoMode::Move : m == "rotate" ? GizmoMode::Rotate
@@ -985,7 +1001,7 @@ void Editor::applySettings(const std::map<std::string, std::string>& s)
   if (auto v = get("sides")) sides = std::max(3, std::min(64, std::atoi(v->c_str())));
   if (auto v = get("sidebar")) sideOpen = *v == "1";
   if (auto v = get("sidebarTab"))
-    if (*v == "item" || *v == "tool" || *v == "view" || *v == "anim" || *v == "rig" || *v == "face" || *v == "fx" || *v == "mod")
+    if (*v == "item" || *v == "tool" || *v == "view" || *v == "anim" || *v == "rig" || *v == "face" || *v == "fx" || *v == "mod" || *v == "light")
       sideTab = *v;
   if (auto v = get("boneDisplay")) boneDisplay = std::max(0, std::min(4, std::atoi(v->c_str())));
   if (auto v = get("boneNames")) boneNames = *v == "1";

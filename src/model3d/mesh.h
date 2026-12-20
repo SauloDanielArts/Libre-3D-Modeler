@@ -144,12 +144,60 @@ struct Camera {
   CameraFx fx;
 };
 
+// the background of a rendered picture
+enum BgMode { kBgTransparent = 0, kBgColor = 1, kBgLinear = 2, kBgRadial = 3 };
+
 struct RenderOutput {
   int w = 128, h = 128;
   bool useRegion = true;
   bool crop = false;
   bool hasRegion = false;
   std::array<double, 4> region{{0, 0, 1, 1}};   // x0 y0 x1 y1, 0..1 of the frame
+  int bg = kBgTransparent;
+  uint32_t bgColor = 0xff808080u;    // the color, the top (linear) or the center (radial)
+  uint32_t bgColor2 = 0xff404040u;   // the bottom (linear) or the border (radial)
+};
+
+// ===== lights =====
+enum LightType { kLightPoint = 0, kLightSun = 1, kLightSpot = 2 };
+
+struct LightKey {
+  int frame = 1;
+  Vec3 pos{{0, 0, 0}};
+  double yaw = 0, pitch = 0;
+  uint32_t color = 0xffffffffu;
+  double power = 1000;
+  double spotSize = 45, spotBlend = 0.15;
+  bool shadow = true;   // changes at the key, not between keys
+};
+
+// A light points along -F of yaw / pitch (as a camera looks); pitch +90 degrees points down.
+struct Light {
+  std::string name = "Light";
+  int type = kLightPoint;
+  Vec3 pos{{0, 3, 0}};
+  double yaw = 0, pitch = 1.5707963267948966;   // radians
+  uint32_t color = 0xffffffffu;
+  double power = 1000;          // watts (Point, Spot); strength (Sun)
+  double spotSize = 45;         // cone angle in degrees (Spot)
+  double spotBlend = 0.15;      // soft edge of the cone, 0..1 (Spot)
+  bool shadow = true;           // hard shadows
+  int flags = 0;                // ObjFlag bits: kHidden, kNoRender, kNoSelect (the Outliner)
+  double size = 0.3;            // drawn size in the viewport
+  std::vector<LightKey> keys;
+};
+
+// the light of the whole scene: added to every surface, also without lights
+struct WorldKey {
+  int frame = 1;
+  uint32_t ambient = 0xffffffffu;
+  double strength = 0.1;
+};
+
+struct World {
+  uint32_t ambient = 0xffffffffu;
+  double strength = 0.1;
+  std::vector<WorldKey> keys;
 };
 
 // ===== animation data (see anim.h) =====
@@ -305,6 +353,8 @@ struct Mesh {
   std::map<int, std::vector<Modifier>> modifiers;   // object id -> its modifiers, first applied first
   std::vector<Camera> cameras;
   int activeCam = 0;                        // 1-based index in cameras, 0 = none
+  std::vector<Light> lights;
+  World world;
   bool hasRender = false;                   // the render output was set
   RenderOutput render;
   Anim anim;                                // hierarchy, keyframes, bones, tracks

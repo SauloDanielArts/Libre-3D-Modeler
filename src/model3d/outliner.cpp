@@ -200,6 +200,8 @@ void Outliner::build()
       m_nodes[d].obj = i;
       tops.push_back(n);
     }
+    for (int i = 1; i <= int(m.lights.size()); ++i)
+      tops.push_back(add(-1, "light:" + std::to_string(i), "light", m.lights[size_t(i - 1)].name));
     // the armature: its bones as a tree
     if (!an.bones.empty()) {
       const int arm = add(-1, "arm", "arm", "Armature");
@@ -290,6 +292,8 @@ void Outliner::build()
   for (int id : dead) item(meshes, "dead:" + std::to_string(id), "mesh", m_ed.objectName(id), 0, true);
   for (int i = 1; i <= int(m.cameras.size()); ++i)
     item(objs, "cam:" + std::to_string(i), "cam", camName(i), 1);
+  for (int i = 1; i <= int(m.lights.size()); ++i)
+    item(objs, "light:" + std::to_string(i), "light", m.lights[size_t(i - 1)].name, 1);
   cats.push_back(meshes);
   cats.push_back(objs);
   Cat scenes{"scene", "Scenes", {}};
@@ -383,13 +387,18 @@ std::vector<OutlinerRow> Outliner::rows()
       r.noRender = m_ed.cameraFlag(n.id, kNoRender);
       r.noSelect = m_ed.cameraFlag(n.id, kNoSelect);
     }
+    else if (n.kind == "light") {
+      r.hidden = m_ed.lightFlag(n.id, kHidden);
+      r.noRender = m_ed.lightFlag(n.id, kNoRender);
+      r.noSelect = m_ed.lightFlag(n.id, kNoSelect);
+    }
     else if (n.kind == "bone") {
       r.hidden = m_ed.boneHidden(n.id);
       r.noSelect = m_ed.boneFlag(n.id, kNoSelect);
       r.renderToggle = false;
     }
     r.dim = n.dead || r.hidden;
-    r.toggles = mode == Mode::ViewLayer && (n.kind == "obj" || n.kind == "cam" || n.kind == "bone");
+    r.toggles = mode == Mode::ViewLayer && (n.kind == "obj" || n.kind == "cam" || n.kind == "light" || n.kind == "bone");
     r.fakeable = n.kind == "action" && n.users >= 0;
     r.fake = n.fake;
     r.drop = m_drag.on && m_drag.moved && n.key == m_drag.target;
@@ -438,6 +447,7 @@ bool Outliner::nodeSel(int i)
       return m_ed.objectMode() ? m_ed.selectedObjects().count(n.id) > 0 : m_ed.editObjects().count(n.id) > 0;
     }
     if (n.kind == "cam") return m_s.cam == n.id;
+    if (n.kind == "light") return m_s.light == n.id;
     if (n.kind == "bone") return m_ed.selectedBones().count(n.id) > 0;
     if (n.kind == "arm") return m_s.arm;
   }
@@ -461,6 +471,8 @@ void Outliner::begin()
   m_s.bonesChanged = false;
   m_s.cam = m_ed.selectedCamera();
   m_s.camChanged = false;
+  m_s.light = m_ed.selectedLight();
+  m_s.lightChanged = false;
   m_s.arm = m_ed.armatureSelected();
   m_s.armChanged = false;
 }
@@ -481,6 +493,10 @@ void Outliner::setSel(int i, bool on)
         m_s.cam = 0;
         m_s.camChanged = true;
       }
+      if (m_s.light) {
+        m_s.light = 0;
+        m_s.lightChanged = true;
+      }
     }
     else
       m_s.objs.erase(id);
@@ -496,6 +512,24 @@ void Outliner::setSel(int i, bool on)
     else if (m_s.cam == id)
       m_s.cam = 0;
     m_s.camChanged = true;
+    if (on && m_s.light) {
+      m_s.light = 0;
+      m_s.lightChanged = true;
+    }
+  }
+  else if (n.kind == "light") {
+    if (on) {
+      m_s.light = n.id;
+      m_s.objs.clear();
+      m_s.changed = true;
+      if (m_s.cam) {
+        m_s.cam = 0;
+        m_s.camChanged = true;
+      }
+    }
+    else if (m_s.light == n.id)
+      m_s.light = 0;
+    m_s.lightChanged = true;
   }
   else if (n.kind == "bone") {
     if (on)
@@ -521,6 +555,10 @@ void Outliner::deselectAll()
   if (m_s.cam) {
     m_s.cam = 0;
     m_s.camChanged = true;
+  }
+  if (m_s.light) {
+    m_s.light = 0;
+    m_s.lightChanged = true;
   }
   m_s.objs.clear();
   m_s.changed = true;
@@ -560,7 +598,8 @@ void Outliner::flush()
   if (sync && m_s.bonesChanged) m_ed.selectBones(m_s.bones, m_s.activeBone);
   if (sync && m_s.camChanged) m_ed.selectCamera(m_s.cam);
   if (sync && m_s.armChanged) m_ed.selectArmature(m_s.arm);
-  m_s.changed = m_s.bonesChanged = m_s.camChanged = m_s.armChanged = false;
+  if (sync && m_s.lightChanged) m_ed.selectLight(m_s.light);
+  m_s.changed = m_s.bonesChanged = m_s.camChanged = m_s.armChanged = m_s.lightChanged = false;
 }
 
 void Outliner::reveal(int index)
@@ -751,8 +790,8 @@ void Outliner::showHierarchy()
 bool Outliner::canRename(const std::string& key)
 {
   const std::string k = kindOf(key);
-  if (k != "obj" && k != "mesh" && k != "cam" && k != "camdata" && k != "dead" && k != "bone" && k != "action" &&
-      k != "expr")
+  if (k != "obj" && k != "mesh" && k != "cam" && k != "camdata" && k != "light" && k != "dead" && k != "bone" &&
+      k != "action" && k != "expr")
     return false;
   build();
   return find(key) >= 0;
@@ -806,6 +845,15 @@ void Outliner::rename(const std::string& key, const std::string& name)
       }
     }, k == "bone" ? "Rename Bone" : k == "expr" ? "Rename Expression" : "Rename Track");
   }
+  else if (k == "light") {
+    const Mesh& m = m_ed.mesh();
+    if (id < 1 || id > int(m.lights.size()) || m.lights[size_t(id - 1)].name == s) return;
+    std::set<std::string> used;
+    for (int i = 0; i < int(m.lights.size()); ++i)
+      if (i != id - 1) used.insert(m.lights[size_t(i)].name);
+    const std::string u = uniqueAmong(s, used);
+    m_ed.editModel([&](Mesh& mm) { mm.lights[size_t(id - 1)].name = u; }, "Rename Light");
+  }
   else {
     const Mesh& m = m_ed.mesh();
     if (id < 1 || id > int(m.cameras.size()) || m.cameras[id - 1].name == s) return;
@@ -830,7 +878,7 @@ void Outliner::remove(const std::string& key)
       if (r.selected) list.push_back(r.key);
     if (list.empty() && kn >= 0) list.push_back(key);
   }
-  std::set<int> objs, cams, bones, tracks, exprs;
+  std::set<int> objs, cams, lights, bones, tracks, exprs;
   for (const std::string& k : list) {
     const int n = find(k);
     if (n < 0) continue;
@@ -841,6 +889,8 @@ void Outliner::remove(const std::string& key)
       cams.insert(nd.id);
     else if (nd.kind == "camdata")
       cams.insert(nd.obj ? nd.obj : nd.id);
+    else if (nd.kind == "light")
+      lights.insert(nd.id);
     else if (nd.kind == "bone")
       bones.insert(nd.id);
     else if (nd.kind == "action")
@@ -848,8 +898,8 @@ void Outliner::remove(const std::string& key)
     else if (nd.kind == "expr")
       exprs.insert(idOf(nd.key));
   }
-  if (objs.empty() && cams.empty() && bones.empty() && tracks.empty() && exprs.empty()) {
-    say("Delete: select objects, cameras, bones, tracks or expressions");
+  if (objs.empty() && cams.empty() && lights.empty() && bones.empty() && tracks.empty() && exprs.empty()) {
+    say("Delete: select objects, cameras, lights, bones, tracks or expressions");
     return;
   }
   size_t n = 0;
@@ -862,7 +912,7 @@ void Outliner::remove(const std::string& key)
     }, "Delete");
     m_ed.selectBones({}, 0);
     n += bones.size() + exprs.size();
-    if (objs.empty() && cams.empty()) {
+    if (objs.empty() && cams.empty() && lights.empty()) {
       m_sel.clear();
       m_active.clear();
       say(std::to_string(n) + " item(s) deleted");
@@ -883,10 +933,17 @@ void Outliner::remove(const std::string& key)
     }, "Delete Cameras");
     m_ed.selectCamera(0);
   }
+  if (!lights.empty()) {
+    m_ed.editModel([&](Mesh& m) {
+      for (auto it = lights.rbegin(); it != lights.rend(); ++it)
+        if (*it >= 1 && *it <= int(m.lights.size())) m.lights.erase(m.lights.begin() + (*it - 1));
+    }, "Delete Lights");
+    m_ed.selectLight(0);
+  }
   if (!objs.empty()) m_ed.deleteObjects(objs);
   m_sel.clear();
   m_active.clear();
-  say(std::to_string(n + objs.size() + cams.size()) + " item(s) deleted");
+  say(std::to_string(n + objs.size() + cams.size() + lights.size()) + " item(s) deleted");
 }
 
 // the eye / camera / arrow of an object, a camera or a bone: Shift also its children,
@@ -900,6 +957,10 @@ void Outliner::toggleFlag(const std::string& key, char k, bool ctrl, bool shift)
   const ObjFlag f = flagOf(k);
   if (m_nodes[n].kind == "cam") {
     m_ed.setCameraFlag(id, f, !m_ed.cameraFlag(id, f));
+    return;
+  }
+  if (m_nodes[n].kind == "light") {
+    m_ed.setLightFlag(id, f, !m_ed.lightFlag(id, f));
     return;
   }
   if (m_nodes[n].kind == "bone") {

@@ -40,7 +40,7 @@ libre3dmodeler --batch model.ase3d \
 |---|---|
 | `help` | The list of commands |
 | `new` | A new model (a cube); it becomes the active document |
-| `info` | The model: mode, frame, objects (name, faces, bounds, selected, hidden), selection counts, materials, cameras (target, number of keys), bones, actions |
+| `info` | The model: mode, frame, objects (name, faces, bounds, selected, hidden), selection counts, materials, cameras (target, number of keys), lights (type, location, power, shadow, keys), World, bones, actions |
 | `actions [menu]` | Every button of the 3D view's bar and timeline, with its menus: the ids `run` takes, their shortcut, and if they are on or off now |
 | `run <id>...` | Runs actions by id, as the bar and the menus do: `add:Cube`, `editmode`, `selectall`, `extrude`, `inset`, `mirror`, `normout`... |
 | `number <id> <value>` | Sets a number button of the bar (the ones `actions` shows with `"number"`) |
@@ -72,6 +72,11 @@ Words with spaces go in quotes: `select "Old Chair"`.
 3. `screenshot` after a change, and look at the image.
 4. `undo` when the result is wrong.
 5. `save` and `export`.
+
+Lights are in the `light` tab: `run addlight:sun` (or `point`, `spot`) adds one and selects it,
+`side light` lists the fields, `set lt.power -1 500` sets a number, `run side:lt.shadow` turns the
+shadow on or off, `run side:lt.key` keys the light (Pose Mode). The render background is
+`run bgpreset:N` (0 Transparent ... 11 Black).
 
 Camera effects (PS1 / N64 look, palettes) are in the `fx` tab: `side fx` lists them;
 `run fxset:preset=1` picks a preset (the order of the Preset menu, 0 is Off), `set fx.pixel -1 2`

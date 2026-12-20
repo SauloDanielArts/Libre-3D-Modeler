@@ -477,6 +477,64 @@ const std::vector<FxPreset>& fxPresets()
   return list;
 }
 
+namespace {
+
+constexpr uint32_t rgb(int r, int g, int b)
+{
+  return 0xff000000u | uint32_t(r) | (uint32_t(g) << 8) | (uint32_t(b) << 16);
+}
+
+} // anonymous namespace
+
+const std::vector<BgPreset>& bgPresets()
+{
+  // photo studio and product showcase backdrops: top / center first
+  static const std::vector<BgPreset> list = {
+    {"Transparent", kBgTransparent, rgb(128, 128, 128), rgb(64, 64, 64)},
+    {"Studio White", kBgLinear, rgb(255, 255, 255), rgb(214, 214, 214)},
+    {"Studio Gray", kBgLinear, rgb(158, 158, 158), rgb(88, 88, 88)},
+    {"Dark Infinity", kBgRadial, rgb(48, 48, 52), rgb(8, 8, 10)},
+    {"Showcase Spotlight", kBgRadial, rgb(250, 248, 244), rgb(150, 144, 136)},
+    {"Warm Paper", kBgLinear, rgb(246, 238, 222), rgb(214, 198, 170)},
+    {"Sky", kBgLinear, rgb(86, 152, 226), rgb(214, 234, 250)},
+    {"Sunset", kBgLinear, rgb(58, 40, 108), rgb(244, 156, 76)},
+    {"Night", kBgLinear, rgb(4, 6, 16), rgb(28, 36, 66)},
+    {"Green Screen", kBgColor, rgb(0, 177, 64), rgb(0, 177, 64)},
+    {"Blue Screen", kBgColor, rgb(0, 71, 187), rgb(0, 71, 187)},
+    {"Black", kBgColor, rgb(0, 0, 0), rgb(0, 0, 0)},
+  };
+  return list;
+}
+
+std::string bgPresetName(const RenderOutput& out)
+{
+  for (const BgPreset& p : bgPresets()) {
+    if (p.mode != out.bg) continue;
+    if (p.mode == kBgTransparent) return p.name;
+    if (p.color == out.bgColor && (p.mode == kBgColor || p.color2 == out.bgColor2)) return p.name;
+  }
+  return "Custom";
+}
+
+void fillBackground(const RenderOutput& out, std::vector<uint32_t>& img, int w, int h)
+{
+  if (out.bg == kBgTransparent || w <= 0 || h <= 0 || img.size() < size_t(w) * size_t(h)) return;
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      uint32_t& px = img[size_t(y) * w + x];
+      if (px >> 24) continue;
+      double t = 0;
+      if (out.bg == kBgLinear) t = h > 1 ? double(y) / (h - 1) : 0;
+      else if (out.bg == kBgRadial) {
+        const double dx = (x + 0.5) / w - 0.5, dy = ((y + 0.5) / h - 0.5) * h / std::max(1, w);
+        t = std::min(1.0, std::sqrt(dx * dx + dy * dy) / 0.62);
+      }
+      px = pack(chan(out.bgColor, 0) + (chan(out.bgColor2, 0) - chan(out.bgColor, 0)) * t,
+                chan(out.bgColor, 8) + (chan(out.bgColor2, 8) - chan(out.bgColor, 8)) * t,
+                chan(out.bgColor, 16) + (chan(out.bgColor2, 16) - chan(out.bgColor, 16)) * t);
+    }
+}
+
 std::string fxPresetName(const CameraFx& fx)
 {
   if (!fx.on) return "Off";
@@ -546,7 +604,9 @@ void screenFx(const CameraFx& fx, std::vector<uint32_t>& img, int w, int h, cons
       uint32_t& px = img[size_t(y) * w + x];
       if ((px >> 24) == 0) continue;
       double r = px & 255, g = (px >> 8) & 255, b = (px >> 16) & 255;
-      if (fog) {
+      // the background (no surface): no fog
+      const bool surface = depth && std::isfinite((*depth)[size_t(y) * w + x]);
+      if (fog && surface) {
         const double iz = (*depth)[size_t(y) * w + x];
         const double z = cam->persp ? (iz > 0 ? 1 / iz : std::numeric_limits<double>::infinity()) : camF - iz;
         double t = fx.fogEnd > fx.fogStart ? (z - fx.fogStart) / (fx.fogEnd - fx.fogStart) : (z >= fx.fogStart ? 1 : 0);
@@ -555,7 +615,7 @@ void screenFx(const CameraFx& fx, std::vector<uint32_t>& img, int w, int h, cons
         g += (fg - g) * t;
         b += (fb - b) * t;
       }
-      if (hfog) {
+      if (hfog && surface) {
         // the point of the pixel in the world, from its depth: its height is y
         const double key = (*depth)[size_t(y) * w + x];
         Vec3 p;
@@ -660,7 +720,10 @@ std::vector<uint32_t> renderPicture(const Mesh& m, const std::function<RenderCam
       const uint32_t c = buf.col[size_t(y) * buf.w + x];
       if ((c >> 24) >= 0x80) low[size_t(y) * lw + x] = c | 0xff000000u;
     }
-  if (!on) return low;
+  if (!on) {
+    if (opts.output) fillBackground(*opts.output, low, lw, lh);
+    return low;
+  }
   std::vector<double> key(size_t(lw) * lh, 0);
   std::vector<int> face(size_t(lw) * lh, 0);
   for (int y = 0; y < lh && y < buf.h; ++y)
@@ -681,6 +744,8 @@ std::vector<uint32_t> renderPicture(const Mesh& m, const std::function<RenderCam
   }
   else if (fx->outline)
     outlineFx(*fx, m, low, key, face, lw, lh, cam);
+  // the background before the effects of the whole picture (bloom, film, color, palette)
+  if (opts.output) fillBackground(*opts.output, low, lw, lh);
   if (fx->bloom > 0) bloomFx(*fx, low, lw, lh);
   if (fx->vhs > 0) vhsFx(*fx, low, key, lw, lh, frame);
   if (fx->lens || fx->chroma > 0 || fx->vignette > 0) lensFx(*fx, low, key, lw, lh);

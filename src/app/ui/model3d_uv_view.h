@@ -12,9 +12,11 @@
 #include "app/ui/tabs.h"
 #include "app/ui/workspace_view.h"
 #include "gfx/rect.h"
+#include "render/zoom.h"
 #include "ui/widget.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -99,6 +101,16 @@ namespace app {
     bool m_modeHot = false;
     DocumentView* m_docView = nullptr;   // Paint mode
     bool m_paintOn = false;
+    // Paint mode: the zoom and the sprite point at the middle of each texture shown, by its id
+    struct SavedView {
+      render::Zoom zoom;
+      gfx::Point center;
+      bool centered;
+    };
+    std::map<uint32_t, SavedView> m_views;
+    void saveView();
+    gfx::Point viewCenter();
+    bool viewIsDefault();
   };
 
 } // namespace app

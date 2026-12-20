@@ -37,6 +37,7 @@
 #include "ui/paint_event.h"
 #include "ui/resize_event.h"
 #include "ui/system.h"
+#include "ui/view.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -101,9 +102,38 @@ void Model3dUvView::dropDocView()
   }
 }
 
+// the sprite point at the middle of the 2D editor
+gfx::Point Model3dUvView::viewCenter()
+{
+  Editor* ed = m_docView->editor();
+  return ed->screenToEditor(View::getView(ed)->viewportBounds().center());
+}
+
+// true if the texture is where the editor puts it first (the user did not move it)
+bool Model3dUvView::viewIsDefault()
+{
+  Editor* ed = m_docView->editor();
+  View* v = View::getView(ed);
+  const gfx::Point sc = v->viewScroll();
+  ed->setDefaultScroll();
+  const bool same = v->viewScroll() == sc;
+  if (!same) v->setViewScroll(sc);
+  return same;
+}
+
+void Model3dUvView::saveView()
+{
+  if (!m_docView || !m_docView->editor()) return;
+  const gfx::Rect vp = View::getView(m_docView->editor())->viewportBounds();
+  if (vp.w <= 16 || vp.h <= 16) return;   // never laid out
+  m_views.erase(m_docView->document()->id());
+  m_views.emplace(m_docView->document()->id(), SavedView{m_docView->editor()->zoom(), viewCenter(), viewIsDefault()});
+}
+
 void Model3dUvView::dropDocViewImpl()
 {
   if (!m_docView) return;
+  saveView();
   if (ui::Manager* man = ui::Manager::getDefault()) man->removeMessageFilter(kMouseUpMessage, this);
   DocumentView* dv = m_docView;
   UIContext* ctx = UIContext::instance();
@@ -165,7 +195,15 @@ void Model3dUvView::makeDocView(Document* doc)
   rc.y += headerHeight();
   rc.h = std::max(1, rc.h - headerHeight());
   m_docView->setBounds(rc);
-  ed->setDefaultScroll();
+  // a texture shown before keeps its zoom and position
+  auto saved = m_views.find(doc->id());
+  if (saved != m_views.end()) {
+    ed->setZoom(saved->second.zoom);
+    if (saved->second.centered) ed->setDefaultScroll();
+    else ed->centerInSpritePoint(saved->second.center);
+  }
+  else
+    ed->setDefaultScroll();
   invalidate();
 }
 
@@ -241,16 +279,23 @@ void Model3dUvView::probe()
 
 void Model3dUvView::onResize(ui::ResizeEvent& ev)
 {
+  // measured before the layout, which gives the 2D editor the whole panel first
+  const gfx::Size before = m_docView ? m_docView->bounds().size() : gfx::Size();
+  const bool real = before.w > 16 && before.h > 16 && m_docView->editor();
+  const gfx::Point center = real ? viewCenter() : gfx::Point();
+  const bool centered = !real || viewIsDefault();
   Widget::onResize(ev);
   if (m_docView) {
     gfx::Rect rc = bounds();
     rc.y += headerHeight();
     rc.h = std::max(1, rc.h - headerHeight());
-    const gfx::Size before = m_docView->bounds().size();
     m_docView->setBounds(rc);
-    // the texture stays in the middle of the panel when it changes size (it was centered on
-    // the old size, partly out of the panel, where clicks reach the 3D view)
-    if (before != rc.size() && m_docView->editor()) m_docView->editor()->setDefaultScroll();
+    // the texture stays in the middle of the panel when it changes size, or, if the user moved
+    // it, the point at the middle stays there (the zoom stays)
+    if (before != rc.size() && m_docView->editor()) {
+      if (centered) m_docView->editor()->setDefaultScroll();
+      else m_docView->editor()->centerInSpritePoint(center);
+    }
   }
 }
 

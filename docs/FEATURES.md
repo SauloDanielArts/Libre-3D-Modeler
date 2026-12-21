@@ -502,8 +502,11 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   it, and the panel's **Hide** button hides it): one row a track, with the waveform of each clip. Drag a clip to move it (also to another
   track), drag its left or right edge to cut its start or its end. **K** splits the selected clip at
   the current frame, **X** or **Delete** deletes it, **Esc** cancels a drag. The **M** and **S**
-  buttons of a row mute it or play it alone. Right click opens a menu; the mouse wheel scrolls the
-  tracks when there are more than 6. Every change can be undone.
+  buttons of a row mute it or play it alone. Right click opens a menu. A **red line** shows where
+  the sound is (while it plays, between frames too). A click on a clip (without a drag) also goes to
+  that frame; dragging on the empty part of a track goes through the frames. The panel shows at most
+  6 tracks, and fewer in a small window so that it never covers the sidebar tabs; the mouse wheel
+  scrolls the others (a bar at the right shows where). Every change can be undone.
 - **Bar of the Audio panel**, as in video editors:
   - **Tools**: **Select** (move and trim, as above), **Razor** (a click cuts the clip there),
     **Spacer** (drag to move every clip after the point, to open or close a gap; Shift: only the

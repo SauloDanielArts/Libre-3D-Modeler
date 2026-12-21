@@ -516,7 +516,11 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   (também para outra faixa), arraste a borda esquerda ou direita para cortar o começo ou o fim. **K**
   divide o clipe selecionado no quadro atual, **X** ou **Delete** o apaga, **Esc** cancela um
   arrasto. Os botões **M** e **S** de uma linha a silenciam ou tocam só ela. O botão direito abre um
-  menu; a roda do mouse rola as faixas quando há mais de 6. Tudo pode ser desfeito.
+  menu. Uma **linha vermelha** mostra onde o som está (enquanto toca, também entre os quadros). Um
+  clique num clipe (sem arrastar) também vai para aquele quadro; arrastar na parte vazia de uma faixa
+  percorre os quadros. O painel mostra no máximo 6 faixas, e menos numa janela pequena, para nunca
+  cobrir as abas da barra lateral; a roda do mouse rola as outras (uma barra à direita mostra onde).
+  Tudo pode ser desfeito.
 - **Barra do painel de áudio**, como nos editores de vídeo:
   - **Ferramentas**: **Select** (mover e cortar pelas bordas, como acima), **Razor** (um clique corta
     o clipe ali), **Spacer** (arraste para mover todos os clipes depois do ponto, abrindo ou fechando

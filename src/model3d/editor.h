@@ -364,6 +364,7 @@ public:
   int timelineH() const;                         // 0 when hidden (with the Graph Editor when shown)
   // the Audio panel: the tracks of the audio timeline, above the timeline (editor_audio.cpp)
   bool audioShown = false;
+  double playPos = 0;                            // where the sound plays, in frames (the host sets it)
   static constexpr int kAudioHeadH = 22, kTrackH = 26, kAudioRows = 6;
   int audioH() const;                            // 0 when hidden
   std::function<const std::string*(const std::string& key)> soundBytes;   // the document's sound files
@@ -837,7 +838,7 @@ private:
   bool m_audioSnap = true;                           // clip edges snap to other clips and the current frame
   struct ClipDrag {
     bool on = false, moved = false;
-    int kind = 0;                                    // 1 move, 2 the start, 3 the end, 4 spacer, 5 slip
+    int kind = 0;                                    // 1 move, 2 the start, 3 the end, 4 spacer, 5 slip, 6 frames
     double x0 = 0, y0 = 0;
     int frame0 = 0, track = -1;                      // spacer: the frame clicked, the only track (-1 = all)
     bool ripple = false;                             // a trim moves the next clips of the track
@@ -1174,6 +1175,8 @@ private:
   std::vector<MenuEntry> audioMenu(const std::string& menu) const;
   void audioGeom(int& y0, int& y1, int& rows, int& first) const;
   bool overAudio(double x, double y) const;
+  int audioRows() const;                         // the tracks shown at once
+  int sideTabsBottom() const;
   int clipAt(double x, double y, int& edge) const;
   double snapFrame(double fr, int skipClip) const;
   bool audioDown(const MouseEvent& ev);

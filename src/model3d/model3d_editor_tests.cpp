@@ -5613,6 +5613,18 @@ TEST(Model3dEditor, AudioTimeline)
   EXPECT_NEAR(1.0, a.tracks[0].volume, 1e-9);
   t.ed.runAction("side:au.toolSelect");
   t.ed.runAction("side:au.snap");
+  // a click on a clip goes to that frame too
+  t.click((t.ed.frameX(9) + t.ed.frameX(10)) / 2, rowY);
+  EXPECT_EQ(9, t.ed.frame());
+  EXPECT_EQ(1, t.ed.selectedClip());
+  // many tracks: the panel stays under the tabs of the sidebar (the rest scroll)
+  t.ed.sideOpen = true;
+  for (int i = 0; i < 8; ++i) t.ed.runAction("side:au.addTrack");
+  t.paint();
+  int tabsEnd = 0;
+  for (const SideItem& it : t.ed.sideItems())
+    if (it.kind == SideItem::Tab || it.kind == SideItem::Handle) tabsEnd = std::max(tabsEnd, it.y + it.h);
+  EXPECT_GE(t.ed.audioItems()[0].y, tabsEnd);
   t.shot("audio_tools");
   t.ed.deleteClip(3);
   t.ed.deleteClip(2);

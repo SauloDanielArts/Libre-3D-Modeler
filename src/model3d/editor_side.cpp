@@ -697,6 +697,12 @@ void Editor::sideSetText(const std::string& id, const std::string& text)
 
 // ===== layout =====
 
+// the bottom of the strip of tabs (with its fold button)
+int Editor::sideTabsBottom() const
+{
+  return ui(kPad) + ui(kHeaderH) + 4 + 3 + 11 * (ui(kTabH) + 2) + 4 + ui(12);
+}
+
 bool Editor::sideContains(double x, double y) const
 {
   for (const SideItem& it : sideItems())

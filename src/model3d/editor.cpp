@@ -3274,8 +3274,8 @@ bool Editor::mouseUpImpl(const MouseEvent& ev)
 bool Editor::wheel(const MouseEvent& ev, double dx, double dy)
 {
   // over the Audio panel the wheel scrolls its tracks (Shift: the frames)
-  if (overAudio(ev.x, ev.y) && dy != 0 && !ev.mods.shift && int(model().audio.tracks.size()) > kAudioRows) {
-    m_audioScroll = std::max(0, std::min(int(model().audio.tracks.size()) - kAudioRows, m_audioScroll + (dy > 0 ? 1 : -1)));
+  if (overAudio(ev.x, ev.y) && dy != 0 && !ev.mods.shift && int(model().audio.tracks.size()) > audioRows()) {
+    m_audioScroll = std::max(0, std::min(int(model().audio.tracks.size()) - audioRows(), m_audioScroll + (dy > 0 ? 1 : -1)));
     m_dirty = true;
     return true;
   }

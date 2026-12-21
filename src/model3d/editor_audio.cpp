@@ -527,11 +527,18 @@ std::vector<MenuEntry> Editor::audioMenu(const std::string& menu) const
 
 // ===== the Audio panel (above the timeline) =====
 
+// at most kAudioRows, and never so many that the view loses the sidebar tabs
+int Editor::audioRows() const
+{
+  const int top = sideOpen ? sideTabsBottom() + ui(4) : ui(120);
+  const int room = m_h - kFootH - ui(kTimelineH) - (graphShown ? graphH() : 0) - ui(kAudioHeadH) - 2 - top;
+  return std::max(1, std::min({kAudioRows, int(model().audio.tracks.size()), room / ui(kTrackH)}));
+}
+
 int Editor::audioH() const
 {
   if (!audioShown) return 0;
-  const int rows = std::max(1, std::min(kAudioRows, int(model().audio.tracks.size())));
-  return ui(kAudioHeadH) + rows * ui(kTrackH) + 2;
+  return ui(kAudioHeadH) + audioRows() * ui(kTrackH) + 2;
 }
 
 void Editor::audioGeom(int& y0, int& y1, int& rows, int& first) const
@@ -539,7 +546,7 @@ void Editor::audioGeom(int& y0, int& y1, int& rows, int& first) const
   y1 = m_h - kFootH - ui(kTimelineH);
   y0 = y1 - audioH();
   const int n = int(model().audio.tracks.size());
-  rows = std::max(1, std::min(kAudioRows, n));
+  rows = audioRows();
   first = std::max(0, std::min(std::max(0, n - rows), m_audioScroll));
 }
 
@@ -638,6 +645,11 @@ bool Editor::audioDown(const MouseEvent& ev)
     m_selClip = 0;
     if (row >= 0 && row < int(a.tracks.size())) m_selTrack = row + 1;
     goFrame(timelineFrameAt(ev.x));
+    // a drag goes on through the frames, as on a ruler
+    m_aud = ClipDrag();
+    m_aud.on = true;
+    m_aud.kind = 6;
+    m_aud.frame0 = timelineFrameAt(ev.x);
     m_dirty = true;
     return true;
   }
@@ -658,6 +670,7 @@ bool Editor::audioDown(const MouseEvent& ev)
   m_aud.y0 = ev.y;
   m_aud.orig = a.clips[size_t(c - 1)];
   m_aud.all = a.clips;
+  m_aud.frame0 = timelineFrameAt(ev.x);   // a click without a drag goes to this frame
   m_dirty = true;
   return true;
 }
@@ -688,6 +701,12 @@ void Editor::audioDragTo(const MouseEvent& ev)
       if (moves(m)) m.start += dd;
     if (dd != 0) m_aud.moved = true;
     m_dirty = true;
+    return;
+  }
+  if (m_aud.kind == 6) {
+    const int f = timelineFrameAt(ev.x);
+    if (f != m_frame) goFrame(f);
+    m_aud.frame0 = f;
     return;
   }
   if (!clipSelected()) return;
@@ -749,9 +768,10 @@ void Editor::audioDragEnd(bool cancel)
   if (!m_aud.on) return;
   if (cancel && m_aud.moved) editModelRef().audio.clips = m_aud.all;
   const bool moved = m_aud.moved && !cancel;
-  const int kind = m_aud.kind;
+  const int kind = m_aud.kind, clicked = m_aud.frame0;
   m_aud = ClipDrag();
   m_dirty = true;
+  if (!moved && !cancel && kind != 4 && clicked >= 1 && clicked != m_frame) goFrame(clicked);
   if (moved) changed(kind == 1 ? "Move Clip" : kind == 4 ? "Move Clips" : kind == 5 ? "Slip Clip" : "Trim Clip");
 }
 
@@ -908,11 +928,19 @@ void Editor::drawAudio(Canvas& cv) const
     cv.fillRect(bx + ui(14), ry + 3, ui(14) - 2, th - 7, t.solo ? rgba(210, 170, 50) : btn);
     cv.text(bx + ui(14) + 4, ry + th / 2 - 3, "S", text);
   }
-  // the current frame
+  // the current frame, and a red line where the sound is (while it plays, between frames too)
   const double cx = frameX(m_frame);
   cv.fillRect(int(cx), ty, std::max(1, int(fw)), y1 - ty, rgba(71, 114, 179, 70));
-  cv.line(cx, ty, cx, y1, cur);
+  const double px = frameX(playing && playPos >= 1 ? playPos : m_frame);
+  cv.fillRect(int(px) - 1, ty, 2, y1 - ty, rgba(230, 50, 50));
   cv.clip(0, 0, m_w, m_h);
+  // more tracks than rows: a scroll bar at the right
+  const int n = int(a.tracks.size());
+  if (n > rows) {
+    const int bh = (y1 - ty) * rows / n, by = ty + (y1 - ty) * first / n;
+    cv.fillRect(m_w - 5, ty, 3, y1 - ty, rgba(50, 50, 58));
+    cv.fillRect(m_w - 5, by, 3, std::max(6, bh), rgba(150, 150, 165));
+  }
 }
 
 } // namespace model3d

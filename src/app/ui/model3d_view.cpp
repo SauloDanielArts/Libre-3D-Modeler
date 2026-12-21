@@ -2102,6 +2102,8 @@ void Model3dView::syncFrame()
       m_audioPlays = m_audio.play(m_ed.model().audio, m_ed.pcmLookup(), fps, model3d::frameTime(m_ed.frame(), fps));
     }
     if (m_audioPlays) {
+      m_ed.playPos = 1 + m_audio.position() * fps;
+      if (m_ed.audioShown) invalidate();   // the red line follows the sound
       int f = 1 + int(m_audio.position() * fps);
       if (f > n) {
         // the end of the timeline: again from the first frame

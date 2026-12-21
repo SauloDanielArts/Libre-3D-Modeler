@@ -2849,7 +2849,7 @@ std::vector<Editor::NavBall> Editor::navBalls(double& cx, double& cy) const
   std::vector<NavBall> balls;
   // at the top right of the view, at the left of the sidebar when it is open
   cx = m_w - kNavR - 14 - (sideOpen ? ui(kSideW) + 2 : 14);
-  cy = 6 + ui(kHeaderH) + 6 + kNavR + 12;
+  cy = 6 + headerH() + 6 + kNavR + 12;
   const RenderCamera cam = camera();
   for (int i = 0; i < 3; ++i)
     for (int sg : {1, -1}) {

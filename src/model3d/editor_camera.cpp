@@ -311,7 +311,7 @@ void Editor::prepareCameraView()
     m_dirty = true;
   }
   if (m_camFit) {
-    const double top = ui(kHeaderH) + 10, bottom = 18 + timelineH();
+    const double top = headerH() + 10, bottom = 18 + timelineH();
     const double half = std::min(m_h / 2.0 - top, m_h / 2.0 - bottom);
     const double z = std::max(0.1, std::min(0.95 * 2 * half / m_h, 0.95 * m_w / (m_h * asp)));
     if (m_view.camZoom != z) {

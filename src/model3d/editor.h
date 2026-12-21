@@ -650,6 +650,8 @@ std::function<bool(int& w, int& h)> onMaterialSize;
   bool uvShown = false;                          // the host shows the UV view (its button is on)
   bool outlinerShown = false;                    // the host shows the Outliner
   std::vector<HeaderItem> headerItems(const std::function<int(const std::string&)>& textWidth) const;
+  int headerBottom() const;   // where the bar ends (it has more rows in a narrow view)
+  int headerH() const;        // the height of its rows
   // the buttons of the timeline's top row (empty when it is hidden): fold, play..., key, auto,
   // the frame, the track and the Graph Editor; drawn by the host like the bar's
   std::vector<HeaderItem> timelineItems() const;

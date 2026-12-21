@@ -3155,7 +3155,7 @@ void Model3dView::onPaintImpl(PaintEvent& ev)
   const model3d::OrbitView& v = m_ed.view();
   std::string name = app::m3d::tr(v.name.empty() ? "User" : v.name) + " " + app::m3d::tr(v.ortho ? "Ortho" : "Persp");
   if (m_ed.xray) name += "  " + app::m3d::tr("X-ray");
-  const int ny = rc.y + 6 + m_ed.ui(model3d::Editor::kHeaderH) + 6;
+  const int ny = rc.y + 6 + m_ed.headerH() + 6;
   g->drawString(name, text, gfx::ColorNone, gfx::Point(rc.x + 6, ny));
   if (m_ed.activeObject())
     g->drawString(model3d::objName(m_ed.mesh(), m_ed.activeObject()), text, gfx::ColorNone,
@@ -4163,7 +4163,7 @@ void Model3dView::drawSidebar(Graphics* g, const gfx::Rect& rc)
     }
   };
   const int x1 = rc.x + m_ed.width() - 2;
-  const int top = rc.y + 6 + m_ed.ui(model3d::Editor::kHeaderH) + 4;
+  const int top = rc.y + 6 + m_ed.headerH() + 4;
   const int bottom = rc.y + m_ed.height() - model3d::Editor::kFootH - m_ed.timelineH();   // never over the timeline
   if (m_ed.sideOpen && bottom > top) {
     const int x0 = rc.x + std::max(2, m_ed.width() - 2 - m_ed.ui(model3d::Editor::kSideW));

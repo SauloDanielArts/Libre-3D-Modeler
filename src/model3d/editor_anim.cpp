@@ -2310,31 +2310,46 @@ std::vector<HeaderItem> Editor::timelineItems() const
     list.push_back(it);
     x += w;
   };
+  const int gw0 = textW("Graph", 14), aw = textW("Audio", 14);
+  const int gw = gw0 + aw + ui(4);   // the Graph and Audio buttons at the right
+  // a narrow view drops groups of buttons (they are also in the menus and the
+  // shortcuts): New / Remove Frame first, then First / Last, then the keys
+  for (int drop = 0; drop < 4; ++drop) {
+  list.clear();
+  x = x0;
   // icon buttons; their names and shortcuts show when the mouse rests on them
   add("tl:hide", ui(16), "", false, false, "Hide the Timeline\nthe header button shows it again");
   x += ui(4);
-  add("tl:first", ui(16), "", false, false, "First Frame (Shift+Left)");
-  x -= 1;
+  if (drop < 2) {
+    add("tl:first", ui(16), "", false, false, "First Frame (Shift+Left)");
+    x -= 1;
+  }
   add("tl:prev", ui(16), "", false, false, "Previous Frame (Left)");
   x -= 1;
   add("tl:play", ui(17), "", playing, false, playing ? "Pause (Space)" : "Play (Space)");
   x -= 1;
   add("tl:next", ui(16), "", false, false, "Next Frame (Right)");
-  x -= 1;
-  add("tl:last", ui(16), "", false, false, "Last Frame (Shift+Right)");
+  if (drop < 2) {
+    x -= 1;
+    add("tl:last", ui(16), "", false, false, "Last Frame (Shift+Right)");
+  }
   x += ui(4);
-  add("tl:key", ui(16), "", false, false, "Insert Keyframe (I)\nkeeps the current pose of the selection");
-  x -= 1;
-  add("tl:unkey", ui(16), "", false, false, "Delete Keyframe (Alt+I)\nof the selection, at this frame");
-  x -= 1;
-  add("tl:auto", ui(16), "", autoKey, false, "Auto Keying\nposing inserts keyframes; a finished paint stroke keys\nthe painted object and gives the frame its own texture");
-  x += ui(4);
-  add("tl:newframe", ui(16), "", false, false, "New Frame (Alt+N)\na copy of this frame after it");
-  x -= 1;
-  add("tl:delframe", ui(16), "", false, false, "Remove Frame (Alt+Shift+C)\nthe keyframes after it move back");
-  x += ui(4);
-  const int gw0 = textW("Graph", 14), aw = textW("Audio", 14);
-  const int gw = gw0 + aw + ui(4);   // the Graph and Audio buttons at the right
+  if (drop < 3) {
+    add("tl:key", ui(16), "", false, false, "Insert Keyframe (I)\nkeeps the current pose of the selection");
+    x -= 1;
+    add("tl:unkey", ui(16), "", false, false, "Delete Keyframe (Alt+I)\nof the selection, at this frame");
+    x -= 1;
+    add("tl:auto", ui(16), "", autoKey, false, "Auto Keying\nposing inserts keyframes; a finished paint stroke keys\nthe painted object and gives the frame its own texture");
+    x += ui(4);
+  }
+  if (drop < 1) {
+    add("tl:newframe", ui(16), "", false, false, "New Frame (Alt+N)\na copy of this frame after it");
+    x -= 1;
+    add("tl:delframe", ui(16), "", false, false, "Remove Frame (Alt+Shift+C)\nthe keyframes after it move back");
+    x += ui(4);
+  }
+  if (x + textW("000 / 000", 14) + ui(4) + gw <= x1) break;
+  }
   // the Graph Editor at the right; the frame and the track between them when there is room
   const std::string nums = std::to_string(m_frame) + " / " + std::to_string(frameCount());
   const int room = x1 - gw - ui(4) - x;

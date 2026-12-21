@@ -700,7 +700,7 @@ void Editor::sideSetText(const std::string& id, const std::string& text)
 // the bottom of the strip of tabs (with its fold button)
 int Editor::sideTabsBottom() const
 {
-  return ui(kPad) + ui(kHeaderH) + 4 + 3 + 11 * (ui(kTabH) + 2) + 4 + ui(12);
+  return ui(kPad) + headerH() + 4 + 3 + 11 * (ui(kTabH) + 2) + 4 + ui(12);
 }
 
 bool Editor::sideContains(double x, double y) const
@@ -708,14 +708,14 @@ bool Editor::sideContains(double x, double y) const
   for (const SideItem& it : sideItems())
     if (x >= it.x && y >= it.y && x < it.x + it.w && y < it.y + it.h) return true;
   if (!sideOpen) return false;
-  const int x0 = m_w - ui(kSideW) - 2, top = ui(kPad) + ui(kHeaderH) + 4;
+  const int x0 = m_w - ui(kSideW) - 2, top = ui(kPad) + headerH() + 4;
   return x >= x0 && x < m_w && y >= top && y < m_h - kFootH - timelineH();
 }
 
 std::vector<SideItem> Editor::sideItems() const
 {
   std::vector<SideItem> out;
-  const int top = ui(kPad) + ui(kHeaderH) + 4;
+  const int top = ui(kPad) + headerH() + 4;
   const int x1 = m_w - 2;
   if (!sideOpen) {
     // a small handle at the right edge opens it

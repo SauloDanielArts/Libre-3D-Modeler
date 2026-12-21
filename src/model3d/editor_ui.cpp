@@ -46,14 +46,34 @@ std::string shadingText(const Editor& ed)
 
 } // namespace
 
+int Editor::headerBottom() const
+{
+  int bottom = ui(kMargin) + ui(kHeaderH);
+  for (const HeaderItem& it : headerItems(nullptr))
+    if (it.id.rfind("gz_", 0) != 0 && it.id.rfind("mt:", 0) != 0)
+      bottom = std::max(bottom, it.y + it.h);
+  return bottom;
+}
+
+int Editor::headerH() const
+{
+  return headerBottom() - ui(kMargin);
+}
+
 std::vector<HeaderItem> Editor::headerItems(const std::function<int(const std::string&)>& textWidth) const
 {
   const auto& tw = textWidth ? textWidth : this->textWidth;
   auto textW = [&](const std::string& s, int pad) { return (tw ? tw(s) : int(s.size()) * 6) + pad / 2 * uiScale; };
   std::vector<HeaderItem> list;
-  const int y = ui(kMargin), h = ui(kHeaderH);
-  int x = ui(kMargin);
+  const int h = ui(kHeaderH);
+  int x = ui(kMargin), y = ui(kMargin);
+  bool wrap = false;
   auto add = [&](const std::string& id, int w, const std::string& text, bool on, bool menu) {
+    // a narrow view (a phone held upright): the buttons go on more rows
+    if (wrap && x > ui(kMargin) + ui(kGap) && x + w > m_w - ui(kMargin)) {
+      x = ui(kMargin);
+      y += h + ui(2);
+    }
     HeaderItem it;
     it.id = id;
     it.x = x;
@@ -74,6 +94,8 @@ std::vector<HeaderItem> Editor::headerItems(const std::function<int(const std::s
   const bool compact = pass == 1;
   list.clear();
   x = ui(kMargin);
+  y = ui(kMargin);
+  wrap = compact;
 
   // left: mode, selection modes, menus, snap and grid
   static const char* const kFull[] = {"Object Mode", "Edit Mode", "Pose Mode", "Bone Edit", "Weight Paint"};
@@ -133,10 +155,14 @@ std::vector<HeaderItem> Editor::headerItems(const std::function<int(const std::s
   }
   if (x + rightW <= m_w) break;
   }
-  const int leftEnd = x;
+  int leftEnd = x;
 
-  // right: x-ray and the shading menu (when there is room)
+  // right: x-ray and the shading menu (on a new row when there is no room)
   const int rx = m_w - ui(kMargin) - sw;
+  if (rx - 2 * (kGap + ui(kIconW)) < leftEnd + ui(kGap) && wrap) {
+    y += h + ui(2);
+    leftEnd = ui(kMargin);
+  }
   if (rx - 2 * (kGap + ui(kIconW)) >= leftEnd + ui(kGap)) {
     x = rx - 2 * (kGap + ui(kIconW));
     add("timeline", ui(kIconW), "", timelineShown, false);
@@ -147,7 +173,7 @@ std::vector<HeaderItem> Editor::headerItems(const std::function<int(const std::s
   }
 
   // the gizmo bar at the left, below the view name
-  const int gy = ui(kMargin) + ui(kHeaderH) + ui(26);
+  const int gy = y + h + ui(26);
   const char* const gz[] = {"gz_move", "gz_rotate", "gz_scale", "gz_all"};
   const GizmoMode gm[] = {GizmoMode::Move, GizmoMode::Rotate, GizmoMode::Scale, GizmoMode::All};
   for (int i = 0; i < 4; ++i) {

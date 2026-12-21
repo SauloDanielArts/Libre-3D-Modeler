@@ -63,7 +63,7 @@ void Editor::drawBrushCursor(Canvas& cv) const
   if (m_animMode == AnimMode::Weight || m_mx < 0 || m_my < 0) return;
   if (m_drag.type != DragType::None && m_drag.type != DragType::Paint) return;
   // not over the bars, the sidebar, the timeline or the status line
-  if (sideContains(m_mx, m_my) || m_my < ui(kHeaderH) || m_my >= m_h - kFootH - timelineH()) return;
+  if (sideContains(m_mx, m_my) || m_my < headerH() || m_my >= m_h - kFootH - timelineH()) return;
   const std::optional<Texel> t = texelAt(m_mx, m_my);
   if (!t || t->face < 0 || t->face >= int(m_mesh.faces.size())) return;
   if (tool != ToolAction::Pick && !paintTarget(t->face)) return;   // not the selected object

@@ -11,7 +11,8 @@ ABIS="${ABIS:-arm64-v8a x86_64}"
 API_LEVEL="${API_LEVEL:-26}"
 
 # Android SDK, NDK and JDK. Default: the ones of an Android Studio install, else the ones of a Unity install.
-UNITY_ANDROID="$(ls -d "/c/Program Files/Unity/Hub/Editor/"*/Editor/Data/PlaybackEngines/AndroidPlayer 2>/dev/null | tail -n 1)"
+UNITY_ANDROID="$(ls -d "/c/Program Files/Unity/Hub/Editor/"*/Editor/Data/PlaybackEngines/AndroidPlayer \
+  "/c/Program Files/Unity "*/Editor/Data/PlaybackEngines/AndroidPlayer 2>/dev/null | tail -n 1)"
 if [ -z "$ANDROID_HOME" ]; then
   if [ -d "$LOCALAPPDATA/Android/Sdk/platforms" ]; then ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"
   elif [ -d "$HOME/Android/Sdk/platforms" ]; then ANDROID_HOME="$HOME/Android/Sdk"

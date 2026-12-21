@@ -26,3 +26,7 @@ builds/
 /snap/.snapcraft/
 /.cache/
 *~
+
+# Example models from other projects: keep out of git
+arts/play-store/exemplos/
+arts/play-store/__pycache__/

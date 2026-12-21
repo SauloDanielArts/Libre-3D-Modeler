@@ -617,6 +617,26 @@ namespace app {
     return ok;
   }
 
+  // A script installed with the program (data/scripts beside the executable,
+  // not the user's data dir, which the user can write to).
+  static bool isBundledScript(const std::string& path) {
+    app::ResourceFinder rf{false};
+    rf.includeBinDir("data/scripts");
+#ifdef __APPLE__
+    rf.includeBinDir("../Resources/data/scripts");
+#endif
+#if !defined(_WIN32)
+    rf.includeBinDir("../share/libre3dmodeler/data/scripts");
+#endif
+    const auto file = std::filesystem::path(path).lexically_normal();
+    while (rf.next()) {
+      const auto rel = file.lexically_relative(std::filesystem::path(rf.filename()).lexically_normal());
+      if (!rel.empty() && *rel.begin() != "..")
+        return true;
+    }
+    return false;
+  }
+
   static bool ensurePermissions(const std::string& path, const std::set<std::string>& requested) {
     auto granted = ScriptPermissions::granted(path);
     std::set<std::string> missing;
@@ -625,6 +645,13 @@ namespace app {
         missing.insert(perm);
     if (missing.empty())
       return true;
+
+    // The program's own scripts get their permissions without a prompt.
+    if (isBundledScript(path)) {
+      granted.insert(missing.begin(), missing.end());
+      ScriptPermissions::setGranted(path, granted);
+      return true;
+    }
 
     if (!App::instance()->isGui()) {
       // Headless (--batch/--shell): auto-grant so batch runs keep

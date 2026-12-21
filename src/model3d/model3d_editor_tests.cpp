@@ -5581,6 +5581,42 @@ TEST(Model3dEditor, AudioTimeline)
   t.ed.deleteClip(2);
   EXPECT_EQ(1u, a.clips.size());
 
+  // the tools of the panel bar, on the clip at frames 5..17
+  t.ed.runAction("side:au.snap");   // off: exact frames
+  t.ed.selectClip(1);
+  t.ed.runAction("side:au.duplicate");
+  ASSERT_EQ(2u, a.clips.size());
+  EXPECT_EQ(17, a.clips[1].start);
+  t.paint();
+  const int rowY = t.ed.audioItems()[0].y - 1 + t.ed.ui(Editor::kAudioHeadH) + t.ed.ui(Editor::kTrackH) / 2;
+  t.ed.runAction("side:au.toolSlip");   // the sound slides, the clip stays
+  t.drag(t.ed.frameX(9), rowY, t.ed.frameX(6), rowY);
+  EXPECT_EQ(5, a.clips[0].start);
+  EXPECT_NEAR(3.0 / 24, a.clips[0].offset, 1e-6);
+  t.ed.runAction("side:au.toolRipple");   // a shorter clip pulls the next one
+  t.drag(t.ed.frameX(17) - 1, rowY, t.ed.frameX(13) - 1, rowY);
+  EXPECT_NEAR(8.0 / 24, a.clips[0].length, 1e-6);
+  EXPECT_EQ(13, a.clips[1].start);
+  t.ed.runAction("side:au.toolSpacer");   // the clips after the point move
+  t.drag(t.ed.frameX(12) + 1, rowY, t.ed.frameX(17) + 1, rowY);
+  EXPECT_EQ(5, a.clips[0].start);
+  EXPECT_EQ(18, a.clips[1].start);
+  t.ed.runAction("side:au.toolRazor");   // a click cuts there
+  t.click(t.ed.frameX(22), rowY);
+  ASSERT_EQ(3u, a.clips.size());
+  EXPECT_EQ(22, a.clips[2].start);
+  t.ed.runAction("side:au.fadeInT");
+  EXPECT_GT(a.clips[2].fadeIn, 0);
+  t.ed.runAction("side:au.volDown");
+  EXPECT_NEAR(0.9, a.tracks[0].volume, 1e-9);
+  t.ed.runAction("side:au.volReset");
+  EXPECT_NEAR(1.0, a.tracks[0].volume, 1e-9);
+  t.ed.runAction("side:au.toolSelect");
+  t.ed.runAction("side:au.snap");
+  t.shot("audio_tools");
+  t.ed.deleteClip(3);
+  t.ed.deleteClip(2);
+
   // Play turns Pose Mode on
   t.ed.togglePlay();
   EXPECT_TRUE(t.ed.playing);

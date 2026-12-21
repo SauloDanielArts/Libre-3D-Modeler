@@ -517,6 +517,19 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   divide o clipe selecionado no quadro atual, **X** ou **Delete** o apaga, **Esc** cancela um
   arrasto. Os botões **M** e **S** de uma linha a silenciam ou tocam só ela. O botão direito abre um
   menu; a roda do mouse rola as faixas quando há mais de 6. Tudo pode ser desfeito.
+- **Barra do painel de áudio**, como nos editores de vídeo:
+  - **Ferramentas**: **Select** (mover e cortar pelas bordas, como acima), **Razor** (um clique corta
+    o clipe ali), **Spacer** (arraste para mover todos os clipes depois do ponto, abrindo ou fechando
+    um espaço; com Shift, só os clipes daquela faixa), **Ripple** (cortar uma borda move junto os
+    clipes seguintes da faixa) e **Slip** (arrastar um clipe desliza o som dentro dele; o lugar e a
+    duração ficam).
+  - **Snap** (ímã): as bordas dos clipes encaixam nas bordas de outros clipes e no quadro atual.
+  - **Split**, **Delete**, **Duplicate** (uma cópia logo depois do clipe), **Fade In** e **Fade Out**
+    (ligado: meio segundo; desligado: nenhum) para o clipe selecionado.
+  - **− / Vol / +**: o volume da faixa selecionada, de 10% em 10% (clique em Vol para 100%).
+  - O **tempo** (horas:minutos:segundos:quadros) do quadro atual e da animação; clique nele para
+    digitar um quadro.
+  - Com a janela estreita aparecem menos botões; o menu do botão direito tem todos.
 - **Reprodução**: o Play toca o som junto com a animação, e o quadro segue o som. Ir a um quadro na
   mão (clique, setas) toca um pedacinho do som ali (scrub).
 - **Vídeos com som**: o Render Animation põe a mixagem no vídeo (AVI: PCM; MP4: AAC). No Linux o som

@@ -3869,6 +3869,7 @@ std::vector<model3d::HeaderItem> Model3dView::headerItems() const
     return f ? f->textLength(t) : int(t.size()) * 6;
   });
   for (const model3d::HeaderItem& it : m_ed.timelineItems()) list.push_back(it);
+  for (const model3d::HeaderItem& it : m_ed.audioItems()) list.push_back(it);
   // in the language of the program (the widths above were measured translated)
   for (model3d::HeaderItem& it : list) {
     it.text = app::m3d::tr(it.text);
@@ -4323,7 +4324,30 @@ void drawIcon(Graphics* g, const std::string& id, const gfx::Rect& b, gfx::Color
   if (id == "vertex") { box(5, 5, 10, 10); fill(4, 13, 4, 4); }
   else if (id == "edge") { box(5, 5, 10, 10); fill(5, 5, 10, 2); fill(5, 5, 2, 10); }
   else if (id == "face") { box(5, 5, 10, 10); fill(7, 7, 7, 7); }
-  else if (id == "snap") {   // a magnet
+  // the tools of the Audio panel
+  else if (id == "side:au.toolSelect") {   // an arrow
+    for (int i = 0; i < 9; ++i) line(6, 3 + i, 6 + i * 2 / 3, 3 + i);
+    line(6, 12, 6, 14); line(9, 11, 12, 16); line(10, 11, 13, 16);
+  }
+  else if (id == "side:au.toolRazor") {   // scissors
+    ring(6, 14, 2); ring(14, 14, 2);
+    line(7, 12, 14, 3); line(13, 12, 6, 3);
+  }
+  else if (id == "side:au.toolSpacer") {   // two blocks pushed apart
+    fill(3, 5, 3, 10); fill(14, 5, 3, 10);
+    line(7, 10, 13, 10); line(7, 10, 9, 8); line(7, 10, 9, 12); line(13, 10, 11, 8); line(13, 10, 11, 12);
+  }
+  else if (id == "side:au.toolRipple") {   // [<->]
+    line(3, 4, 3, 16); line(3, 4, 5, 4); line(3, 16, 5, 16);
+    line(16, 4, 16, 16); line(16, 4, 14, 4); line(16, 16, 14, 16);
+    line(6, 10, 13, 10); line(6, 10, 8, 8); line(6, 10, 8, 12); line(13, 10, 11, 8); line(13, 10, 11, 12);
+  }
+  else if (id == "side:au.toolSlip") {   // a bar with arrows out
+    fill(9, 4, 2, 12);
+    line(3, 10, 7, 10); line(3, 10, 5, 8); line(3, 10, 5, 12);
+    line(12, 10, 16, 10); line(16, 10, 14, 8); line(16, 10, 14, 12);
+  }
+  else if (id == "snap" || id == "side:au.snap") {   // a magnet
     fill(5, 5, 3, 7); fill(12, 5, 3, 7); fill(5, 12, 10, 3);
   }
   else if (id == "xray") { box(4, 4, 9, 9); box(7, 7, 9, 9); }

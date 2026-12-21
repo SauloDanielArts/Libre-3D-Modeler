@@ -14,6 +14,7 @@
 #include "model3d/canvas.h"
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 
@@ -209,6 +210,46 @@ void Editor::deleteClip(int clip)
   changed("Delete Clip");
 }
 
+void Editor::duplicateClip(int clip)
+{
+  Audio& a = editModelRef().audio;
+  if (clip < 1 || clip > int(a.clips.size())) {
+    say("Duplicate Clip: select a clip first");
+    return;
+  }
+  // the copy goes right after the clip, on its track
+  AudioClip c = a.clips[size_t(clip - 1)];
+  c.start = int(std::ceil(clipEndFrame(c, std::max(1, fps)) - 1e-6));
+  a.clips.push_back(c);
+  m_selClip = int(a.clips.size());
+  changed("Duplicate Clip");
+}
+
+// the nearest edge of another clip, or the current frame, near fr (-1 = none)
+double Editor::snapFrame(double fr, int skipClip) const
+{
+  if (!m_audioSnap) return -1;
+  int x0, x1, y0, first, shown;
+  double fw;
+  timelineGeom(x0, x1, y0, first, shown, fw);
+  double best = -1, bestD = ui(8) / std::max(0.01, fw);
+  auto test = [&](double t) {
+    if (std::abs(t - fr) < bestD) {
+      bestD = std::abs(t - fr);
+      best = t;
+    }
+  };
+  test(m_frame);
+  const Audio& a = model().audio;
+  const double f = std::max(1, fps);
+  for (int i = 1; i <= int(a.clips.size()); ++i)
+    if (i != skipClip) {
+      test(a.clips[size_t(i - 1)].start);
+      test(clipEndFrame(a.clips[size_t(i - 1)], f));
+    }
+  return best;
+}
+
 void Editor::addTrack()
 {
   Audio& a = editModelRef().audio;
@@ -397,8 +438,53 @@ bool Editor::audioAction(const std::string& id)
     else t.solo = !t.solo;
     changed(id == "mute" ? "Mute Track" : "Solo Track");
   }
-  else if (id == "split") splitClip(m_selClip, m_frame);
-  else if (id == "deleteClip") deleteClip(m_selClip);
+  else if (id == "split") {
+    if (!clipSelected()) say("Split: select a clip first");
+    else splitClip(m_selClip, m_frame);
+  }
+  else if (id == "deleteClip") {
+    if (!clipSelected()) say("Delete Clip: select a clip first");
+    else deleteClip(m_selClip);
+  }
+  else if (id == "duplicate") duplicateClip(m_selClip);
+  else if (id.rfind("tool", 0) == 0) {
+    static const char* names[] = {"toolSelect", "toolRazor", "toolSpacer", "toolRipple", "toolSlip"};
+    static const char* help[] = {
+      "Select: drag a clip to move it, drag an edge to trim it",
+      "Razor: click a clip to cut it there",
+      "Spacer: drag to move every clip after the point (Shift: only this track)",
+      "Ripple: trim an edge and the next clips of the track follow",
+      "Slip: drag a clip to slide its sound; its place and length stay"};
+    for (int i = 0; i < 5; ++i)
+      if (id == names[i]) {
+        m_audioTool = i;
+        say(help[i]);
+      }
+  }
+  else if (id == "snap") m_audioSnap = !m_audioSnap;
+  else if (id == "fadeInT" || id == "fadeOutT") {
+    if (!clipSelected()) {
+      say("Fade: select a clip first");
+      return true;
+    }
+    // on: half a second (at most half the clip); off: no fade
+    AudioClip& c = a.clips[size_t(m_selClip - 1)];
+    double& fade = id == "fadeInT" ? c.fadeIn : c.fadeOut;
+    fade = fade > 0 ? 0 : std::min(0.5, c.length / 2);
+    changed(id == "fadeInT" ? "Fade In" : "Fade Out");
+  }
+  else if (id == "volDown" || id == "volUp" || id == "volReset") {
+    // the selected track, else the track of the selected clip, else the first track
+    int t = m_selTrack;
+    if ((t < 1 || t > int(a.tracks.size())) && clipSelected()) t = a.clips[size_t(m_selClip - 1)].track + 1;
+    if (t < 1 || t > int(a.tracks.size())) t = a.tracks.empty() ? 0 : 1;
+    if (!t) return true;
+    m_selTrack = t;
+    double& v = a.tracks[size_t(t - 1)].volume;
+    v = id == "volReset" ? 1.0 : std::max(0.0, std::min(4.0, std::lround((v + (id == "volUp" ? 0.1 : -0.1)) * 10) / 10.0));
+    changed("Track Volume");
+    say("Track Volume: " + std::to_string(int(std::lround(v * 100))) + "%");
+  }
   else return false;
   m_dirty = true;
   return true;
@@ -419,6 +505,16 @@ std::vector<MenuEntry> Editor::audioMenu(const std::string& menu) const
     const bool clip = clipSelected();
     add("side:au.split", "Split Clip at this Frame", "K", clip);
     add("side:au.deleteClip", "Delete Clip", "X", clip);
+    add("side:au.duplicate", "Duplicate Clip", "", clip);
+    add("side:au.fadeInT", "Fade In On / Off", "", clip);
+    add("side:au.fadeOutT", "Fade Out On / Off", "", clip);
+    add("", "");
+    add("side:au.toolSelect", "Select Tool");
+    add("side:au.toolRazor", "Razor Tool");
+    add("side:au.toolSpacer", "Spacer Tool");
+    add("side:au.toolRipple", "Ripple Tool");
+    add("side:au.toolSlip", "Slip Tool");
+    add("side:au.snap", m_audioSnap ? "Snap: On" : "Snap: Off");
     add("", "");
     add("side:au.import", "Import Sound...");
     add("side:au.addTrack", "Add Track");
@@ -518,8 +614,26 @@ bool Editor::audioDown(const MouseEvent& ev)
       return audioAction(ev.x < bx + ui(14) ? "mute" : "solo");
     }
   }
+  int tx0, tx1, ty0, firstF, shown;
+  double fw;
+  timelineGeom(tx0, tx1, ty0, firstF, shown, fw);
+  const int edgeFrame = int(std::lround((ev.x - tx0) / fw)) + firstF;   // the nearest frame edge
   int edge = 0;
   const int c = clipAt(ev.x, ev.y, edge);
+  if (m_audioTool == kAudSpacer && !a.clips.empty()) {
+    // the Spacer moves every clip from the point on (Shift: of this track only)
+    m_aud = ClipDrag();
+    m_aud.on = true;
+    m_aud.kind = 4;
+    m_aud.x0 = ev.x;
+    m_aud.y0 = ev.y;
+    m_aud.frame0 = edgeFrame;
+    m_aud.track = ev.mods.shift && row >= 0 && row < int(a.tracks.size()) ? row : -1;
+    m_aud.all = a.clips;
+    m_selClip = c;
+    m_dirty = true;
+    return true;
+  }
   if (!c) {
     m_selClip = 0;
     if (row >= 0 && row < int(a.tracks.size())) m_selTrack = row + 1;
@@ -529,32 +643,77 @@ bool Editor::audioDown(const MouseEvent& ev)
   }
   m_selClip = c;
   m_selTrack = a.clips[size_t(c - 1)].track + 1;
+  if (m_audioTool == kAudRazor) {
+    // the Razor cuts the clip at the frame clicked (snapped like a drag)
+    const double sn = snapFrame(edgeFrame, c);
+    splitClip(c, sn >= 0 ? int(std::lround(sn)) : edgeFrame);
+    m_dirty = true;
+    return true;
+  }
   m_aud = ClipDrag();
   m_aud.on = true;
-  m_aud.kind = edge < 0 ? 2 : edge > 0 ? 3 : 1;
+  m_aud.kind = m_audioTool == kAudSlip ? 5 : edge < 0 ? 2 : edge > 0 ? 3 : 1;
+  m_aud.ripple = m_audioTool == kAudRipple && edge != 0;
   m_aud.x0 = ev.x;
   m_aud.y0 = ev.y;
   m_aud.orig = a.clips[size_t(c - 1)];
+  m_aud.all = a.clips;
   m_dirty = true;
   return true;
 }
 
 void Editor::audioDragTo(const MouseEvent& ev)
 {
-  if (!m_aud.on || !clipSelected()) return;
+  if (!m_aud.on) return;
   int x0, x1, ty0, firstF, shown;
   double fw;
   timelineGeom(x0, x1, ty0, firstF, shown, fw);
   const int d = int(std::lround((ev.x - m_aud.x0) / fw));
   Audio& a = editModelRef().audio;
+  const double fr = std::max(1, fps);
+  if (m_aud.kind == 4) {
+    // Spacer: the clips from frame0 on move by d, never over the clips before them
+    a.clips = m_aud.all;
+    auto moves = [&](const AudioClip& k) { return k.start >= m_aud.frame0 && (m_aud.track < 0 || k.track == m_aud.track); };
+    int minD = INT_MIN;
+    for (const AudioClip& m : a.clips) {
+      if (!moves(m)) continue;
+      minD = std::max(minD, 1 - m.start);
+      for (const AudioClip& u : a.clips)
+        if (!moves(u) && u.track == m.track && u.start < m.start)
+          minD = std::max(minD, int(std::ceil(clipEndFrame(u, fr) - 1e-6)) - m.start);
+    }
+    const int dd = std::max(d, minD);
+    for (AudioClip& m : a.clips)
+      if (moves(m)) m.start += dd;
+    if (dd != 0) m_aud.moved = true;
+    m_dirty = true;
+    return;
+  }
+  if (!clipSelected()) return;
+  a.clips = m_aud.all;
   AudioClip& c = a.clips[size_t(m_selClip - 1)];
   const AudioClip& o = m_aud.orig;
   const double f = std::max(1, fps);
   const SoundInfo* s = findSound(a, o.sound);
   const double total = s ? s->seconds : o.offset + o.length;
+  // Ripple: the clips after the trimmed one, on its track, move by delta frames
+  auto rippleAfter = [&](const AudioClip& from, int delta) {
+    const double end = clipEndFrame(from, f);
+    for (int i = 1; i <= int(a.clips.size()); ++i)
+      if (i != m_selClip && a.clips[size_t(i - 1)].track == from.track && a.clips[size_t(i - 1)].start >= end - 1e-6)
+        a.clips[size_t(i - 1)].start = std::max(1, a.clips[size_t(i - 1)].start + delta);
+  };
   c = o;
   if (m_aud.kind == 1) {
     c.start = std::max(1, o.start + d);
+    // Snap: the start or the end goes to a near edge
+    const double len = o.length * f;
+    const double s0 = snapFrame(c.start, m_selClip), s1 = snapFrame(c.start + len, m_selClip);
+    if (s0 >= 0 && (s1 < 0 || std::abs(s0 - c.start) <= std::abs(s1 - c.start - len)))
+      c.start = std::max(1, int(std::lround(s0)));
+    else if (s1 >= 0)
+      c.start = std::max(1, int(std::lround(s1 - len)));
     int y0, y1, rows, first;
     audioGeom(y0, y1, rows, first);
     const int row = int(std::floor((ev.y - y0 - ui(kAudioHeadH)) / ui(kTrackH))) + first;
@@ -563,28 +722,37 @@ void Editor::audioDragTo(const MouseEvent& ev)
   else if (m_aud.kind == 2) {
     // the start moves; what was before it is cut (or comes back)
     const double minLen = 1 / f;
-    double cut = d / f;
+    const double sn = snapFrame(o.start + d, m_selClip);
+    double cut = (sn >= 0 ? std::lround(sn) - o.start : d) / f;
     cut = std::max(-o.offset, std::min(o.length - minLen, cut));
-    const int df = int(std::lround(cut * f));
-    c.start = std::max(1, o.start + df);
-    c.offset = o.offset + (c.start - o.start) / f;
-    c.length = o.length - (c.start - o.start) / f;
+    const int df = std::max(1, o.start + int(std::lround(cut * f))) - o.start;
+    c.offset = o.offset + df / f;
+    c.length = o.length - df / f;
+    if (m_aud.ripple) rippleAfter(o, -df);   // the clip stays; the next ones close the gap
+    else c.start = o.start + df;
   }
-  else if (m_aud.kind == 3)
-    c.length = std::max(1 / f, std::min(total - o.offset, o.length + d / f));
-  if (d != 0 || c.track != o.track) m_aud.moved = true;
+  else if (m_aud.kind == 3) {
+    const double sn = m_aud.ripple ? -1 : snapFrame(o.start + o.length * f + d, m_selClip);
+    const double len = sn >= 0 ? (sn - o.start) / f : o.length + d / f;
+    c.length = std::max(1 / f, std::min(total - o.offset, len));
+    if (m_aud.ripple) rippleAfter(o, int(std::lround(clipEndFrame(c, f) - clipEndFrame(o, f))));
+  }
+  else if (m_aud.kind == 5)
+    // Slip: the sound slides inside the clip
+    c.offset = std::max(0.0, std::min(std::max(0.0, total - o.length), o.offset - d / f));
+  if (c.start != o.start || c.length != o.length || c.track != o.track || c.offset != o.offset) m_aud.moved = true;
   m_dirty = true;
 }
 
 void Editor::audioDragEnd(bool cancel)
 {
   if (!m_aud.on) return;
-  if (cancel && clipSelected()) editModelRef().audio.clips[size_t(m_selClip - 1)] = m_aud.orig;
+  if (cancel && m_aud.moved) editModelRef().audio.clips = m_aud.all;
   const bool moved = m_aud.moved && !cancel;
   const int kind = m_aud.kind;
   m_aud = ClipDrag();
   m_dirty = true;
-  if (moved) changed(kind == 1 ? "Move Clip" : "Trim Clip");
+  if (moved) changed(kind == 1 ? "Move Clip" : kind == 4 ? "Move Clips" : kind == 5 ? "Slip Clip" : "Trim Clip");
 }
 
 bool Editor::audioKeyDown(const KeyEvent& ev)
@@ -607,23 +775,73 @@ std::vector<HeaderItem> Editor::audioItems() const
   int y0, y1, rows, first;
   audioGeom(y0, y1, rows, first);
   auto textW = [&](const std::string& s) { return (textWidth ? textWidth(s) : int(s.size()) * 6) + 7 * uiScale; };
+  // the right end: the time (current / total, as hh:mm:ss:ff) and Hide
+  const int f = std::max(1, fps);
+  auto tc = [&](int frames) {
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%02d:%02d:%02d:%02d", frames / f / 3600, frames / f / 60 % 60, frames / f % 60, frames % f);
+    return std::string(buf);
+  };
+  const std::string time = tc(std::max(0, m_frame - 1)) + " / " + tc(frameCount());
+  const int hideX = m_w - 8 - textW("Hide"), timeX = hideX - ui(6) - textW(time);
   int x = 8 + textW("Audio") + ui(6);
-  auto add = [&](const std::string& id, const std::string& text, const std::string& tip) {
+  bool full = false;
+  auto add = [&](const std::string& id, const std::string& text, bool on, const std::string& tip, int gap = 2) {
     HeaderItem it;
     it.id = id;
     it.x = x;
     it.y = y0 + 1;
-    it.w = textW(text);
+    it.w = text.empty() ? ui(18) : textW(text);
     it.h = ui(kAudioHeadH) - 2;
     it.text = text;
+    it.on = on;
     it.tip = tip;
+    if (full || it.x + it.w > timeX - ui(4)) {   // no room: the right click menu has them all
+      full = true;
+      return;
+    }
     list.push_back(it);
-    x += it.w + ui(2);
+    x += it.w + ui(gap);
   };
-  add("side:au.import", "Import Sound", "Import Sound\nWAV, OGG, MP3, FLAC or MIDI, at the current frame");
-  add("side:au.addTrack", "Add Track", "Add Track\na new row for sounds");
-  x = m_w - 8 - textW("Hide");
-  add("side:au.panel", "Hide", "Hide the Audio Tracks\nthe Audio button of the timeline shows them again");
+  add("side:au.import", "Import Sound", false, "Import Sound\nWAV, OGG, MP3, FLAC or MIDI, at the current frame");
+  add("side:au.addTrack", "Add Track", false, "Add Track\na new row for sounds", 8);
+  // the tools, as in video editors
+  add("side:au.toolSelect", "", m_audioTool == kAudSelect, "Select Tool\ndrag a clip to move it, drag an edge to trim it");
+  add("side:au.toolRazor", "", m_audioTool == kAudRazor, "Razor Tool\nclick a clip to cut it there");
+  add("side:au.toolSpacer", "", m_audioTool == kAudSpacer, "Spacer Tool\ndrag to move every clip after the point\n(Shift: only the clips of this track)");
+  add("side:au.toolRipple", "", m_audioTool == kAudRipple, "Ripple Tool\ntrim an edge and the next clips of the track follow");
+  add("side:au.toolSlip", "", m_audioTool == kAudSlip, "Slip Tool\ndrag a clip to slide its sound; its place and length stay");
+  add("side:au.snap", "", m_audioSnap, "Snap\nclip edges go to the edges of other clips and the current frame", 8);
+  // the selected clip
+  add("side:au.split", "Split", false, "Split Clip (K)\nat the current frame");
+  add("side:au.deleteClip", "Delete", false, "Delete Clip (X)");
+  add("side:au.duplicate", "Duplicate", false, "Duplicate Clip\na copy right after it");
+  add("side:au.fadeInT", "Fade In", clipSelected() && model().audio.clips[size_t(m_selClip - 1)].fadeIn > 0, "Fade In\non: the clip starts silent and grows (0.5 s)");
+  add("side:au.fadeOutT", "Fade Out", clipSelected() && model().audio.clips[size_t(m_selClip - 1)].fadeOut > 0, "Fade Out\non: the clip ends silent (0.5 s)", 8);
+  // the volume of the selected track
+  const Audio& a = model().audio;
+  const int t = m_selTrack >= 1 && m_selTrack <= int(a.tracks.size()) ? m_selTrack : a.tracks.empty() ? 0 : 1;
+  const std::string vol = t ? std::to_string(int(std::lround(a.tracks[size_t(t - 1)].volume * 100))) + "%" : "--";
+  add("side:au.volDown", "-", false, "Track Volume Down\n10% less for the selected track");
+  add("side:au.volReset", "Vol " + vol, false, "Track Volume\nof the selected track; click for 100%");
+  add("side:au.volUp", "+", false, "Track Volume Up\n10% more for the selected track");
+  HeaderItem tm;
+  tm.id = "tl:frame";   // a click types the frame, as the frame box of the timeline
+  tm.entry = true;
+  tm.x = timeX;
+  tm.y = y0 + 1;
+  tm.w = textW(time);
+  tm.h = ui(kAudioHeadH) - 2;
+  tm.text = time;
+  tm.tip = "Time\nthe current frame / the length of the animation (hours:minutes:seconds:frames)\nclick to type a frame";
+  list.push_back(tm);
+  tm.id = "side:au.panel";
+  tm.entry = false;
+  tm.x = hideX;
+  tm.w = textW("Hide");
+  tm.text = "Hide";
+  tm.tip = "Hide the Audio Tracks\nthe Audio button of the timeline shows them again";
+  list.push_back(tm);
   return list;
 }
 
@@ -639,8 +857,8 @@ void Editor::drawAudio(Canvas& cv) const
   cv.fillRect(0, y0, m_w, y1 - y0, bg);
   cv.text(10, y0 + 4, "AUDIO", text);
   for (const HeaderItem& b : audioItems()) {
-    cv.fillRect(b.x, b.y, b.w, b.h, btn);
-    cv.text(b.x + 4, b.y + 3, upper(b.text).c_str(), text);
+    cv.fillRect(b.x, b.y, b.w, b.h, b.on ? cur : btn);
+    cv.text(b.x + 4, b.y + (b.h - 7) / 2, upper(b.text).c_str(), text);
   }
   const Audio& a = model().audio;
   const double f = std::max(1, fps);

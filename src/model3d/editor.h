@@ -364,7 +364,7 @@ public:
   int timelineH() const;                         // 0 when hidden (with the Graph Editor when shown)
   // the Audio panel: the tracks of the audio timeline, above the timeline (editor_audio.cpp)
   bool audioShown = false;
-  static constexpr int kAudioHeadH = 16, kTrackH = 26, kAudioRows = 6;
+  static constexpr int kAudioHeadH = 22, kTrackH = 26, kAudioRows = 6;
   int audioH() const;                            // 0 when hidden
   std::function<const std::string*(const std::string& key)> soundBytes;   // the document's sound files
   std::function<void()> onImportSound;           // the host asks for a sound file, then calls importSound
@@ -378,7 +378,9 @@ public:
   void selectClip(int clip) { m_selClip = clip; }
   bool splitClip(int clip, int frame);
   void deleteClip(int clip);
+  void duplicateClip(int clip);
   std::vector<HeaderItem> audioItems() const;    // the buttons of the Audio panel
+  double frameX(double f) const;                 // the screen x of a (fractional) frame of the timeline
   // the Graph Editor: the curves of the active object / bone, above the timeline
   bool graphShown = false;
   std::array<bool, 9> graphChannels{{true, true, true, false, false, false, false, false, false}};
@@ -830,11 +832,17 @@ private:
   mutable std::map<std::string, std::shared_ptr<const Pcm>> m_pcm;   // decoded sounds
   int m_selClip = 0, m_selTrack = 0, m_selSound = 0;   // 1-based, 0 = none
   int m_audioScroll = 0;                             // the first track shown
+  enum AudioTool { kAudSelect, kAudRazor, kAudSpacer, kAudRipple, kAudSlip };
+  int m_audioTool = kAudSelect;                      // the tool of the Audio panel
+  bool m_audioSnap = true;                           // clip edges snap to other clips and the current frame
   struct ClipDrag {
     bool on = false, moved = false;
-    int kind = 0;                                    // 1 move, 2 the start, 3 the end
+    int kind = 0;                                    // 1 move, 2 the start, 3 the end, 4 spacer, 5 slip
     double x0 = 0, y0 = 0;
+    int frame0 = 0, track = -1;                      // spacer: the frame clicked, the only track (-1 = all)
+    bool ripple = false;                             // a trim moves the next clips of the track
     AudioClip orig;
+    std::vector<AudioClip> all;                      // every clip before the drag
   } m_aud;
   void ensureRender();
   void updateSelectionForObjects();
@@ -1166,8 +1174,8 @@ private:
   std::vector<MenuEntry> audioMenu(const std::string& menu) const;
   void audioGeom(int& y0, int& y1, int& rows, int& first) const;
   bool overAudio(double x, double y) const;
-  double frameX(double f) const;
   int clipAt(double x, double y, int& edge) const;
+  double snapFrame(double fr, int skipClip) const;
   bool audioDown(const MouseEvent& ev);
   void audioDragTo(const MouseEvent& ev);
   void audioDragEnd(bool cancel);

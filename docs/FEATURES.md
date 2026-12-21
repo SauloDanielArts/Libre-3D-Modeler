@@ -504,6 +504,18 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
   the current frame, **X** or **Delete** deletes it, **Esc** cancels a drag. The **M** and **S**
   buttons of a row mute it or play it alone. Right click opens a menu; the mouse wheel scrolls the
   tracks when there are more than 6. Every change can be undone.
+- **Bar of the Audio panel**, as in video editors:
+  - **Tools**: **Select** (move and trim, as above), **Razor** (a click cuts the clip there),
+    **Spacer** (drag to move every clip after the point, to open or close a gap; Shift: only the
+    clips of that track), **Ripple** (trimming an edge moves the next clips of the track with it) and
+    **Slip** (dragging a clip slides its sound; its place and length stay).
+  - **Snap** (magnet): the clip edges go to the edges of other clips and to the current frame.
+  - **Split**, **Delete**, **Duplicate** (a copy right after the clip), **Fade In** and **Fade Out**
+    (on: half a second; off: none) for the selected clip.
+  - **− / Vol / +**: the volume of the selected track, in steps of 10% (click Vol for 100%).
+  - The **time** (hours:minutes:seconds:frames) of the current frame and of the animation; click it
+    to type a frame.
+  - A narrow window shows fewer buttons; the right click menu has them all.
 - **Playback**: Play plays the sound with the animation, and the frame follows the sound. Going to a
   frame by hand (click, arrow keys) plays a short piece of the sound there (scrub).
 - **Videos with sound**: Render Animation puts the mix in the video (AVI: PCM; MP4: AAC). On Linux

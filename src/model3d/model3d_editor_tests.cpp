@@ -602,11 +602,19 @@ TEST(Model3dEditor, PlacesTheCursorWithShiftRightClick)
 
 TEST(Model3dEditor, HeaderButtonsAndMenus)
 {
-  // a narrow view has no room for the buttons at the right
+  // a narrow view puts the buttons on more rows, all inside the view
   {
     Fixture narrow(320, 240);
-    for (const HeaderItem& it : narrow.ed.headerItems(nullptr))
-      EXPECT_NE("shading", it.id);
+    bool shading = false;
+    for (const HeaderItem& it : narrow.ed.headerItems(nullptr)) {
+      EXPECT_LE(it.x + it.w, 320) << it.id;
+      if (it.id == "shading") {
+        shading = true;
+        EXPECT_GT(it.y, narrow.ed.headerItems(nullptr).front().y);
+      }
+    }
+    EXPECT_TRUE(shading);
+    EXPECT_GT(narrow.ed.headerH(), Editor::kHeaderH);
   }
   // a medium view keeps every button with shorter texts
   {

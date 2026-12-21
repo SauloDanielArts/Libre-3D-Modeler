@@ -989,8 +989,14 @@ namespace she {
         case SDL_MOUSEMOTION:
           if (!display_has_mouse) {
             display_has_mouse = true;
+            // The enter comes after this move: it needs the same position, else the
+            // interface puts the mouse at 0,0 and the next click on a button does nothing.
             Event ev;
             ev.setType(Event::MouseEnter);
+            ev.setPosition({
+                sdlEvent.motion.x / unique_display->scale(),
+                sdlEvent.motion.y / unique_display->scale()
+              });
             m_events.push(ev);
           }
 

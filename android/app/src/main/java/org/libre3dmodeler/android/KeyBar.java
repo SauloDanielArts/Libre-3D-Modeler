@@ -18,23 +18,28 @@ import android.widget.TextView;
 
 import org.libsdl.app.SDLActivity;
 
-// A small bar of keys at the right edge of the screen, for a tablet without a
-// keyboard: Shift, Ctrl and Alt stay held until tapped again; the others are
-// one key press each. The arrow at the top folds the bar. The SDL view gets a
-// right margin of the bar width, so the bar does not cover the app.
+// A small bar of keys for a device without a keyboard: Shift, Ctrl and Alt stay
+// held until tapped again; the others are one key press each. The arrow folds
+// the bar. The bar is at the right edge when the screen is wide, and at the
+// bottom edge when it is tall (a phone held upright). The SDL view gets a
+// margin of the bar size, so the bar does not cover the app.
 final class KeyBar {
     private static final int BG = 0xCC23203A;
     private static final int ON = 0xFF6EDCEB;
 
     private final Activity mActivity;
+    private final ViewGroup mParent;
     private final LinearLayout mBar;
     private final LinearLayout mKeys;
+    private final TextView mFold;
+    private View mSdlView;
     private boolean mOpen = true;
+    private boolean mBottom = false;
 
     private KeyBar(Activity activity, ViewGroup parent) {
         mActivity = activity;
+        mParent = parent;
         mBar = new LinearLayout(activity);
-        mBar.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(BG);
         bg.setCornerRadius(dp(8));
@@ -42,14 +47,13 @@ final class KeyBar {
         mBar.setPadding(dp(3), dp(3), dp(3), dp(3));
 
         mKeys = new LinearLayout(activity);
-        mKeys.setOrientation(LinearLayout.VERTICAL);
-        final TextView fold = key("›");
-        fold.setOnClickListener(v -> {
+        mFold = key("›");
+        mFold.setOnClickListener(v -> {
             mOpen = !mOpen;
             mKeys.setVisibility(mOpen ? View.VISIBLE : View.GONE);
-            fold.setText(mOpen ? "›" : "‹");
+            updateFold();
         });
-        mBar.addView(fold);
+        mBar.addView(mFold);
         mBar.addView(mKeys);
         latch("Shift", KeyEvent.KEYCODE_SHIFT_LEFT);
         latch("Ctrl", KeyEvent.KEYCODE_CTRL_LEFT);
@@ -63,37 +67,87 @@ final class KeyBar {
         kb.setOnClickListener(v -> SDLActivity.showTextInput(0, 0, 1, 1));
         mKeys.addView(kb);
 
-        if (parent instanceof RelativeLayout) {
-            RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
-            lp.addRule(RelativeLayout.CENTER_VERTICAL);
-            lp.rightMargin = dp(4);
-            parent.addView(mBar, lp);
-        } else {
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-            lp.rightMargin = dp(4);
-            parent.addView(mBar, lp);
-        }
-
+        View sdlView = parent.getChildCount() > 0 ? parent.getChildAt(0) : null;
+        if (sdlView != null && sdlView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)
+            mSdlView = sdlView;
         parent.setBackgroundColor(Color.BLACK);
-        final View sdlView = parent.getChildCount() > 1 ? parent.getChildAt(0) : null;
-        if (sdlView != null && sdlView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-            mBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-                ViewGroup.MarginLayoutParams slp = (ViewGroup.MarginLayoutParams) sdlView.getLayoutParams();
-                int margin = (r - l) + dp(8);
-                if (slp.rightMargin != margin) {
-                    slp.rightMargin = margin;
-                    sdlView.post(() -> sdlView.setLayoutParams(slp));
-                }
-            });
-        }
+        parent.addView(mBar);
+        place(isTall(parent.getWidth(), parent.getHeight(), activity));
+
+        // the SDL view leaves room for the bar
+        mBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateMargin());
+        // after a rotation the bar moves to the other edge
+        parent.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            boolean bottom = isTall(r - l, b - t, mActivity);
+            if (bottom != mBottom)
+                v.post(() -> place(bottom));
+        });
     }
 
     static void attach(Activity activity, ViewGroup parent) {
         new KeyBar(activity, parent);
+    }
+
+    private static boolean isTall(int w, int h, Activity activity) {
+        if (w <= 0 || h <= 0) {
+            w = activity.getResources().getDisplayMetrics().widthPixels;
+            h = activity.getResources().getDisplayMetrics().heightPixels;
+        }
+        return h > w;
+    }
+
+    // puts the bar at the bottom edge (bottom) or at the right edge
+    private void place(boolean bottom) {
+        mBottom = bottom;
+        int dir = bottom ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL;
+        mBar.setOrientation(dir);
+        mKeys.setOrientation(dir);
+        // upright phones are narrow: smaller keys, so that all fit in one row
+        for (int i = 0; i < mBar.getChildCount() + mKeys.getChildCount(); i++) {
+            View k = i < mBar.getChildCount() ? mBar.getChildAt(i) : mKeys.getChildAt(i - mBar.getChildCount());
+            if (k instanceof TextView)
+                ((TextView) k).setMinWidth(dp(bottom ? 34 : 44));
+        }
+        updateFold();
+
+        ViewGroup.MarginLayoutParams lp;
+        if (mParent instanceof RelativeLayout) {
+            RelativeLayout.LayoutParams rlp = new RelativeLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rlp.addRule(bottom ? RelativeLayout.ALIGN_PARENT_BOTTOM : RelativeLayout.ALIGN_PARENT_RIGHT);
+            rlp.addRule(bottom ? RelativeLayout.CENTER_HORIZONTAL : RelativeLayout.CENTER_VERTICAL);
+            lp = rlp;
+        } else {
+            lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                bottom ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL : Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        }
+        if (bottom)
+            lp.bottomMargin = dp(4);
+        else
+            lp.rightMargin = dp(4);
+        mBar.setLayoutParams(lp);
+        updateMargin();
+    }
+
+    private void updateFold() {
+        if (mBottom)
+            mFold.setText(mOpen ? "▾" : "▴");
+        else
+            mFold.setText(mOpen ? "›" : "‹");
+    }
+
+    private void updateMargin() {
+        if (mSdlView == null || mBar.getWidth() == 0)
+            return;
+        ViewGroup.MarginLayoutParams slp = (ViewGroup.MarginLayoutParams) mSdlView.getLayoutParams();
+        int right = mBottom ? 0 : mBar.getWidth() + dp(8);
+        int bottom = mBottom ? mBar.getHeight() + dp(8) : 0;
+        if (slp.rightMargin != right || slp.bottomMargin != bottom) {
+            slp.rightMargin = right;
+            slp.bottomMargin = bottom;
+            mSdlView.post(() -> mSdlView.setLayoutParams(slp));
+        }
     }
 
     private int dp(float v) {

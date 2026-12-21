@@ -46,6 +46,11 @@
 #include "ui/intern.h"
 #include "ui/ui.h"
 
+#ifdef ANDROID
+#include "she/android/android_system.h"
+#include <cmath>
+#endif
+
 #include <algorithm>
 #include <list>
 #include <vector>
@@ -198,10 +203,26 @@ int init_module_gui()
   gui_theme = new SkinTheme();
   {
       auto uiScale = Preferences::instance().experimental.uiScale();
+#ifdef ANDROID
+      // Versions before 1.3.1 chose the scale from the height: guess it again once.
+      if (get_config_int("Android", "ScaleRevision", 0) < 1) {
+          set_config_int("Android", "ScaleRevision", 1);
+          uiScale = 0;
+      }
+#endif
       if (uiScale < 1) {
           if (gui_mode) {
 	      #ifdef EMSCRIPTEN
 	      uiScale = 2;
+	      #elif defined(ANDROID)
+	      // From the screen density, the same in both orientations. Keep the
+	      // short side at 360 px or more, so that the panels fit when upright.
+	      gfx::Size screen = she::instance()->desktopSize();
+	      int shortSide = std::min(screen.w, screen.h);
+	      if (shortSide <= 0)
+		  shortSide = std::min(ui::display_w(), ui::display_h());
+	      uiScale = int(std::lround(she::android::density()));
+	      uiScale = MID(1, std::min(uiScale, shortSide / 360), 4);
 	      #else
 	      // Guess a sensible UI scale on the first run from the primary
 	      // display's resolution, keeping the post-scale (logical) screen

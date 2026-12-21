@@ -1901,7 +1901,8 @@ void Editor::togglePlay()
 void Editor::timelineGeom(int& x0, int& x1, int& y0, int& first, int& shown, double& fw) const
 {
   x0 = 8;
-  x1 = std::max(x0 + 40, m_w - 8);
+  // with the Audio panel, a column at the right keeps the Mute / Solo buttons off the frames
+  x1 = std::max(x0 + 40, m_w - 8 - (audioShown ? 2 * ui(14) + 4 : 0));
   y0 = m_h - kFootH - ui(kTimelineH);
   const int n = frameCount();
   // the frames keep their width and start at the left; the rest scrolls (wheel)

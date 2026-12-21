@@ -613,9 +613,9 @@ bool Editor::audioDown(const MouseEvent& ev)
     m_dirty = true;
     return true;
   }
-  // the Mute and Solo buttons at the right end of the row
+  // the Mute and Solo buttons at the right end of the row, after the frames
   if (row >= 0 && row < int(a.tracks.size())) {
-    const int bx = m_w - 8 - 2 * ui(14);
+    const int bx = m_w - 6 - 2 * ui(14);
     if (ev.x >= bx) {
       m_selTrack = row + 1;
       return audioAction(ev.x < bx + ui(14) ? "mute" : "solo");
@@ -920,13 +920,7 @@ void Editor::drawAudio(Canvas& cv) const
       if (s) cv.text(ix0 + 3, ry + 3, upper(s->name).c_str(), text);
       cv.strokeRect(ix0, ry + 1, ix1 - ix0, th - 3, sel ? rgba(255, 140, 40) : rgba(20, 60, 50));
     }
-    // the track's name and its Mute / Solo buttons
     cv.text(x0 + 3, ry + th - 10, upper(t.name).c_str(), dim);
-    const int bx = m_w - 8 - 2 * ui(14);
-    cv.fillRect(bx, ry + 3, ui(14) - 2, th - 7, t.mute ? rgba(200, 80, 60) : btn);
-    cv.text(bx + 4, ry + th / 2 - 3, "M", text);
-    cv.fillRect(bx + ui(14), ry + 3, ui(14) - 2, th - 7, t.solo ? rgba(210, 170, 50) : btn);
-    cv.text(bx + ui(14) + 4, ry + th / 2 - 3, "S", text);
   }
   // the current frame, and a red line where the sound is (while it plays, between frames too)
   const double cx = frameX(m_frame);
@@ -934,6 +928,16 @@ void Editor::drawAudio(Canvas& cv) const
   const double px = frameX(playing && playPos >= 1 ? playPos : m_frame);
   cv.fillRect(int(px) - 1, ty, 2, y1 - ty, rgba(230, 50, 50));
   cv.clip(0, 0, m_w, m_h);
+  // the Mute / Solo buttons of each track, in their column after the frames
+  for (int r = 0; r < rows && first + r < int(a.tracks.size()); ++r) {
+    const int ry = ty + r * th;
+    const AudioTrack& t = a.tracks[size_t(first + r)];
+    const int bx = m_w - 6 - 2 * ui(14);
+    cv.fillRect(bx, ry + 3, ui(14) - 2, th - 7, t.mute ? rgba(200, 80, 60) : btn);
+    cv.text(bx + 4, ry + th / 2 - 3, "M", text);
+    cv.fillRect(bx + ui(14), ry + 3, ui(14) - 2, th - 7, t.solo ? rgba(210, 170, 50) : btn);
+    cv.text(bx + ui(14) + 4, ry + th / 2 - 3, "S", text);
+  }
   // more tracks than rows: a scroll bar at the right
   const int n = int(a.tracks.size());
   if (n > rows) {

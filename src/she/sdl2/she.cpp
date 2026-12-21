@@ -897,6 +897,8 @@ namespace she {
       while (SDL_PollEvent(&sdlEvent)) {
         switch (sdlEvent.type) {
         case SDL_APP_DIDENTERFOREGROUND:
+        case SDL_RENDER_TARGETS_RESET:
+        case SDL_RENDER_DEVICE_RESET:
           SDL2Surface::textureGen++;
           forceFlip();
           continue;
@@ -924,9 +926,6 @@ namespace she {
           case SDL_WINDOWEVENT_EXPOSED:
             forceFlip();
             continue;
-          case SDL_WINDOWEVENT_SIZE_CHANGED:
-            continue;
-
           case SDL_WINDOWEVENT_MAXIMIZED:
             sdl::isMaximized = true;
             sdl::isMinimized = false;
@@ -945,11 +944,16 @@ namespace she {
             std::cout << "Restored" << std::endl;
             continue;
 
+          // A rotation on Android can send only SIZE_CHANGED: take both, once per size.
+          case SDL_WINDOWEVENT_SIZE_CHANGED:
           case SDL_WINDOWEVENT_RESIZED: {
 	    #ifdef __EMSCRIPTEN__
 	    continue;
 	    #else
             auto display = sdl::windowIdToDisplay[sdlEvent.window.windowID];
+            if (!display || (display->width() == sdlEvent.window.data1 &&
+                             display->height() == sdlEvent.window.data2))
+              continue;
             display->setWidth(sdlEvent.window.data1);
             display->setHeight(sdlEvent.window.data2);
             display->recreateSurface();

@@ -537,7 +537,8 @@ namespace she {
                                     SDL_TEXTUREACCESS_STREAMING,
                                     width(),
                                     height());
-      SDL_UpdateTexture(m_texture, nullptr, pixels, m_bmp->pitch);
+      // a new texture takes all the surface, from its first pixel
+      SDL_UpdateTexture(m_texture, nullptr, m_bmp->pixels, m_bmp->pitch);
     } else {
       SDL_UpdateTexture(m_texture, rect, pixels, m_bmp->pitch);
     }

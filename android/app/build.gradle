@@ -20,13 +20,13 @@ def sdlJava = file('../.cache/src/SDL2-2.32.10/android-project/app/src/main/java
 
 android {
     namespace 'org.libre3dmodeler.android'
-    compileSdk 35
+    compileSdk 37
     buildToolsVersion '36.0.0'
 
     defaultConfig {
         applicationId 'org.libre3dmodeler.android'
         minSdk 26
-        targetSdk 35
+        targetSdk 37
         versionCode l3dVersionCode
         versionName l3dVersion
         ndk {

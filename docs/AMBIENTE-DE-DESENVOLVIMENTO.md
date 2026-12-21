@@ -355,15 +355,15 @@ O APK para tablets sai do mesmo código. Os detalhes (etapas, assinatura, organi
 
 | Item | Uso |
 |---|---|
-| **Android SDK** (plataforma 35, build-tools 36) | monta o APK |
+| **Android SDK** (plataforma 37, build-tools 36) | monta o APK |
 | **Android NDK r27** | compila o C++ para arm64-v8a e x86_64 |
-| **JDK 17** | roda o Gradle (o wrapper `android/gradlew` baixa o Gradle 8.11) |
+| **JDK 17** | roda o Gradle (o wrapper `android/gradlew` baixa o Gradle 9.9) |
 | **CMake 4.1+** e **Ninja** | os mesmos do desktop |
 | **MSYS2 UCRT64** (Windows) ou **g++** (Linux) | compila o `gen` para o computador |
 | **bash** | os scripts (`Git Bash` no Windows) |
 
 O jeito mais simples é instalar o [Android Studio](https://developer.android.com/studio) e, no SDK
-Manager, marcar *Android SDK Platform 35*, *Build-Tools 36*, *NDK (Side by side) 27* e
+Manager, marcar *Android SDK Platform 37.0*, *Build-Tools 36*, *NDK (Side by side) 27* e
 *Command-line Tools*. O `android/scripts/env.sh` acha o SDK em `%LOCALAPPDATA%\Android\Sdk` (ou
 `~/Android/Sdk`) e o JDK do Android Studio; uma instalação do Unity com o módulo Android também
 serve. Para outros lugares, defina `ANDROID_HOME`, `ANDROID_NDK_HOME`, `JAVA_HOME`, `CMAKE` e

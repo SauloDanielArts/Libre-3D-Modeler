@@ -24,7 +24,7 @@ Limites conhecidos:
 
 ### Compilar
 
-Ferramentas: Android SDK (plataforma 35, build-tools 36), NDK r27, JDK 17, CMake 4.1 ou mais novo, Ninja, Git Bash ou bash, e um compilador C++ do computador (MSYS2 UCRT64 no Windows, g++ no Linux) para a ferramenta `gen`.
+Ferramentas: Android SDK (plataforma 37, build-tools 36), NDK r27, JDK 17, CMake 4.1 ou mais novo, Ninja, Git Bash ou bash, e um compilador C++ do computador (MSYS2 UCRT64 no Windows, g++ no Linux) para a ferramenta `gen`.
 
 ```
 cd android
@@ -79,7 +79,7 @@ Known limits:
 
 ### Building
 
-Tools: Android SDK (platform 35, build-tools 36), NDK r27, JDK 17, CMake 4.1 or newer, Ninja, Git Bash or bash, and a C++ compiler for the computer (MSYS2 UCRT64 on Windows, g++ on Linux) for the `gen` tool.
+Tools: Android SDK (platform 37, build-tools 36), NDK r27, JDK 17, CMake 4.1 or newer, Ninja, Git Bash or bash, and a C++ compiler for the computer (MSYS2 UCRT64 on Windows, g++ on Linux) for the `gen` tool.
 
 ```
 cd android

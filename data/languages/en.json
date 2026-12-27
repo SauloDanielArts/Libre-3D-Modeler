@@ -1926,5 +1926,12 @@
  "Frames to Sprite": "Frames to Sprite",
  "Renders every frame from the active camera into a new sprite, one frame each.": "Renders every frame from the active camera into a new sprite, one frame each.",
  "Import Script...": "Import Script...",
- "Import Script": "Import Script"
+ "Import Script": "Import Script",
+ "Stylus": "Stylus",
+ "Side button:": "Side button:",
+ "Eraser end:": "Eraser end:",
+ "Hold the side button and touch the canvas with the tip.": "Hold the side button and touch the canvas with the tip.",
+ "Same as the right click": "Same as the right click",
+ "Pick background color": "Pick background color",
+ "Same as the tip": "Same as the tip"
 }

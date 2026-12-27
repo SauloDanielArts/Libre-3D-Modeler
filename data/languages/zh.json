@@ -1918,5 +1918,12 @@
  "Frames to Sprite": "帧到精灵",
  "Renders every frame from the active camera into a new sprite, one frame each.": "从活动相机将每一帧渲染到新精灵,每帧一个。",
  "Import Script...": "导入脚本...",
- "Import Script": "导入脚本"
+ "Import Script": "导入脚本",
+ "Stylus": "手写笔",
+ "Side button:": "侧键:",
+ "Eraser end:": "橡皮擦端:",
+ "Hold the side button and touch the canvas with the tip.": "按住侧键并用笔尖触碰画布。",
+ "Same as the right click": "与右键相同",
+ "Pick background color": "拾取背景色",
+ "Same as the tip": "与笔尖相同"
 }

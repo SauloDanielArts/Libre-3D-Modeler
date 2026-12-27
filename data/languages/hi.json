@@ -1918,5 +1918,12 @@
  "Frames to Sprite": "फ़्रेम स्प्राइट में",
  "Renders every frame from the active camera into a new sprite, one frame each.": "सक्रिय कैमरे से हर फ़्रेम को नए स्प्राइट में रेंडर करता है, हर एक का एक फ़्रेम।",
  "Import Script...": "स्क्रिप्ट आयात करें...",
- "Import Script": "स्क्रिप्ट आयात करें"
+ "Import Script": "स्क्रिप्ट आयात करें",
+ "Stylus": "स्टाइलस",
+ "Side button:": "साइड बटन:",
+ "Eraser end:": "इरेज़र सिरा:",
+ "Hold the side button and touch the canvas with the tip.": "साइड बटन दबाकर रखें और नोक से कैनवास को छुएं।",
+ "Same as the right click": "राइट क्लिक जैसा",
+ "Pick background color": "पृष्ठभूमि रंग चुनें",
+ "Same as the tip": "नोक जैसा"
 }

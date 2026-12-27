@@ -8,6 +8,7 @@
         <listbox id="section_listbox">
           <listitem text="General" value="section_general" />
           <listitem text="Editor" value="section_editor" />
+          <listitem text="Stylus" value="section_stylus" />
           <listitem text="Timeline" value="section_timeline" />
           <listitem text="Cursors" value="section_cursors" />
           <listitem text="Grid &amp;&amp; Background" value="section_grid" />
@@ -92,6 +93,18 @@
           <separator text="Selection" horizontal="true" />
           <check text="Adjust opaque/transparent mode automatically" id="auto_opaque" tooltip="Depending on the layer (background/transparent),&#10;the pasted selection will be adjusted&#10;automatically (opaque/transparent)" />
           <check text="Keep selection after &quot;Edit &gt; Clear&quot; command" id="keep_selection_after_clear" tooltip="Check this if you want to keep the selection&#10;after deleting it." />
+        </vbox>
+
+        <!-- Stylus -->
+        <vbox id="section_stylus">
+          <separator text="Stylus" horizontal="true" />
+          <grid columns="2">
+            <label text="Side button:" />
+            <combobox id="pen_side_button" expansive="true" />
+            <label text="Eraser end:" />
+            <combobox id="pen_eraser_end" expansive="true" />
+          </grid>
+          <label text="Hold the side button and touch the canvas with the tip." />
         </vbox>
 
         <!-- Timeline -->

@@ -1918,5 +1918,12 @@
  "Frames to Sprite": "프레임을 스프라이트로",
  "Renders every frame from the active camera into a new sprite, one frame each.": "활성 카메라에서 모든 프레임을 새 스프라이트로 렌더합니다(프레임마다 하나씩).",
  "Import Script...": "스크립트 가져오기...",
- "Import Script": "스크립트 가져오기"
+ "Import Script": "스크립트 가져오기",
+ "Stylus": "스타일러스",
+ "Side button:": "사이드 버튼:",
+ "Eraser end:": "지우개 끝:",
+ "Hold the side button and touch the canvas with the tip.": "사이드 버튼을 누른 채 펜 끝으로 캔버스를 터치하세요.",
+ "Same as the right click": "오른쪽 클릭과 같음",
+ "Pick background color": "배경색 선택",
+ "Same as the tip": "펜 끝과 같음"
 }

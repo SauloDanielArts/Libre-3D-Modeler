@@ -11,6 +11,18 @@
       <value id="ERASE" value="2" />
       <value id="SCROLL" value="3" />
     </enum>
+    <enum id="PenButtonMode">
+      <value id="RIGHT_CLICK" value="0" />
+      <value id="PAINT_BGCOLOR" value="1" />
+      <value id="PICK_FGCOLOR" value="2" />
+      <value id="PICK_BGCOLOR" value="3" />
+      <value id="ERASE" value="4" />
+      <value id="SCROLL" value="5" />
+    </enum>
+    <enum id="PenEraserMode">
+      <value id="ERASE" value="0" />
+      <value id="AS_TIP" value="1" />
+    </enum>
     <enum id="OnionskinType">
       <value id="MERGE" value="0" />
       <value id="RED_BLUE_TINT" value="1" />
@@ -119,6 +131,10 @@
       <option id="cursor_color" type="app::Color" default="app::Color::fromMask()" migrate="Tools.CursorColor" />
       <option id="brush_preview" type="BrushPreview" default="BrushPreview::FULL" />
       <option id="play_once" type="bool" default="false" />
+    </section>
+    <section id="stylus" text="Stylus">
+      <option id="side_button" type="PenButtonMode" default="PenButtonMode::RIGHT_CLICK" />
+      <option id="eraser_end" type="PenEraserMode" default="PenEraserMode::ERASE" />
     </section>
     <section id="preview" text="Preview">
       <option id="play_once" type="bool" default="false" />

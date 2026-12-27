@@ -1918,5 +1918,12 @@
  "Frames to Sprite": "Klatki do sprite'a",
  "Renders every frame from the active camera into a new sprite, one frame each.": "Renderuje każdą klatkę z aktywnej kamery do nowego sprite'a, klatka po klatce.",
  "Import Script...": "&Importuj skrypt...",
- "Import Script": "Importuj skrypt"
+ "Import Script": "Importuj skrypt",
+ "Stylus": "Rysik",
+ "Side button:": "Przycisk boczny:",
+ "Eraser end:": "Końcówka gumki:",
+ "Hold the side button and touch the canvas with the tip.": "Przytrzymaj przycisk boczny i dotknij płótna końcówką.",
+ "Same as the right click": "Jak prawy przycisk",
+ "Pick background color": "Pobierz kolor tła",
+ "Same as the tip": "Jak końcówka"
 }

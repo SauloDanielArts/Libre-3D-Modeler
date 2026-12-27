@@ -197,6 +197,18 @@ public:
     rightClickBehavior()->addItem("Scroll");
     rightClickBehavior()->setSelectedItemIndex((int)m_pref.editor.rightClickMode());
 
+    // Stylus: the items follow PenButtonMode and PenEraserMode
+    penSideButton()->addItem("Same as the right click");
+    penSideButton()->addItem("Paint with background color");
+    penSideButton()->addItem("Pick foreground color");
+    penSideButton()->addItem("Pick background color");
+    penSideButton()->addItem("Erase");
+    penSideButton()->addItem("Scroll");
+    penSideButton()->setSelectedItemIndex((int)m_pref.stylus.sideButton());
+    penEraserEnd()->addItem("Erase");
+    penEraserEnd()->addItem("Same as the tip");
+    penEraserEnd()->setSelectedItemIndex((int)m_pref.stylus.eraserEnd());
+
     // Zoom with Scroll Wheel
     wheelZoom()->setSelected(m_pref.editor.zoomWithWheel());
 
@@ -304,6 +316,8 @@ public:
     m_pref.editor.zoomWithSlide(slideZoom()->isSelected());
 #endif
     m_pref.editor.rightClickMode(static_cast<app::gen::RightClickMode>(rightClickBehavior()->getSelectedItemIndex()));
+    m_pref.stylus.sideButton(static_cast<app::gen::PenButtonMode>(penSideButton()->getSelectedItemIndex()));
+    m_pref.stylus.eraserEnd(static_cast<app::gen::PenEraserMode>(penEraserEnd()->getSelectedItemIndex()));
     m_pref.editor.cursorColor(m_cursorColor->getColor());
     m_pref.editor.brushPreview(static_cast<app::gen::BrushPreview>(brushPreview()->getSelectedItemIndex()));
     m_pref.selection.autoOpaque(autoOpaque()->isSelected());

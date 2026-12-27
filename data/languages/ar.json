@@ -1918,5 +1918,12 @@
  "Frames to Sprite": "الإطارات إلى رسمة",
  "Renders every frame from the active camera into a new sprite, one frame each.": "يعرض كل إطار من الكاميرا النشطة في رسمة جديدة، إطارًا لكل واحد.",
  "Import Script...": "استيراد سكربت...",
- "Import Script": "استيراد سكربت"
+ "Import Script": "استيراد سكربت",
+ "Stylus": "القلم",
+ "Side button:": "الزر الجانبي:",
+ "Eraser end:": "طرف الممحاة:",
+ "Hold the side button and touch the canvas with the tip.": "اضغط مع الاستمرار على الزر الجانبي والمس اللوحة بالطرف.",
+ "Same as the right click": "مثل النقر الأيمن",
+ "Pick background color": "التقاط لون الخلفية",
+ "Same as the tip": "مثل الطرف"
 }

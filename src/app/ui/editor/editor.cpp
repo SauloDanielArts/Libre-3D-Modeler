@@ -1098,7 +1098,7 @@ void Editor::updateToolByTipProximity(ui::PointerType pointerType)
 {
   auto activeToolManager = App::instance()->activeToolManager();
 
-  if (pointerType == ui::PointerType::Eraser) {
+  if (pointerType == ui::PointerType::Eraser && Preferences::instance().stylus.eraserEnd() == app::gen::PenEraserMode::ERASE) {
     activeToolManager->eraserTipProximity();
   }
   else {

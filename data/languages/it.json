@@ -1918,5 +1918,12 @@
  "Frames to Sprite": "Fotogrammi in sprite",
  "Renders every frame from the active camera into a new sprite, one frame each.": "Renderizza ogni fotogramma dalla camera attiva in un nuovo sprite, un fotogramma ciascuno.",
  "Import Script...": "&Importa script...",
- "Import Script": "Importa script"
+ "Import Script": "Importa script",
+ "Stylus": "Penna",
+ "Side button:": "Tasto laterale:",
+ "Eraser end:": "Estremità gomma:",
+ "Hold the side button and touch the canvas with the tip.": "Tieni premuto il tasto laterale e tocca la tela con la punta.",
+ "Same as the right click": "Come il clic destro",
+ "Pick background color": "Preleva colore di sfondo",
+ "Same as the tip": "Come la punta"
 }

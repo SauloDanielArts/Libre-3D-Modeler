@@ -110,6 +110,8 @@ namespace she {
       {
 	  auto error = EasyTab_Load(wmInfo.info.win.window);
 	  tabletSupport = error == EASYTAB_OK;
+	  // Wintab packets and the Windows Ink pen messages (pressure, side button, eraser)
+	  SDL_EventState(SDL_SYSWMEVENT, SDL_ENABLE);
 	  if (!tabletSupport) {
 	      std::cout << "EasyTab error: " << error << std::endl;
 	  }

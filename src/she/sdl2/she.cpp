@@ -74,6 +74,57 @@ extern "C" {
 extern bool cfginit();
 #endif
 
+#if !defined(ANDROID) && !defined(__EMSCRIPTEN__)
+// The stylus on the desktop: Windows Ink (WM_POINTER), Wintab and X11 (EasyTab).
+// A press with a side button held becomes a right click with the Pen pointer type,
+// so the program can give the side button its own action.
+namespace {
+  std::chrono::steady_clock::time_point penSeenAt;
+  bool penInRange = false;
+  bool penSide = false;      // a side button is held
+  bool penEraser = false;    // the eraser end is used
+  bool wintabSeen = false;   // Wintab gives the pressure: Windows Ink does not
+  uint8_t penDownButton = 0; // the SDL button of a press changed to a right click
+
+  void penSeen() {
+    penSeenAt = std::chrono::steady_clock::now();
+    penInRange = true;
+  }
+
+  // A stylus was reported just now: the mouse events come from it
+  bool penNear() {
+    using namespace std::chrono_literals;
+    return penInRange && std::chrono::steady_clock::now() - penSeenAt < 250ms;
+  }
+
+#if defined(_WIN32)
+  // Windows Ink sends these before the mouse messages that it makes for the pen
+  void handlePointerMessage(UINT msg, WPARAM wParam) {
+    if (msg != WM_POINTERUPDATE && msg != WM_POINTERDOWN && msg != WM_POINTERUP && msg != WM_POINTERENTER && msg != WM_POINTERLEAVE)
+      return;
+    const UINT32 id = GET_POINTERID_WPARAM(wParam);
+    POINTER_INPUT_TYPE type;
+    if (!GetPointerType(id, &type) || type != PT_PEN)
+      return;
+    if (msg == WM_POINTERLEAVE) {
+      penInRange = penSide = penEraser = false;
+      if (!wintabSeen)
+        penPressure = 0;
+      return;
+    }
+    POINTER_PEN_INFO info;
+    if (!GetPointerPenInfo(id, &info))
+      return;
+    penSeen();
+    penSide = (info.penFlags & PEN_FLAG_BARREL) != 0;
+    penEraser = (info.penFlags & (PEN_FLAG_ERASER | PEN_FLAG_INVERTED)) != 0;
+    if (!wintabSeen && (info.penMask & PEN_MASK_PRESSURE))
+      penPressure = std::max(info.pressure / 1024.0f, 0.0001f);
+  }
+#endif
+}
+#endif
+
 static she::System* g_instance = nullptr;
 static std::unordered_map<int, she::Event::MouseButton> mouseButtonMapping = {
   {SDL_BUTTON_LEFT, she::Event::LeftButton},
@@ -910,12 +961,18 @@ namespace she {
 	    auto& win = sdlEvent.syswm.msg->msg.win;
 	    if (EasyTab_HandleEvent(win.hwnd, win.msg, win.lParam, win.wParam) == EASYTAB_OK) {
 		penPressure = std::max<>(EasyTab->Pressure, 0.0001f);
+		wintabSeen = true;
+		penSeen();
+		penSide = (EasyTab->Buttons & (EasyTab_Buttons_Pen_Lower | EasyTab_Buttons_Pen_Upper)) != 0;
 	    }
+	    else
+		handlePointerMessage(win.msg, win.wParam);
 	  }
 #endif
 #if defined(__linux__)
 	    if (EasyTab_HandleEvent(&sdlEvent.syswm.msg->msg.x11.event) == EASYTAB_OK) {
 		penPressure = std::max(EasyTab->Pressure, 0.0001f);
+		penSeen();
 	    }
 #endif
 #endif
@@ -1019,6 +1076,10 @@ namespace she {
 	  }
 
 
+#if !defined(ANDROID) && !defined(__EMSCRIPTEN__)
+          if (penNear())
+            pointerType = penEraser ? PointerType::Eraser : PointerType::Pen;
+#endif
 	  event.setPressure(penPressure);
 	  event.setPointerType(pointerType);
           return;
@@ -1058,8 +1119,24 @@ namespace she {
           event.setButton(mouseButtonMapping[sdlEvent.button.button]);
           event.setModifiers(getSheModifiers());
 
+#if !defined(ANDROID) && !defined(__EMSCRIPTEN__)
+          // A stylus press with a side button (X11 and Wintab drivers make it a middle or right click) is a right click, and so is its release.
+          if (sdlEvent.type == SDL_MOUSEBUTTONDOWN && penNear() && (penSide || sdlEvent.button.button != SDL_BUTTON_LEFT)) {
+            penDownButton = sdlEvent.button.button;
+            event.setButton(Event::RightButton);
+          }
+          else if (sdlEvent.type == SDL_MOUSEBUTTONUP && penDownButton == sdlEvent.button.button) {
+            penDownButton = 0;
+            event.setButton(Event::RightButton);
+          }
+#endif
+
           if (penPressure > 0.0f) {
             pointerType = PointerType::Pen;
+#if !defined(ANDROID) && !defined(__EMSCRIPTEN__)
+            if (penNear() && penEraser)
+              pointerType = PointerType::Eraser;
+#endif
             event.setPressure(penPressure);
             event.setPointerType(pointerType);
           } else {

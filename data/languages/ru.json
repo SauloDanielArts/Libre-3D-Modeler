@@ -1918,5 +1918,12 @@
  "Frames to Sprite": "Кадры в спрайт",
  "Renders every frame from the active camera into a new sprite, one frame each.": "Рендерит каждый кадр из активной камеры в новый спрайт, по одному кадру.",
  "Import Script...": "&Импорт скрипта...",
- "Import Script": "Импорт скрипта"
+ "Import Script": "Импорт скрипта",
+ "Stylus": "Стилус",
+ "Side button:": "Боковая кнопка:",
+ "Eraser end:": "Ластик на конце:",
+ "Hold the side button and touch the canvas with the tip.": "Удерживайте боковую кнопку и коснитесь холста кончиком.",
+ "Same as the right click": "Как правый клик",
+ "Pick background color": "Взять цвет фона",
+ "Same as the tip": "Как кончик"
 }

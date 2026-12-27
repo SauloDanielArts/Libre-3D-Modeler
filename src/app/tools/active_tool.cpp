@@ -161,20 +161,37 @@ void ActiveToolManager::pressButton(const Pointer& pointer)
   if (pointer.button() == Pointer::Right) {
     m_rightClick = true;
 
-    if (isToolAffectedByRightClickMode(activeTool())) {
+    // The side button of a stylus has its own action, else the one of the right click
+    using Mode = app::gen::PenButtonMode;
+    Mode mode = Preferences::instance().stylus.sideButton();
+    if (!pointer.pen() || mode == Mode::RIGHT_CLICK) {
       switch (Preferences::instance().editor.rightClickMode()) {
-        case app::gen::RightClickMode::PAINT_BGCOLOR:
+        case app::gen::RightClickMode::PAINT_BGCOLOR: mode = Mode::PAINT_BGCOLOR; break;
+        case app::gen::RightClickMode::PICK_FGCOLOR: mode = Mode::PICK_FGCOLOR; break;
+        case app::gen::RightClickMode::ERASE: mode = Mode::ERASE; break;
+        case app::gen::RightClickMode::SCROLL: mode = Mode::SCROLL; break;
+      }
+    }
+
+    if (isToolAffectedByRightClickMode(activeTool())) {
+      switch (mode) {
+        case Mode::RIGHT_CLICK:
+        case Mode::PAINT_BGCOLOR:
           // Do nothing, use the active tool
           break;
-        case app::gen::RightClickMode::PICK_FGCOLOR:
+        case Mode::PICK_FGCOLOR:
           tool = m_toolbox->getToolById(WellKnownTools::Eyedropper);
           ink = m_toolbox->getInkById(tools::WellKnownInks::PickFg);
           break;
-        case app::gen::RightClickMode::ERASE:
+        case Mode::PICK_BGCOLOR:
+          tool = m_toolbox->getToolById(WellKnownTools::Eyedropper);
+          ink = m_toolbox->getInkById(tools::WellKnownInks::PickBg);
+          break;
+        case Mode::ERASE:
           tool = m_toolbox->getToolById(WellKnownTools::Eraser);
           ink = m_toolbox->getInkById(tools::WellKnownInks::Eraser);
           break;
-        case app::gen::RightClickMode::SCROLL:
+        case Mode::SCROLL:
           tool = m_toolbox->getToolById(WellKnownTools::Hand);
           ink = m_toolbox->getInkById(tools::WellKnownInks::Scroll);
           break;

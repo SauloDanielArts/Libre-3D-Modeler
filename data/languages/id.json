@@ -1916,5 +1916,12 @@
  "Frames to Sprite": "Frame ke Sprite",
  "Renders every frame from the active camera into a new sprite, one frame each.": "Merender setiap frame dari kamera aktif ke sprite baru, satu frame masing-masing.",
  "Import Script...": "&Impor Skrip...",
- "Import Script": "Impor Skrip"
+ "Import Script": "Impor Skrip",
+ "Stylus": "Stylus",
+ "Side button:": "Tombol samping:",
+ "Eraser end:": "Ujung penghapus:",
+ "Hold the side button and touch the canvas with the tip.": "Tahan tombol samping dan sentuh kanvas dengan ujung pena.",
+ "Same as the right click": "Sama dengan klik kanan",
+ "Pick background color": "Ambil warna latar",
+ "Same as the tip": "Sama dengan ujung"
 }

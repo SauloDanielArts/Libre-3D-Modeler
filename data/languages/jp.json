@@ -1918,5 +1918,12 @@
  "Frames to Sprite": "フレームをスプライトに",
  "Renders every frame from the active camera into a new sprite, one frame each.": "アクティブカメラから全フレームを新しいスプライトにレンダーします(1フレームずつ)。",
  "Import Script...": "スクリプトをインポート...",
- "Import Script": "スクリプトをインポート"
+ "Import Script": "スクリプトをインポート",
+ "Stylus": "ペン",
+ "Side button:": "サイドボタン:",
+ "Eraser end:": "消しゴム側:",
+ "Hold the side button and touch the canvas with the tip.": "サイドボタンを押したまま、ペン先でキャンバスに触れます。",
+ "Same as the right click": "右クリックと同じ",
+ "Pick background color": "背景色を取得",
+ "Same as the tip": "ペン先と同じ"
 }

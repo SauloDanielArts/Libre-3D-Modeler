@@ -1925,5 +1925,8 @@
  "Hold the side button and touch the canvas with the tip.": "Mantén pulsado el botón lateral y toca el lienzo con la punta.",
  "Same as the right click": "Igual que el clic derecho",
  "Pick background color": "Tomar color de fondo",
- "Same as the tip": "Igual que la punta"
+ "Same as the tip": "Igual que la punta",
+ "New Animated Brush": "Nuevo pincel anima&do",
+ "Animated: stamp on the next frames": "Animado: estampar en los fotogramas siguientes",
+ "Animated: next frame along the stroke": "Animado: siguiente fotograma a lo largo del trazo"
 }

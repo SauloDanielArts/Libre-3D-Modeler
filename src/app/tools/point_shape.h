@@ -21,6 +21,8 @@ namespace app {
       virtual bool isFloodFill() { return false; }
       virtual bool isSpray() { return false; }
       virtual void preparePointShape(ToolLoop* loop) { }
+      // The tool loop draws the whole stroke again (TracePolicy::Last)
+      virtual void restartStroke(ToolLoop* loop) { }
 
       // The x, y position must be relative to the cel/src/dst image origin.
       virtual void transformPoint(ToolLoop* loop, int x, int y, float pressure) = 0;

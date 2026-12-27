@@ -188,6 +188,9 @@ void ToolLoopManager::doLoopStep(bool last_step)
 
   m_toolLoop->validateDstImage(m_dirtyArea);
 
+  if (m_toolLoop->getTracePolicy() == TracePolicy::Last)
+    m_toolLoop->getPointShape()->restartStroke(m_toolLoop);
+
   // Join or fill user points
   if (!m_toolLoop->getFilled() || (!last_step && !m_toolLoop->getPreviewFilled()))
     m_toolLoop->getIntertwine()->joinStroke(m_toolLoop, main_stroke);

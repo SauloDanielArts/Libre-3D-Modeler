@@ -102,6 +102,7 @@ namespace app {
     class RotAlgorithmField;
     class FreehandAlgorithmField;
     class BrushPatternField;
+    class AnimatedBrushField;
     class EyedropperField;
     class DropPixelsField;
     class AutoSelectLayerField;
@@ -124,6 +125,7 @@ namespace app {
     ui::Box* m_freehandBox;
     FreehandAlgorithmField* m_freehandAlgo;
     BrushPatternField* m_brushPatternField;
+    AnimatedBrushField* m_animatedBrushField;
     ui::Box* m_sprayBox;
     ui::Label* m_sprayLabel;
     SprayWidthField* m_sprayWidth;

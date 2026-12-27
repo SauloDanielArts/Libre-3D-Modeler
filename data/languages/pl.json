@@ -1925,5 +1925,8 @@
  "Hold the side button and touch the canvas with the tip.": "Przytrzymaj przycisk boczny i dotknij płótna końcówką.",
  "Same as the right click": "Jak prawy przycisk",
  "Pick background color": "Pobierz kolor tła",
- "Same as the tip": "Jak końcówka"
+ "Same as the tip": "Jak końcówka",
+ "New Animated Brush": "Nowy anim&owany pędzel",
+ "Animated: stamp on the next frames": "Animowany: stempluj na kolejnych klatkach",
+ "Animated: next frame along the stroke": "Animowany: następna klatka wzdłuż pociągnięcia"
 }

@@ -1925,5 +1925,8 @@
  "Hold the side button and touch the canvas with the tip.": "اضغط مع الاستمرار على الزر الجانبي والمس اللوحة بالطرف.",
  "Same as the right click": "مثل النقر الأيمن",
  "Pick background color": "التقاط لون الخلفية",
- "Same as the tip": "مثل الطرف"
+ "Same as the tip": "مثل الطرف",
+ "New Animated Brush": "فرشاة متحركة جديدة",
+ "Animated: stamp on the next frames": "متحركة: ختم على الإطارات التالية",
+ "Animated: next frame along the stroke": "متحركة: الإطار التالي على طول الخط"
 }

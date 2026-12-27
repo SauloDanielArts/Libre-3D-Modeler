@@ -1925,5 +1925,8 @@
  "Hold the side button and touch the canvas with the tip.": "按住侧键并用笔尖触碰画布。",
  "Same as the right click": "与右键相同",
  "Pick background color": "拾取背景色",
- "Same as the tip": "与笔尖相同"
+ "Same as the tip": "与笔尖相同",
+ "New Animated Brush": "新建动画画笔",
+ "Animated: stamp on the next frames": "动画: 盖印到后续帧",
+ "Animated: next frame along the stroke": "动画: 沿笔画切换到下一帧"
 }

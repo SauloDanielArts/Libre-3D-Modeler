@@ -1923,5 +1923,8 @@
  "Hold the side button and touch the canvas with the tip.": "Tahan tombol samping dan sentuh kanvas dengan ujung pena.",
  "Same as the right click": "Sama dengan klik kanan",
  "Pick background color": "Ambil warna latar",
- "Same as the tip": "Sama dengan ujung"
+ "Same as the tip": "Sama dengan ujung",
+ "New Animated Brush": "Kuas Animasi Baru",
+ "Animated: stamp on the next frames": "Animasi: cap di frame berikutnya",
+ "Animated: next frame along the stroke": "Animasi: frame berikutnya sepanjang goresan"
 }

@@ -66,6 +66,14 @@ namespace doc {
       m_tileRecolor = recolor;
     }
 
+    // Animated brush: an image for each frame; image() is the one of frameIndex()
+    bool isAnimated() const { return m_frames.size() > 1; }
+    int frameCount() const { return int(m_frames.size()); }
+    int frameIndex() const { return m_frameIndex; }
+    void setFrames(const std::vector<ImageRef>& frames);
+    // The index wraps around the frames
+    void setFrameIndex(int index);
+
   private:
     void clean();
     void regenerate();
@@ -82,6 +90,8 @@ namespace doc {
     int m_genSize{};
     ImageRef m_tile;                      // Texture tile (nullptr if none)
     bool m_tileRecolor = false;
+    std::vector<ImageRef> m_frames;       // Animated brush (empty if none)
+    int m_frameIndex = 0;
 
     // Extra data used for setImageColor()
     std::shared_ptr<Image> m_backupImage; // Backup image to avoid losing original brush colors/pattern

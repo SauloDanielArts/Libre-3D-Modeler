@@ -1925,5 +1925,8 @@
  "Hold the side button and touch the canvas with the tip.": "Удерживайте боковую кнопку и коснитесь холста кончиком.",
  "Same as the right click": "Как правый клик",
  "Pick background color": "Взять цвет фона",
- "Same as the tip": "Как кончик"
+ "Same as the tip": "Как кончик",
+ "New Animated Brush": "Новая анимированная кисть",
+ "Animated: stamp on the next frames": "Анимация: штамп на следующие кадры",
+ "Animated: next frame along the stroke": "Анимация: следующий кадр вдоль штриха"
 }

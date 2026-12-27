@@ -1933,5 +1933,8 @@
  "Hold the side button and touch the canvas with the tip.": "Hold the side button and touch the canvas with the tip.",
  "Same as the right click": "Same as the right click",
  "Pick background color": "Pick background color",
- "Same as the tip": "Same as the tip"
+ "Same as the tip": "Same as the tip",
+ "New Animated Brush": "New Animated Brush",
+ "Animated: stamp on the next frames": "Animated: stamp on the next frames",
+ "Animated: next frame along the stroke": "Animated: next frame along the stroke"
 }

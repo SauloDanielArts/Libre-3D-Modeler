@@ -14,6 +14,7 @@
 #include "app/cmd/clear_rect.h"
 #include "app/commands/command.h"
 #include "app/commands/commands.h"
+#include "app/commands/params.h"
 #include "app/console.h"
 #include "app/context_access.h"
 #include "app/modules/editors.h"
@@ -26,10 +27,12 @@
 #include "app/ui/editor/select_box_state.h"
 #include "app/ui/keyboard_shortcuts.h"
 #include "app/ui/status_bar.h"
+#include "app/ui/timeline.h"
 #include "app/ui_context.h"
 #include "app/util/new_image_from_mask.h"
 #include "base/convert_to.h"
 #include "doc/mask.h"
+#include "doc/sprite.h"
 
 namespace app {
 
@@ -40,6 +43,7 @@ public:
   Command* clone() const override { return new NewBrushCommand(*this); }
 
 protected:
+  void onLoadParams(const Params& params) override;
   bool onEnabled(Context* context) override;
   void onExecute(Context* context) override;
 
@@ -54,6 +58,9 @@ protected:
 private:
   void createBrush(const Site& site, const Mask* mask);
   void selectPencilTool();
+
+  // Animated brush: the selection of each frame (the frames selected in the timeline, else all)
+  bool m_animated = false;
 };
 
 NewBrushCommand::NewBrushCommand()
@@ -61,6 +68,11 @@ NewBrushCommand::NewBrushCommand()
             "New Brush",
             CmdUIOnlyFlag)
 {
+}
+
+void NewBrushCommand::onLoadParams(const Params& params)
+{
+  m_animated = (params.get("animated") == "true");
 }
 
 bool NewBrushCommand::onEnabled(Context* context)
@@ -150,6 +162,25 @@ void NewBrushCommand::createBrush(const Site& site, const Mask* mask)
   doc::BrushRef brush(new doc::Brush());
   brush->setImage(image.get());
   brush->setPatternOrigin(mask->bounds().origin());
+
+  if (m_animated && site.sprite()) {
+    doc::frame_t first = 0, last = site.sprite()->lastFrame();
+    Timeline* timeline = App::instance()->timeline();
+    if (timeline && timeline->range().enabled() && timeline->range().frames() > 1) {
+      first = timeline->range().frameBegin();
+      last = timeline->range().frameEnd();
+    }
+    std::vector<doc::ImageRef> frames;
+    for (doc::frame_t f = first; f <= last; ++f) {
+      Site frameSite = site;
+      frameSite.frame(f);
+      doc::ImageRef frameImage(new_image_from_mask(frameSite, mask));
+      if (frameImage)
+        frames.push_back(frameImage);
+    }
+    if (frames.size() > 1)
+      brush->setFrames(frames);
+  }
 
   ContextBar* ctxBar = App::instance()->contextBar();
   int slot = App::instance()->brushes().addBrushSlot(

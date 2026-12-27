@@ -1925,5 +1925,8 @@
  "Hold the side button and touch the canvas with the tip.": "Maintenez le bouton latéral et touchez le canevas avec la pointe.",
  "Same as the right click": "Comme le clic droit",
  "Pick background color": "Prélever la couleur d'arrière-plan",
- "Same as the tip": "Comme la pointe"
+ "Same as the tip": "Comme la pointe",
+ "New Animated Brush": "Nouvelle brosse anim&ée",
+ "Animated: stamp on the next frames": "Animé : tamponner sur les images suivantes",
+ "Animated: next frame along the stroke": "Animé : image suivante le long du trait"
 }

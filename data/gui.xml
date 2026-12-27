@@ -610,6 +610,9 @@
         </menu>
         <separator />
         <item command="NewBrush" text="New &amp;Brush" />
+        <item command="NewBrush" text="New Anima&amp;ted Brush">
+          <param name="animated" value="true" />
+        </item>
         <item command="NewSpriteFromSelection" text="&amp;New Sprite from Selection" />
         <separator />
         <item command="ReplaceColor" text="R&amp;eplace Color..." />

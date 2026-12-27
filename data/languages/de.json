@@ -1925,5 +1925,8 @@
  "Hold the side button and touch the canvas with the tip.": "Halten Sie die Seitentaste und berühren Sie die Leinwand mit der Spitze.",
  "Same as the right click": "Wie der Rechtsklick",
  "Pick background color": "Hintergrundfarbe aufnehmen",
- "Same as the tip": "Wie die Spitze"
+ "Same as the tip": "Wie die Spitze",
+ "New Animated Brush": "Neuer anim&ierter Pinsel",
+ "Animated: stamp on the next frames": "Animiert: auf die nächsten Frames stempeln",
+ "Animated: next frame along the stroke": "Animiert: nächster Frame entlang des Strichs"
 }

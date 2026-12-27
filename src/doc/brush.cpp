@@ -56,6 +56,8 @@ Brush::Brush(const Brush& brush)
   m_patternOrigin = brush.m_patternOrigin;
   m_tile = brush.m_tile;
   m_tileRecolor = brush.m_tileRecolor;
+  m_frames = brush.m_frames;
+  m_frameIndex = brush.m_frameIndex;
   m_gen = 0;
 
   // an image brush keeps its image (regenerate() would make a 1 px dot)
@@ -111,6 +113,36 @@ void Brush::setImage(const Image* image)
     m_image.get()->width(), m_image.get()->height());
   // strokes place the image with the scaled bounds: centered, like the preview
   m_scaledBounds = m_bounds;
+}
+
+void Brush::setFrames(const std::vector<ImageRef>& frames)
+{
+  m_frames = frames;
+  m_frameIndex = 0;
+  if (!m_frames.empty())
+    setImage(m_frames[0].get());
+  m_gen = ++generation;
+}
+
+void Brush::setFrameIndex(int index)
+{
+  const int n = int(m_frames.size());
+  if (n == 0)
+    return;
+  index = ((index % n) + n) % n;
+  if (index == m_frameIndex && m_image)
+    return;
+
+  // keep the colors that replace the ones of the brush image
+  std::unique_ptr<color_t> mainColor(std::move(m_mainColor));
+  std::unique_ptr<color_t> bgColor(std::move(m_bgColor));
+  setImage(m_frames[index].get());
+  m_frameIndex = index;
+  m_gen = ++generation;
+  if (mainColor)
+    setImageColor(ImageColor::MainColor, *mainColor);
+  if (bgColor)
+    setImageColor(ImageColor::BackgroundColor, *bgColor);
 }
 
 template<class ImageTraits,

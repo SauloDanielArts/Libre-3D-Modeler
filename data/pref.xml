@@ -19,6 +19,10 @@
       <value id="ERASE" value="4" />
       <value id="SCROLL" value="5" />
     </enum>
+    <enum id="AnimatedBrushMode">
+      <value id="STAMP" value="0" />
+      <value id="DRAW" value="1" />
+    </enum>
     <enum id="PenEraserMode">
       <value id="ERASE" value="0" />
       <value id="AS_TIP" value="1" />
@@ -168,6 +172,7 @@
     </section>
     <section id="brush">
       <option id="pattern" type="doc::BrushPattern" default="doc::BrushPattern::DEFAULT" />
+      <option id="animated_mode" type="AnimatedBrushMode" default="AnimatedBrushMode::STAMP" />
     </section>
     <section id="save_brush">
       <option id="brush_type" type="bool" default="true" />

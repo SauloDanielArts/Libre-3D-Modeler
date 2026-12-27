@@ -1925,5 +1925,8 @@
  "Hold the side button and touch the canvas with the tip.": "साइड बटन दबाकर रखें और नोक से कैनवास को छुएं।",
  "Same as the right click": "राइट क्लिक जैसा",
  "Pick background color": "पृष्ठभूमि रंग चुनें",
- "Same as the tip": "नोक जैसा"
+ "Same as the tip": "नोक जैसा",
+ "New Animated Brush": "नया एनिमेटेड ब्रश",
+ "Animated: stamp on the next frames": "एनिमेटेड: अगले फ़्रेम पर ठप्पा",
+ "Animated: next frame along the stroke": "एनिमेटेड: स्ट्रोक के साथ अगला फ़्रेम"
 }

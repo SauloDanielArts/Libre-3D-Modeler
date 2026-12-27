@@ -1925,5 +1925,8 @@
  "Hold the side button and touch the canvas with the tip.": "사이드 버튼을 누른 채 펜 끝으로 캔버스를 터치하세요.",
  "Same as the right click": "오른쪽 클릭과 같음",
  "Pick background color": "배경색 선택",
- "Same as the tip": "펜 끝과 같음"
+ "Same as the tip": "펜 끝과 같음",
+ "New Animated Brush": "새 애니메이션 브러시",
+ "Animated: stamp on the next frames": "애니메이션: 다음 프레임에 도장",
+ "Animated: next frame along the stroke": "애니메이션: 획을 따라 다음 프레임"
 }

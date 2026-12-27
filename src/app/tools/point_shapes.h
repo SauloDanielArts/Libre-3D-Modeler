@@ -7,10 +7,13 @@
 
 #pragma once
 
+#include "app/pref/preferences.h"
 #include "app/tools/point_shape.h"
 #include "app/tools/tool_loop.h"
 #include "doc/brush.h"
 #include "doc/compressed_image.h"
+
+#include <algorithm>
 
 namespace app::tools {
 
@@ -43,6 +46,10 @@ class BrushPointShape : public PointShape {
   doc::CompressedImage m_compressedImage;
   bool m_firstPoint;
   int m_brushGen;
+  // Animated brush that draws: each stamp, one brush size apart, has the next frame
+  bool m_animated = false;
+  bool m_firstStamp = true;
+  gfx::Point m_lastStamp;
 
 public:
 
@@ -50,9 +57,31 @@ public:
     m_brush = loop->getBrush();
     m_brushGen = !m_brush->gen();
     m_firstPoint = true;
+    m_animated = m_brush->isAnimated() && Preferences::instance().brush.animatedMode() == gen::AnimatedBrushMode::DRAW;
+    restartStroke(loop);
+  }
+
+  void restartStroke(ToolLoop* loop) override {
+    if (!m_animated)
+      return;
+    m_firstStamp = true;
+    m_brush->setFrameIndex(0);
   }
 
   void transformPoint(ToolLoop* loop, int x, int y, float pressure) override {
+    if (m_animated) {
+      const gfx::Rect& b = m_brush->bounds();
+      const int spacing = std::max(1, std::max(b.w, b.h));
+      if (!m_firstStamp) {
+        const int dx = x - m_lastStamp.x, dy = y - m_lastStamp.y;
+        if (dx*dx + dy*dy < spacing*spacing)
+          return;
+        m_brush->setFrameIndex(m_brush->frameIndex() + 1);
+      }
+      m_firstStamp = false;
+      m_lastStamp = gfx::Point(x, y);
+    }
+
     auto srcImage = m_brush->image(pressure);
     if (!srcImage)
       return; // brush size == 0

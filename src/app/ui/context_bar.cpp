@@ -238,6 +238,31 @@ protected:
   bool m_lock;
 };
 
+// How an animated brush paints: the items follow AnimatedBrushMode
+class ContextBar::AnimatedBrushField : public ComboBox
+{
+public:
+  AnimatedBrushField() {
+    addItem("Animated: stamp on the next frames");
+    addItem("Animated: next frame along the stroke");
+  }
+
+  void update() {
+    m_lock = true;
+    setSelectedItemIndex(int(Preferences::instance().brush.animatedMode()));
+    m_lock = false;
+  }
+
+protected:
+  void onChange() override {
+    ComboBox::onChange();
+    if (!m_lock)
+      Preferences::instance().brush.animatedMode(app::gen::AnimatedBrushMode(getSelectedItemIndex()));
+  }
+
+  bool m_lock = false;
+};
+
 class ContextBar::ToleranceField : public IntEntry
 {
 public:
@@ -1417,6 +1442,7 @@ ContextBar::ContextBar()
   addChild(m_brushSize = new BrushSizeField());
   addChild(m_brushAngle = new BrushAngleField(m_brushType));
   addChild(m_brushPatternField = new BrushPatternField());
+  addChild(m_animatedBrushField = new AnimatedBrushField());
 
   addChild(m_toleranceLabel = new Label("Tolerance:"));
   addChild(m_tolerance = new ToleranceField());
@@ -1625,6 +1651,7 @@ void ContextBar::updateForTool(tools::Tool* tool)
 
   m_brushPatternField->setBrushPattern(
     preferences.brush.pattern());
+  m_animatedBrushField->update();
 
   // Tool ink
   bool isPaint = tool &&
@@ -1723,6 +1750,7 @@ void ContextBar::updateForTool(tools::Tool* tool)
   m_brushSize->setVisible(supportOpacity && !isFloodfill && !hasImageBrush);
   m_brushAngle->setVisible(supportOpacity && !isFloodfill && !hasImageBrush && hasBrushWithAngle);
   m_brushPatternField->setVisible(supportOpacity && hasImageBrush);
+  m_animatedBrushField->setVisible(supportOpacity && hasImageBrush && activeBrush()->isAnimated());
   m_inkType->setVisible(hasInk);
   m_inkOpacityLabel->setVisible(showOpacity);
   m_inkOpacity->setVisible(showOpacity);

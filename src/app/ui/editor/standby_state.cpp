@@ -16,12 +16,19 @@
 #include "app/commands/cmd_eyedropper.h"
 #include "app/commands/commands.h"
 #include "app/commands/params.h"
+#include "app/console.h"
 #include "app/document_range.h"
 #include "app/ini_file.h"
 #include "app/pref/preferences.h"
 #include "app/tools/ink.h"
 #include "app/tools/pick_ink.h"
+#include "app/tools/script_tool_driver.h"
+#include "app/tools/script_tool_loop.h"
 #include "app/tools/tool.h"
+#include "app/tools/tool_box.h"
+#include "app/transaction.h"
+#include "app/ui/color_bar.h"
+#include "app/ui/context_bar.h"
 #include "app/ui/document_view.h"
 #include "app/ui/editor/drawing_state.h"
 #include "app/ui/editor/editor.h"
@@ -43,6 +50,7 @@
 #include "app/util/new_image_from_mask.h"
 #include "base/bind.h"
 #include "base/pi.h"
+#include "doc/brush.h"
 #include "doc/layer.h"
 #include "doc/mask.h"
 #include "doc/sprite.h"
@@ -153,6 +161,59 @@ bool StandbyState::checkForZoom(Editor* editor, MouseMessage* msg)
   }
   else
     return false;
+}
+
+// An animated brush in the stamp mode: one click with the pencil or the eraser puts its
+// first frame on this frame, its second frame on the next one, and so on (one undo step).
+static bool stamp_animated_brush(Editor* editor, MouseMessage* msg, app::Document* document, Layer* layer)
+{
+  doc::BrushRef brush = App::instance()->contextBar()->activeBrush();
+  if (!brush || !brush->isAnimated() || Preferences::instance().brush.animatedMode() != gen::AnimatedBrushMode::STAMP)
+    return false;
+  tools::Tool* tool = editor->getCurrentEditorTool();
+  std::shared_ptr<tools::Ink> ink = editor->getCurrentEditorInk();
+  if (!tool || !ink || !ink->isPaint() || (tool->getId() != tools::WellKnownTools::Pencil && tool->getId() != tools::WellKnownTools::Eraser))
+    return false;
+  // the usual tool loop tells why a hidden or locked layer cannot be changed
+  if (!layer->isVisible() || !layer->isEditable())
+    return false;
+
+  Sprite* sprite = document->sprite();
+  const frame_t frame = editor->frame();
+  const int count = std::min(brush->frameCount(), int(sprite->totalFrames() - frame));
+  const gfx::Point point = editor->screenToEditor(msg->position());
+  try {
+    Transaction transaction(UIContext::instance(), "Animated Brush Stamp");
+    for (int i = 0; i < count; ++i) {
+      doc::BrushRef frameBrush(new doc::Brush(*brush));
+      frameBrush->setFrameIndex(i);
+
+      ScriptToolLoopConfig cfg;
+      cfg.context = UIContext::instance();
+      cfg.document = document;
+      cfg.layer = layer;
+      cfg.frame = frame + i;
+      cfg.tool = tool;
+      cfg.inkOverride = ink;
+      cfg.brush = frameBrush;
+      cfg.fg = ColorBar::instance()->getFgColor();
+      cfg.bg = ColorBar::instance()->getBgColor();
+      cfg.opacity = Preferences::instance().tool(tool).opacity();
+      cfg.button = (msg->right() ? tools::ToolLoop::Right: tools::ToolLoop::Left);
+      cfg.externalTransaction = &transaction;
+      run_tool_events(cfg, one_point(point));
+    }
+    transaction.commit();
+  }
+  catch (const std::exception& ex) {
+    Console::showException(ex);
+    return true;
+  }
+
+  if (count < brush->frameCount())
+    StatusBar::instance()->showTip(2500, "%d of %d brush frames: the sprite has no more frames", count, brush->frameCount());
+  editor->invalidate();
+  return true;
 }
 
 bool StandbyState::onMouseDown(Editor* editor, MouseMessage* msg)
@@ -293,6 +354,9 @@ bool StandbyState::onMouseDown(Editor* editor, MouseMessage* msg)
       }
     }
   }
+
+  if (layer && stamp_animated_brush(editor, msg, document, layer))
+    return true;
 
   // Start the Tool-Loop
   if (layer) {

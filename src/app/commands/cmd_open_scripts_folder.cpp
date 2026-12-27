@@ -14,6 +14,8 @@
 #include "app/console.h"
 #include "app/resource_finder.h"
 #include "app/script/app_scripting.h"
+#include "app/script/script_menu.h"
+#include "ui/alert.h"
 #include "base/path.h"
 #include "script/engine_delegate.h"
 #include "ui/manager.h"
@@ -40,10 +42,14 @@ OpenScriptsFolder::OpenScriptsFolder()
 
 void OpenScriptsFolder::onExecute(Context* context)
 {
-  ResourceFinder rf;
-  rf.includeUserDir(base::join_path("scripts", ".").c_str());
-  std::string scriptsDir = rf.getFirstOrCreateDefault();
+  const std::string scriptsDir = user_scripts_dir();
+#if defined(ANDROID)
+  // Android cannot open a folder in another app: tell where it is
+  ui::Alert::show("Scripts Folder<<Put .js files in this folder (with a USB cable or a file manager),<<or use Scripts > Import Script:<<%s||&OK",
+                  scriptsDir.c_str());
+#else
   launcher::open_folder(scriptsDir);
+#endif
 }
 
 Command* CommandFactory::createOpenScriptsFolderCommand()

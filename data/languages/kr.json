@@ -1916,5 +1916,7 @@
  "paint its change": "그 변경을 칠하세요",
  "Render Frames to Sprite": "프레임을 스프라이트로 렌더",
  "Frames to Sprite": "프레임을 스프라이트로",
- "Renders every frame from the active camera into a new sprite, one frame each.": "활성 카메라에서 모든 프레임을 새 스프라이트로 렌더합니다(프레임마다 하나씩)."
+ "Renders every frame from the active camera into a new sprite, one frame each.": "활성 카메라에서 모든 프레임을 새 스프라이트로 렌더합니다(프레임마다 하나씩).",
+ "Import Script...": "스크립트 가져오기...",
+ "Import Script": "스크립트 가져오기"
 }

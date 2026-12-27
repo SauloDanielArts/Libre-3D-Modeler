@@ -15,7 +15,10 @@
 #include "app/commands/commands.h"
 #include "app/context.h"
 #include "app/document.h"
+#include "app/file_selector.h"
 #include "app/resource_finder.h"
+#include "app/script/script_menu.h"
+#include "base/log.h"
 #include "app/ui/main_window.h"
 #include "ui/alert.h"
 #include "base/path.h"
@@ -48,7 +51,7 @@ private:
 
 InstallScriptCommand::InstallScriptCommand()
   : Command("InstallScript",
-            "InstallScript",
+            "Import Script",
             CmdRecordableFlag)
 {
 }
@@ -61,38 +64,39 @@ void InstallScriptCommand::onLoadParams(const Params& params)
 std::vector<CommandParamInfo> InstallScriptCommand::onDescribeParams() const
 {
   return {
-    {"filename", "Script file to copy to the scripts folder.", true, ""},
+    {"filename", "Script file to copy to the scripts folder (empty: the user picks it).", false, ""},
   };
 }
 
 void InstallScriptCommand::onExecute(Context* ctx)
 {
-  std::cout << "Installing " << m_filename << std::endl;
-
-  bool useUserDir = true;
-  {
-    ResourceFinder rf;
-    rf.includeUserDir("scripts");
-    auto scriptsDir = rf.getFirstOrCreateDefault();
-    try {
-      if (!base::is_directory(scriptsDir))
-        base::make_directory(scriptsDir);
-    } catch(...){
-      LOG("Could not create scripts directory: %s", scriptsDir.c_str());
-      useUserDir = false;
-    }
+  // without a file name (the Scripts menu): the user picks the script
+  std::string src = m_filename;
+  if (src.empty()) {
+    if (!ctx->isUIAvailable())
+      return;
+    src = show_file_selector("Import Script", "", "js", FileSelectorType::Open);
+    if (src.empty())
+      return;
   }
+  std::cout << "Installing " << src << std::endl;
 
-  ResourceFinder rf;
-  auto destSearchPath = base::join_path("scripts", base::get_file_name(m_filename));
-  if (useUserDir) {
-      rf.includeUserDir(destSearchPath.c_str());
-  } else {
-      rf.includeDataDir(destSearchPath.c_str());
+  const std::string dest = base::join_path(user_scripts_dir(), base::get_file_name(src));
+  if (base::fix_path_separators(dest) == base::fix_path_separators(src))
+    return;
+  if (base::is_file(dest) && ctx->isUIAvailable() &&
+      ui::Alert::show("Import Script<<A script with this name is already in the scripts folder:<<%s<<Replace it?||&Replace||&Cancel",
+                      base::get_file_name(dest).c_str()) != 1)
+    return;
+
+  try {
+    base::copy_file(src, dest);
+  } catch (const std::exception& e) {
+    LOG("Could not copy the script: %s", e.what());
+    if (ctx->isUIAvailable())
+      ui::Alert::show("Import Script<<Could not copy the script to:<<%s||&OK", dest.c_str());
+    return;
   }
-  auto dest = rf.getFirstOrCreateDefault();
-
-  base::copy_file(m_filename, dest);
   ctx->executeCommand(CommandId::RescanScripts);
 }
 

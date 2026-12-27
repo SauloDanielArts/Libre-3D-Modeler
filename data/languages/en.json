@@ -1924,5 +1924,7 @@
  "paint its change": "paint its change",
  "Render Frames to Sprite": "Render Frames to Sprite",
  "Frames to Sprite": "Frames to Sprite",
- "Renders every frame from the active camera into a new sprite, one frame each.": "Renders every frame from the active camera into a new sprite, one frame each."
+ "Renders every frame from the active camera into a new sprite, one frame each.": "Renders every frame from the active camera into a new sprite, one frame each.",
+ "Import Script...": "Import Script...",
+ "Import Script": "Import Script"
 }

@@ -21,6 +21,8 @@
 #include "base/fs.h"
 #include "base/string.h"
 
+#include <cstdlib>
+
 namespace app {
 using namespace ui;
 
@@ -49,6 +51,27 @@ void scanFolder(const std::string& scriptsDir, Command* cmd_run_script, Menu* pa
   }
 }
 
+std::string user_scripts_dir()
+{
+  std::string dir;
+#ifdef ANDROID
+  if (const char* storage = std::getenv("L3D_STORAGE_DIR"); storage && *storage)
+    dir = base::join_path(storage, "scripts");
+#endif
+  if (dir.empty()) {
+    ResourceFinder rf;
+    rf.includeUserDir("scripts");
+    dir = rf.getFirstOrCreateDefault();
+  }
+  try {
+    if (!base::is_directory(dir))
+      base::make_directory(dir);
+  } catch(...){
+    LOG("Could not create scripts directory: %s", dir.c_str());
+  }
+  return dir;
+}
+
 bool ScriptMenu::rebuildScriptsList(Menu* menu)
 {
   // Update the recent file list menu item
@@ -65,27 +88,20 @@ bool ScriptMenu::rebuildScriptsList(Menu* menu)
   Command* cmd_run_script = CommandsModule::instance()->getCommandByName(CommandId::RunScript);
   FileSystemModule* fs = FileSystemModule::instance();
 
-  {
-    ResourceFinder rf;
-    rf.includeUserDir("scripts");
-    auto scriptsDir = rf.getFirstOrCreateDefault();
-    try {
-      if (!base::is_directory(scriptsDir))
-        base::make_directory(scriptsDir);
-    } catch(...){
-      LOG("Could not create scripts directory: %s", scriptsDir.c_str());
-    }
-  }
+  const std::string userDir = user_scripts_dir();
 
   LockFS lock(fs);
   fs->refresh();
+
+  if (base::is_directory(userDir))
+    scanFolder(userDir, cmd_run_script, menu);
 
   ResourceFinder rf;
   rf.includeUserDir("scripts");
   rf.includeDataDir("scripts");
   while (rf.next()) {
     std::string scriptsDir = rf.filename();
-    if (!base::is_directory(scriptsDir))
+    if (!base::is_directory(scriptsDir) || base::fix_path_separators(scriptsDir) == base::fix_path_separators(userDir))
       continue;
     scanFolder(scriptsDir, cmd_run_script, menu);
   }

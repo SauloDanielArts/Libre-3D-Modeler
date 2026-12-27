@@ -1916,5 +1916,7 @@
  "Yes": "はい",
  "Render Frames to Sprite": "フレームをスプライトにレンダー",
  "Frames to Sprite": "フレームをスプライトに",
- "Renders every frame from the active camera into a new sprite, one frame each.": "アクティブカメラから全フレームを新しいスプライトにレンダーします(1フレームずつ)。"
+ "Renders every frame from the active camera into a new sprite, one frame each.": "アクティブカメラから全フレームを新しいスプライトにレンダーします(1フレームずつ)。",
+ "Import Script...": "スクリプトをインポート...",
+ "Import Script": "スクリプトをインポート"
 }

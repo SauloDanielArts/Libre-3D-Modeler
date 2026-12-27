@@ -1916,5 +1916,7 @@
  "paint its change": "нарисуйте его изменение",
  "Render Frames to Sprite": "Рендер кадров в спрайт",
  "Frames to Sprite": "Кадры в спрайт",
- "Renders every frame from the active camera into a new sprite, one frame each.": "Рендерит каждый кадр из активной камеры в новый спрайт, по одному кадру."
+ "Renders every frame from the active camera into a new sprite, one frame each.": "Рендерит каждый кадр из активной камеры в новый спрайт, по одному кадру.",
+ "Import Script...": "&Импорт скрипта...",
+ "Import Script": "Импорт скрипта"
 }

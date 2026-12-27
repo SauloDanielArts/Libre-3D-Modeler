@@ -1916,5 +1916,7 @@
  "paint its change": "dipingi la modifica",
  "Render Frames to Sprite": "Renderizza fotogrammi in uno sprite",
  "Frames to Sprite": "Fotogrammi in sprite",
- "Renders every frame from the active camera into a new sprite, one frame each.": "Renderizza ogni fotogramma dalla camera attiva in un nuovo sprite, un fotogramma ciascuno."
+ "Renders every frame from the active camera into a new sprite, one frame each.": "Renderizza ogni fotogramma dalla camera attiva in un nuovo sprite, un fotogramma ciascuno.",
+ "Import Script...": "&Importa script...",
+ "Import Script": "Importa script"
 }

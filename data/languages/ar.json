@@ -1916,5 +1916,7 @@
  "paint its change": "ارسم تغييره",
  "Render Frames to Sprite": "عرض الإطارات في رسمة",
  "Frames to Sprite": "الإطارات إلى رسمة",
- "Renders every frame from the active camera into a new sprite, one frame each.": "يعرض كل إطار من الكاميرا النشطة في رسمة جديدة، إطارًا لكل واحد."
+ "Renders every frame from the active camera into a new sprite, one frame each.": "يعرض كل إطار من الكاميرا النشطة في رسمة جديدة، إطارًا لكل واحد.",
+ "Import Script...": "استيراد سكربت...",
+ "Import Script": "استيراد سكربت"
 }

@@ -9,7 +9,12 @@
 
 #include "ui/menu.h"
 
+#include <string>
+
 namespace app {
+
+// The folder of the user's scripts (made if missing). On Android it is a folder that the device shows over USB.
+std::string user_scripts_dir();
 
 class ScriptMenu {
 public:

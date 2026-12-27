@@ -1916,5 +1916,7 @@
  "paint its change": "绘制它的修改",
  "Render Frames to Sprite": "将帧渲染到精灵",
  "Frames to Sprite": "帧到精灵",
- "Renders every frame from the active camera into a new sprite, one frame each.": "从活动相机将每一帧渲染到新精灵,每帧一个。"
+ "Renders every frame from the active camera into a new sprite, one frame each.": "从活动相机将每一帧渲染到新精灵,每帧一个。",
+ "Import Script...": "导入脚本...",
+ "Import Script": "导入脚本"
 }

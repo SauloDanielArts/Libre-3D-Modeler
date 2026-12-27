@@ -1916,5 +1916,7 @@
  "paint its change": "namaluj jej zmianę",
  "Render Frames to Sprite": "Renderuj klatki do sprite'a",
  "Frames to Sprite": "Klatki do sprite'a",
- "Renders every frame from the active camera into a new sprite, one frame each.": "Renderuje każdą klatkę z aktywnej kamery do nowego sprite'a, klatka po klatce."
+ "Renders every frame from the active camera into a new sprite, one frame each.": "Renderuje każdą klatkę z aktywnej kamery do nowego sprite'a, klatka po klatce.",
+ "Import Script...": "&Importuj skrypt...",
+ "Import Script": "Importuj skrypt"
 }

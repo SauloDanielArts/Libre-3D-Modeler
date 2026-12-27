@@ -1924,5 +1924,7 @@
  "paint its change": "pinte a alteração",
  "Render Frames to Sprite": "Renderizar Quadros num Sprite",
  "Frames to Sprite": "Quadros num Sprite",
- "Renders every frame from the active camera into a new sprite, one frame each.": "Renderiza todos os quadros a partir da câmera ativa num novo sprite, um quadro para cada."
+ "Renders every frame from the active camera into a new sprite, one frame each.": "Renderiza todos os quadros a partir da câmera ativa num novo sprite, um quadro para cada.",
+ "Import Script...": "&Importar Script...",
+ "Import Script": "Importar Script"
 }

@@ -813,6 +813,7 @@
       <menu id="script_list" text="S&amp;cripts">
         <item command="DeveloperConsole" text="Scripting Console" />
         <item command="OpenScriptsFolder" text="Open &amp;Folder" />
+        <item command="InstallScript" text="&amp;Import Script..." />
         <item command="RescanScripts" text="Rescan scripts"/>
         <separator />
       </menu>

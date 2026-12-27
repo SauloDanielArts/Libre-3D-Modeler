@@ -43,6 +43,17 @@ O programa mantém todas as ferramentas do editor em que se baseia:
 - Onion skin e pré-visualização da animação em tempo real.
 - Vários sprites abertos ao mesmo tempo, em abas.
 - Abrir e salvar vários formatos (ASE, PNG, GIF, JPEG, WEBP, BMP, PCX, TGA, FLIC, folhas de sprites).
+- **Pincéis animados**: **Editar > Novo Pincel Animado** pega a seleção em cada quadro (os quadros
+  selecionados na timeline, ou todos). Na barra de contexto, *carimbar nos próximos quadros* põe os
+  quadros do pincel, com um clique, neste quadro e nos seguintes (um passo de desfazer); *próximo
+  quadro ao longo do traço* troca o quadro a cada carimbo do traço, a um tamanho de pincel um do
+  outro. As cores seguem a opção de padrão do pincel: *Paint brush* mantém as cores do pincel onde
+  você clica.
+- Modo de mistura de camada **Erase** (**Propriedades da Camada**): o que é pintado na camada deixa
+  transparentes as camadas abaixo dela, sem alterá-las, como uma máscara.
+- **Caneta** (**Editar > Preferências > Caneta**): o botão lateral pode ser o clique direito,
+  pintar com a cor de fundo, pegar a cor de primeiro plano ou de fundo, apagar ou rolar a tela; a
+  ponta de borracha apaga ou age como a ponta. Windows (Windows Ink e Wintab), Linux e Android.
 
 A documentação dessas ferramentas é a do projeto original (menu **Ajuda > 2D Editor
 Documentation**).
@@ -563,7 +574,9 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
   1080x2400, tablet 2048x1536) e redes sociais (1080x1080, 1080x1350), ou o tamanho do sprite.
 - **Ver > Duplicate View** abre uma segunda visão 3D do mesmo modelo, com a mesma vista; as duas
   acompanham todas as edições.
-- **Render** para um sprite novo: a imagem do quadro atual ou só os quadros com keyframes.
+- **Render** para um sprite novo: a imagem do quadro atual, **todos os quadros** (**Render Frames
+  to Sprite**, no painel da câmera e na Camera Preview: uma animação 2D para editar) ou só os
+  quadros com keyframes.
   O **Render Animation** grava um **vídeo** da timeline inteira pela câmera do render (cada quadro
   posado como vai, na taxa de quadros da própria animação: 24 fps dá um vídeo de 24 fps, e não
   de 23,8). O formato escolhido é respeitado: MP4 (H.264,
@@ -696,7 +709,9 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
 
 ## 13. Scripts e automação
 
-- Scripts em JavaScript (menu **Scripts**), com console de desenvolvimento.
+- Scripts em JavaScript (menu **Scripts**), com console de desenvolvimento. **Scripts > Importar
+  Script** copia um arquivo `.js` para a sua pasta de scripts; **Abrir Pasta** a abre (no Android
+  diz onde ela fica: uma pasta que o aparelho mostra pelo USB).
 - Comandos da visão 3D para scripts e atalhos:
 
   | Comando | O que faz |

@@ -43,6 +43,16 @@ The program keeps every tool of the editor it is based on:
 - Onion skinning and real-time animation preview.
 - Several sprites open at once, in tabs.
 - Many file formats (ASE, PNG, GIF, JPEG, WEBP, BMP, PCX, TGA, FLIC, sprite sheets).
+- **Animated brushes**: **Edit > New Animated Brush** takes the selection on each frame (the
+  frames selected in the timeline, or all of them). In the context bar, *stamp on the next frames*
+  puts the brush's frames, one click, on this frame and the next ones (one undo step); *next frame
+  along the stroke* changes the frame at each stamp of a stroke, one brush size apart. The colors
+  follow the brush pattern option: *Paint brush* keeps the brush's own colors where you click.
+- **Erase** layer blend mode (**Layer Properties**): what is painted on the layer makes the layers
+  below it transparent, without changing them, like a mask.
+- **Stylus** (**Edit > Preferences > Stylus**): the side button can be the right click, paint with
+  the background color, pick the foreground or background color, erase or scroll; the eraser end
+  erases or acts as the tip. Windows (Windows Ink and Wintab), Linux and Android.
 
 These tools are documented by the original project (**Help > 2D Editor Documentation**).
 
@@ -581,7 +591,8 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
     foreground.
 - **View > Duplicate View** opens a second 3D view of the same model, with the same camera
   view; both follow every edit.
-- **Rendering** into a new sprite: the current frame or only the keyed frames. **Render Animation**
+- **Rendering** into a new sprite: the current frame, **every frame** (**Render Frames to Sprite**,
+  in the Camera panel and the Camera Preview: a 2D animation to edit), or only the keyed frames. **Render Animation**
   records a **video** of the whole timeline through the render camera (every frame posed as it goes,
   at the animation's own frame rate: 24 fps gives a 24 fps video, not 23.8). The chosen format is honored: MP4 (H.264, faststart — plays on the
   web and uploads to YouTube) is encoded by Windows itself (Media Foundation) and by Android itself (MediaCodec); on Linux it needs
@@ -677,7 +688,9 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
 
 ## 13. Scripts and automation
 
-- JavaScript scripts (**Scripts** menu), with a developer console.
+- JavaScript scripts (**Scripts** menu), with a developer console. **Scripts > Import Script**
+  copies a `.js` file into your scripts folder; **Open Folder** opens it (on Android it tells
+  where it is: a folder the device shows over USB).
 - 3D view commands for scripts and keyboard shortcuts:
 
   | Command | What it does |

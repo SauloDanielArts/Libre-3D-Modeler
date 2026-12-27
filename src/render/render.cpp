@@ -11,6 +11,7 @@
 #include "render/render.h"
 
 #include "base/base.h"
+#include "doc/blend_funcs.h"
 #include "doc/blend_internals.h"
 #include "doc/blend_mode.h"
 #include "doc/doc.h"
@@ -124,7 +125,7 @@ public:
     }
     else {
       if (src != m_mask_color)
-        return src;
+        return (m_blendMode == BlendMode::ERASE ? m_mask_color: src);
       else
         return dst;
     }
@@ -576,6 +577,22 @@ void Render::renderLayer(
     true, true, blendMode);
 }
 
+// True if a visible image layer in the tree uses the Erase blend mode
+static bool has_erase_layer(const Layer* layer)
+{
+  if (!layer->isVisible())
+    return false;
+  if (layer->isImage())
+    return static_cast<const LayerImage*>(layer)->blendMode() == BlendMode::ERASE;
+  if (layer->isFolder()) {
+    const LayerFolder* folder = static_cast<const LayerFolder*>(layer);
+    for (LayerConstIterator it = folder->getLayerBegin(); it != folder->getLayerEnd(); ++it)
+      if (has_erase_layer(*it))
+        return true;
+  }
+  return false;
+}
+
 void Render::renderSprite(
   Image* dstImage,
   const Sprite* sprite,
@@ -607,8 +624,21 @@ void Render::renderSprite(
     }
   }
 
+  // An Erase layer must not erase the checked background: the layers go
+  // into a transparent image first, and that image goes over the background.
+  ImageRef layersImage;
+  Image* target = dstImage;
+  if (m_bgType == BgType::CHECKED && dstImage->pixelFormat() == IMAGE_RGB && has_erase_layer(m_sprite->folder())) {
+    layersImage.reset(Image::create(IMAGE_RGB, dstImage->width(), dstImage->height()));
+    clear_image(layersImage.get(), 0);
+    target = layersImage.get();
+    renderBackground(dstImage, area, zoom);
+    if (bgLayer && bgLayer->isVisible() && rgba_geta(bg_color) > 0)
+      fill_rect(target, area.dstBounds(), bg_color);
+  }
+
   // Draw checked background
-  switch (m_bgType) {
+  switch (target != dstImage ? BgType::NONE: m_bgType) {
 
     case BgType::CHECKED:
       if (bgLayer && bgLayer->isVisible() && rgba_geta(bg_color) == 255) {
@@ -633,7 +663,7 @@ void Render::renderSprite(
   // Draw the background layer.
   m_globalOpacity = 255;
   renderLayer(
-    m_sprite->folder(), dstImage,
+    m_sprite->folder(), target,
     area, frame, zoom, compositeImage,
     true,
     false,
@@ -641,12 +671,12 @@ void Render::renderSprite(
 
   // Draw onion skin behind the sprite.
   if (m_onionskin.position() == OnionskinPosition::BEHIND)
-    renderOnionskin(dstImage, area, frame, zoom, compositeImage);
+    renderOnionskin(target, area, frame, zoom, compositeImage);
 
   // Draw the transparent layers.
   m_globalOpacity = 255;
   renderLayer(
-    m_sprite->folder(), dstImage,
+    m_sprite->folder(), target,
     area, frame, zoom, compositeImage,
     false,
     true,
@@ -654,14 +684,14 @@ void Render::renderSprite(
 
   // Draw onion skin in front of the sprite.
   if (m_onionskin.position() == OnionskinPosition::INFRONT)
-    renderOnionskin(dstImage, area, frame, zoom, compositeImage);
+    renderOnionskin(target, area, frame, zoom, compositeImage);
 
   // Overlay preview image
   if (m_previewImage &&
       m_selectedLayer == nullptr &&
       m_selectedFrame == frame) {
     renderImage(
-      dstImage,
+      target,
       m_previewImage,
       m_sprite->palette(frame),
       m_previewPos.x,
@@ -671,6 +701,13 @@ void Render::renderSprite(
       255,
       m_previewBlendMode,
       zoom);
+  }
+
+  if (target != dstImage) {
+    const gfx::Rect rc = area.dstBounds().createIntersection(dstImage->bounds());
+    for (int y = rc.y; y < rc.y2(); ++y)
+      for (int x = rc.x; x < rc.x2(); ++x)
+        put_pixel_fast<RgbTraits>(dstImage, x, y, rgba_blender_normal(get_pixel_fast<RgbTraits>(dstImage, x, y), get_pixel_fast<RgbTraits>(target, x, y)));
   }
 }
 

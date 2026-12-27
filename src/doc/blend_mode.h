@@ -35,7 +35,11 @@ namespace doc {
     HSL_HUE         = 12,
     HSL_SATURATION  = 13,
     HSL_COLOR       = 14,
-    HSL_LUMINOSITY  = 15
+    HSL_LUMINOSITY  = 15,
+
+    // Libre 3D Modeler: the layer makes the pixels below it transparent.
+    // Not 16-18: Aseprite uses them (Addition, Subtract, Divide).
+    ERASE           = 32
   };
 
   std::string blend_mode_to_string(BlendMode blendMode);

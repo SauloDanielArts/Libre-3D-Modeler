@@ -208,3 +208,30 @@ TEST(Render, ZoomAndDstBounds)
     0, 2, 4, 0,
     0, 0, 0, 0);
 }
+
+TEST(Render, EraseLayerShowsTheCheckedBackground)
+{
+  Context ctx;
+  Document* doc = ctx.documents().add(2, 2, ColorMode::RGB);
+  Sprite* spr = doc->sprite();
+  clear_image(spr->layer(0)->cel(0)->image(), rgba(255, 0, 0, 255));
+
+  LayerImage* erase = new LayerImage(spr);
+  spr->folder()->addLayer(erase);
+  erase->setBlendMode(BlendMode::ERASE);
+  ImageRef mask(Image::create(IMAGE_RGB, 2, 2));
+  clear_image(mask.get(), 0);
+  put_pixel(mask.get(), 1, 1, rgba(0, 0, 0, 255));
+  erase->addCel(std::make_shared<Cel>(frame_t(0), mask));
+
+  std::unique_ptr<Image> dst(Image::create(IMAGE_RGB, 2, 2));
+  Render render;
+  render.setBgType(BgType::CHECKED);
+  render.setBgZoom(true);
+  render.setBgColor1(rgba(1, 1, 1, 255));
+  render.setBgColor2(rgba(2, 2, 2, 255));
+  render.setBgCheckedSize(gfx::Size(1, 1));
+  render.renderSprite(dst.get(), spr, frame_t(0));
+  const color_t red = rgba(255, 0, 0, 255);
+  EXPECT_2X2_PIXELS(dst.get(), red, red, red, rgba(1, 1, 1, 255));
+}

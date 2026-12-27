@@ -89,16 +89,20 @@ static doc::BlendMode blend_mode_from_string(const std::string& s)
   if (s == "saturation") return doc::BlendMode::HSL_SATURATION;
   if (s == "color") return doc::BlendMode::HSL_COLOR;
   if (s == "luminosity") return doc::BlendMode::HSL_LUMINOSITY;
+  if (s == "erase") return doc::BlendMode::ERASE;
 
   throw std::runtime_error(
     "LayerProperties: invalid blend-mode '" + s + "' (expected one of: "
     "normal, multiply, screen, overlay, darken, lighten, color-dodge, "
     "color-burn, hard-light, soft-light, difference, exclusion, hue, "
-    "saturation, color, luminosity)");
+    "saturation, color, luminosity, erase)");
 }
 
 class LayerPropertiesWindow;
 static LayerPropertiesWindow* g_window = nullptr;
+
+// The combo items follow the blend mode values, then Erase
+static constexpr int kEraseItem = 16;
 
 class LayerPropertiesWindow : public app::gen::LayerProperties
                             , public doc::ContextObserver
@@ -127,6 +131,7 @@ public:
     mode()->addItem("Saturation");
     mode()->addItem("Color");
     mode()->addItem("Luminosity");
+    mode()->addItem("Erase");
 
     name()->Change.connect(base::Bind<void>(&LayerPropertiesWindow::onStartTimer, this));
     mode()->Change.connect(base::Bind<void>(&LayerPropertiesWindow::onStartTimer, this));
@@ -175,7 +180,8 @@ private:
   }
 
   BlendMode blendModeValue() const {
-    return (BlendMode)mode()->getSelectedItemIndex();
+    const int i = mode()->getSelectedItemIndex();
+    return (i == kEraseItem ? BlendMode::ERASE: (BlendMode)i);
   }
 
   int opacityValue() const {
@@ -306,7 +312,7 @@ private:
     if (m_layer) {
       name()->setText(m_layer->name().c_str());
       name()->setEnabled(true);
-      mode()->setSelectedItemIndex((int)m_layer->blendMode());
+      mode()->setSelectedItemIndex(m_layer->blendMode() == BlendMode::ERASE ? kEraseItem: (int)m_layer->blendMode());
       mode()->setEnabled(!m_layer->isBackground());
       opacity()->setValue(m_layer->opacity());
       opacity()->setEnabled(!m_layer->isBackground());
@@ -392,7 +398,7 @@ std::vector<CommandParamInfo> LayerPropertiesCommand::onDescribeParams() const
   return {
     {"name", "Layer name. With any property, applies without the window.", false, ""},
     {"opacity", "Layer opacity, 0 to 255.", false, ""},
-    {"blend-mode", "Layer blend mode: normal, multiply, screen, overlay, darken, lighten, color-dodge, color-burn, hard-light, soft-light, difference, exclusion, hue, saturation, color or luminosity.", false, ""},
+    {"blend-mode", "Layer blend mode: normal, multiply, screen, overlay, darken, lighten, color-dodge, color-burn, hard-light, soft-light, difference, exclusion, hue, saturation, color, luminosity or erase.", false, ""},
     {"visible", "Layer visibility: true or false.", false, ""},
     {"user-data", "Layer user data text (keeps the current color).", false, ""},
   };

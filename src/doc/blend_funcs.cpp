@@ -645,6 +645,29 @@ color_t graya_blender_exclusion(color_t backdrop, color_t src, int opacity)
 }
 
 //////////////////////////////////////////////////////////////////////
+// erase: the alpha of src (with the opacity) removes alpha from the backdrop
+
+color_t rgba_blender_erase(color_t backdrop, color_t src, int opacity)
+{
+  int t;
+  const int Sa = MUL_UN8(rgba_geta(src), opacity, t);
+  const int Ra = rgba_geta(backdrop) - MUL_UN8(rgba_geta(backdrop), Sa, t);
+  if (Ra == 0)
+    return 0;
+  return (backdrop & rgba_rgb_mask) | (Ra << rgba_a_shift);
+}
+
+color_t graya_blender_erase(color_t backdrop, color_t src, int opacity)
+{
+  int t;
+  const int Sa = MUL_UN8(graya_geta(src), opacity, t);
+  const int Ra = graya_geta(backdrop) - MUL_UN8(graya_geta(backdrop), Sa, t);
+  if (Ra == 0)
+    return 0;
+  return graya(graya_getv(backdrop), Ra);
+}
+
+//////////////////////////////////////////////////////////////////////
 // indexed
 
 color_t indexed_blender_src(color_t dst, color_t src, int opacity)
@@ -680,6 +703,7 @@ BlendFunc get_rgba_blender(BlendMode blendmode)
     case BlendMode::HSL_SATURATION: return rgba_blender_hsl_saturation;
     case BlendMode::HSL_COLOR:      return rgba_blender_hsl_color;
     case BlendMode::HSL_LUMINOSITY: return rgba_blender_hsl_luminosity;
+    case BlendMode::ERASE:          return rgba_blender_erase;
   }
   ASSERT(false);
   return rgba_blender_src;
@@ -710,6 +734,7 @@ BlendFunc get_graya_blender(BlendMode blendmode)
     case BlendMode::HSL_SATURATION: return graya_blender_normal;
     case BlendMode::HSL_COLOR:      return graya_blender_normal;
     case BlendMode::HSL_LUMINOSITY: return graya_blender_normal;
+    case BlendMode::ERASE:          return graya_blender_erase;
   }
   ASSERT(false);
   return graya_blender_src;

@@ -1911,5 +1911,8 @@
  "Tip size (+ / -)": "Ukuran ujung (+ / -)",
  "Zoom": "Zoom",
  "the eye/mouth faces": "muka mata/mulut",
- "paint its change": "lukis perubahannya"
+ "paint its change": "lukis perubahannya",
+ "Render Frames to Sprite": "Render Frame ke Sprite",
+ "Frames to Sprite": "Frame ke Sprite",
+ "Renders every frame from the active camera into a new sprite, one frame each.": "Merender setiap frame dari kamera aktif ke sprite baru, satu frame masing-masing."
 }

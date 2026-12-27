@@ -1921,5 +1921,8 @@
  "3D View Action": "Ação da Vista 3D",
  "Arabic": "Árabe",
  "the eye/mouth faces": "as faces de olho/boca",
- "paint its change": "pinte a alteração"
+ "paint its change": "pinte a alteração",
+ "Render Frames to Sprite": "Renderizar Quadros num Sprite",
+ "Frames to Sprite": "Quadros num Sprite",
+ "Renders every frame from the active camera into a new sprite, one frame each.": "Renderiza todos os quadros a partir da câmera ativa num novo sprite, um quadro para cada."
 }

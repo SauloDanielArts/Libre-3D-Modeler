@@ -1913,5 +1913,8 @@
  "Tip size (+ / -)": "नोक का आकार (+ / -)",
  "Zoom": "ज़ूम",
  "the eye/mouth faces": "आँख/मुँह के फलक",
- "paint its change": "इसका बदलाव पेंट करें"
+ "paint its change": "इसका बदलाव पेंट करें",
+ "Render Frames to Sprite": "फ़्रेम स्प्राइट में रेंडर करें",
+ "Frames to Sprite": "फ़्रेम स्प्राइट में",
+ "Renders every frame from the active camera into a new sprite, one frame each.": "सक्रिय कैमरे से हर फ़्रेम को नए स्प्राइट में रेंडर करता है, हर एक का एक फ़्रेम।"
 }

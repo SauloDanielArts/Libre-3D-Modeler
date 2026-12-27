@@ -135,6 +135,10 @@ std::vector<Model3dCameraView::Button> Model3dCameraView::buttons() const
   out.push_back({"animation", fits(renderAnim, w - pad - half) ? renderAnim : app::m3d::tr("Animation"),
                  gfx::Rect(rc.x + 2 * pad + half, y, w - pad - half, rh)});
   y += rh + pad;
+  // every frame into a new sprite (a 2D animation)
+  const std::string toSprite = app::m3d::tr("Render Frames to Sprite");
+  out.push_back({"frames", fits(toSprite, w) ? toSprite : app::m3d::tr("Frames to Sprite"), gfx::Rect(rc.x + pad, y, w, rh)});
+  y += rh + pad;
   // the size of the render
   const model3d::RenderOutput& o = m_owner->editor().model().render;
   const std::string name = app::m3d::tr(model3d::resolutionName(o.w, o.h));
@@ -191,6 +195,8 @@ void Model3dCameraView::press(const Button& b)
     owner->renderTo("image");
   else if (b.id == "animation")
     owner->renderTo("animation");
+  else if (b.id == "frames")
+    owner->renderTo("frames");
   else if (b.id == "outres")
     owner->showMenu("outres", bounds().origin() + gfx::Point(b.rc.x, b.rc.y2()));
   else if (b.id == "addcam") {

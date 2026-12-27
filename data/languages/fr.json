@@ -1913,5 +1913,8 @@
  "Tip size (+ / -)": "Taille de la pointe (+ / -)",
  "Zoom": "Zoom",
  "the eye/mouth faces": "les faces des yeux/de la bouche",
- "paint its change": "peignez sa modification"
+ "paint its change": "peignez sa modification",
+ "Render Frames to Sprite": "Rendre les images dans un sprite",
+ "Frames to Sprite": "Images en sprite",
+ "Renders every frame from the active camera into a new sprite, one frame each.": "Rend chaque image depuis la caméra active dans un nouveau sprite, une image chacune."
 }

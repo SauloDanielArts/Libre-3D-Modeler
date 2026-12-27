@@ -679,10 +679,11 @@ bool Editor::runAction(const std::string& id)
       m.render.crop = !m.render.crop;
       changed("Crop to Render Region");
     }
-    else if (c == "renderImage" || c == "renderAnim" || c == "renderKeys" || c == "renderTurntable") {
+    else if (c == "renderImage" || c == "renderAnim" || c == "renderFrames" || c == "renderKeys" || c == "renderTurntable") {
       if (onRender)
         onRender(c == "renderImage" ? "image"
                  : c == "renderAnim" ? "animation"
+                 : c == "renderFrames" ? "frames"
                  : c == "renderKeys" ? "keyframes"
                                       : "turntable");
       else say("Rendering is not available here");

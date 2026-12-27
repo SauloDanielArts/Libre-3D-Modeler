@@ -1913,5 +1913,8 @@
  "Tip size (+ / -)": "笔尖大小（+ / -）",
  "Zoom": "缩放",
  "the eye/mouth faces": "眼睛/嘴巴的面",
- "paint its change": "绘制它的修改"
+ "paint its change": "绘制它的修改",
+ "Render Frames to Sprite": "将帧渲染到精灵",
+ "Frames to Sprite": "帧到精灵",
+ "Renders every frame from the active camera into a new sprite, one frame each.": "从活动相机将每一帧渲染到新精灵,每帧一个。"
 }

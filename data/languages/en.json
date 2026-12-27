@@ -1921,5 +1921,8 @@
  "Tip size (+ / -)": "Tip size (+ / -)",
  "Zoom": "Zoom",
  "the eye/mouth faces": "the eye/mouth faces",
- "paint its change": "paint its change"
+ "paint its change": "paint its change",
+ "Render Frames to Sprite": "Render Frames to Sprite",
+ "Frames to Sprite": "Frames to Sprite",
+ "Renders every frame from the active camera into a new sprite, one frame each.": "Renders every frame from the active camera into a new sprite, one frame each."
 }

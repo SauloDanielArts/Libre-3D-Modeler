@@ -1913,5 +1913,8 @@
  "Tip size (+ / -)": "Rozmiar końcówki (+ / -)",
  "Zoom": "Przybliżenie",
  "the eye/mouth faces": "ściany oczu/ust",
- "paint its change": "namaluj jej zmianę"
+ "paint its change": "namaluj jej zmianę",
+ "Render Frames to Sprite": "Renderuj klatki do sprite'a",
+ "Frames to Sprite": "Klatki do sprite'a",
+ "Renders every frame from the active camera into a new sprite, one frame each.": "Renderuje każdą klatkę z aktywnej kamery do nowego sprite'a, klatka po klatce."
 }

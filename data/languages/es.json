@@ -1913,5 +1913,8 @@
  "Tip size (+ / -)": "Tamaño de la punta (+ / -)",
  "Zoom": "Zoom",
  "the eye/mouth faces": "las caras de ojos/boca",
- "paint its change": "pinta su cambio"
+ "paint its change": "pinta su cambio",
+ "Render Frames to Sprite": "Renderizar fotogramas en un sprite",
+ "Frames to Sprite": "Fotogramas a sprite",
+ "Renders every frame from the active camera into a new sprite, one frame each.": "Renderiza cada fotograma desde la cámara activa en un nuevo sprite, un fotograma cada uno."
 }

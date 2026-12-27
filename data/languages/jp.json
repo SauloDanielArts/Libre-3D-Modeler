@@ -1913,5 +1913,8 @@
  "Visible layers": "表示中のレイヤー",
  "X:": "X：",
  "Y:": "Y：",
- "Yes": "はい"
+ "Yes": "はい",
+ "Render Frames to Sprite": "フレームをスプライトにレンダー",
+ "Frames to Sprite": "フレームをスプライトに",
+ "Renders every frame from the active camera into a new sprite, one frame each.": "アクティブカメラから全フレームを新しいスプライトにレンダーします(1フレームずつ)。"
 }

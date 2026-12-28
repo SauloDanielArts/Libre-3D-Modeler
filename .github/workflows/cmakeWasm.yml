@@ -90,7 +90,8 @@ jobs:
     - name: cmake (web)
       run: |
         source emsdk/emsdk_env.sh
-        emcmake cmake -S emscripten -B emscripten/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        emcmake cmake -S emscripten -B emscripten/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          -DRELEASE_VERSION="${{ steps.check_tag.outputs.version }}"
         ninja -C emscripten/build
     - name: Stage web build
       run: |

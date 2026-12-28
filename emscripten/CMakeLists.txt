@@ -10,6 +10,11 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 add_definitions(-DEMSCRIPTEN -DHAVE_CONFIG_H)
 set(EMSCRIPTEN on)
 
+# Release builds: the version comes from the workflow, as in the native build
+if(RELEASE_VERSION)
+  add_definitions(-DRELEASE_TAG -DRELEASE_VERSION="${RELEASE_VERSION}")
+endif()
+
 set(USE_SDL2_BACKEND on)
 
 set(LOADPNG_DIR         ${CMAKE_SOURCE_DIR}/../third_party/loadpng)

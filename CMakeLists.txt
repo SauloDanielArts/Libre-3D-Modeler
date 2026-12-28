@@ -224,7 +224,7 @@ include_directories(${DELTA_DIR})
 set(PLATFORM_LIBS)
 
 # SDL2 backend
-if(USE_SDL2_BACKEND)
+if(USE_SDL2_BACKEND AND NOT GEN_ONLY)
   add_definitions(-DUSE_SDL2_BACKEND)
 
   find_package(SDL2 REQUIRED)
@@ -234,7 +234,7 @@ if(USE_SDL2_BACKEND)
 endif()
 
 # SDL3 backend
-if(USE_SDL3_BACKEND)
+if(USE_SDL3_BACKEND AND NOT GEN_ONLY)
   add_definitions(-DUSE_SDL3_BACKEND)
 
   find_package(SDL3 REQUIRED CONFIG REQUIRED)

@@ -19,7 +19,7 @@ TESTS="model3d_editor_tests model3d_anim_tests model3d_mesh_tests model3d_ops_te
 
 echo "=== Linux: $REPO -> $WORK"
 mkdir -p "$WORK"
-rsync -a --delete --exclude .git --exclude /build --exclude /builds --exclude /android/.cache \
+rsync -a --delete --exclude .git --exclude /build --exclude /builds --exclude /signing --exclude /android/.cache \
   --exclude /android/app/build --exclude /android/app/.cxx --exclude /android/app/src/main/jniLibs \
   --exclude /android/out --exclude /android/.gradle "$REPO/" "$WORK/src/"
 

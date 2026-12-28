@@ -43,9 +43,9 @@ Etapas (cada uma pode rodar sozinha):
 | `scripts/build-native.sh` | Compila o `gen` para o computador, depois o programa (`libmain.so`) para cada ABI em `app/src/main/jniLibs`, e copia `data/` para os assets |
 | `./gradlew assembleRelease` | Monta o APK |
 
-`RELEASE_VERSION=1.2.3 ./build.sh` define a versão. `ABIS=arm64-v8a ./build.sh` compila só uma ABI.
+`RELEASE_VERSION=1.2.3 ./build.sh` define a versão. `ABIS=arm64-v8a ./build.sh` compila só uma ABI. `RELEASE_VERSION=1.2.3 ./build.sh bundle` gera o App Bundle (`.aab`) da Play Store e exige a chave de assinatura.
 
-Assinatura: o APK release usa a chave descrita em `~/.android/libre3dmodeler-keystore.properties` (ou no arquivo de `L3D_KEYSTORE_PROPERTIES`), com `storeFile`, `storePassword`, `keyAlias` e `keyPassword`. Sem esse arquivo, ele é assinado com a chave de depuração.
+Assinatura: o APK release usa a chave descrita em `~/.android/libre3dmodeler-keystore.properties` (ou no arquivo de `L3D_KEYSTORE_PROPERTIES`) ou, na falta dela, em `signing/libre3dmodeler-keystore.properties` na raiz do repositório (fora do Git), com `storeFile`, `storePassword`, `keyAlias` e `keyPassword`. Sem esse arquivo, ele é assinado com a chave de depuração.
 
 ### Organização
 
@@ -98,9 +98,9 @@ Steps (each one can run alone):
 | `scripts/build-native.sh` | Builds `gen` for the computer, then the program (`libmain.so`) for each ABI into `app/src/main/jniLibs`, and copies `data/` to the assets |
 | `./gradlew assembleRelease` | Packages the APK |
 
-`RELEASE_VERSION=1.2.3 ./build.sh` sets the version. `ABIS=arm64-v8a ./build.sh` builds one ABI only.
+`RELEASE_VERSION=1.2.3 ./build.sh` sets the version. `ABIS=arm64-v8a ./build.sh` builds one ABI only. `RELEASE_VERSION=1.2.3 ./build.sh bundle` makes the App Bundle (`.aab`) for Google Play and needs the signing key.
 
-Signing: the release APK uses the key described in `~/.android/libre3dmodeler-keystore.properties` (or the file in `L3D_KEYSTORE_PROPERTIES`), with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without that file it is signed with the debug key.
+Signing: the release APK uses the key described in `~/.android/libre3dmodeler-keystore.properties` (or the file in `L3D_KEYSTORE_PROPERTIES`), else in `signing/libre3dmodeler-keystore.properties` at the root of the repository (not in Git), with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without that file it is signed with the debug key.
 
 ### Layout
 

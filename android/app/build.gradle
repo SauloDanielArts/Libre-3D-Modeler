@@ -8,11 +8,21 @@ def parts = l3dVersion.tokenize('.-').findAll { it.isInteger() }.collect { it.to
 def l3dVersionCode = parts[0] * 10000 + parts[1] * 100 + parts[2]
 
 // The release key: a properties file with storeFile, storePassword, keyAlias and keyPassword.
-// Default: ~/.android/libre3dmodeler-keystore.properties. Without it, release builds use the debug key.
+// Default: ~/.android/libre3dmodeler-keystore.properties, else the one in signing/ (not in git).
+// Without it, release builds use the debug key: such a package cannot update the app.
 def keyProps = new Properties()
 def keyFile = file(System.getenv('L3D_KEYSTORE_PROPERTIES') ?: "${System.getProperty('user.home')}/.android/libre3dmodeler-keystore.properties")
+if (!System.getenv('L3D_KEYSTORE_PROPERTIES') && !keyFile.exists()) {
+    keyFile = file('../../signing/libre3dmodeler-keystore.properties')
+}
 if (keyFile.exists()) {
     keyFile.withInputStream { keyProps.load(it) }
+    // a path of another computer: the key next to the properties file
+    if (keyProps['storeFile'] && !file(keyProps['storeFile']).exists()) {
+        keyProps['storeFile'] = new File(keyFile.parentFile, new File(keyProps['storeFile']).name).path
+    }
+} else {
+    logger.warn("No release key (${keyFile}): the package is signed with the debug key")
 }
 
 // SDL's Java classes come from the SDL source that scripts/fetch-deps.sh downloads

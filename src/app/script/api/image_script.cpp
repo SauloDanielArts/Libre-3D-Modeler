@@ -131,7 +131,11 @@ public:
     };
 
     clazz.addMethod("getPixel") = [](ImageSite& site, double x, double y) -> JSON::Value {
-      return (double)resolveImage(site).getPixel((int)x, (int)y);
+      // outside the image: 0, as putPixel does nothing there
+      auto& img = resolveImage(site);
+      if ((unsigned)x >= (unsigned)img.width() || (unsigned)y >= (unsigned)img.height())
+        return 0.0;
+      return (double)img.getPixel((int)x, (int)y);
     };
 
     clazz.addMethod("putPixel") = [](ImageSite& site, double x, double y, double color) -> JSON::Value {

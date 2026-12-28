@@ -138,7 +138,7 @@ namespace app {
     TilingPreview* m_preview;
     ui::CheckBox* m_gridLines;
     bool m_syncing = false;
-    DocumentView* m_doc = nullptr;
+    WorkspaceView* m_source = nullptr;
   };
 
 } // namespace app

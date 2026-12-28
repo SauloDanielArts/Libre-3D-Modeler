@@ -883,7 +883,8 @@ void BrushManagerView::show()
   MainWindow* win = App::instance()->mainWindow();
   if (!win) return;
   Workspace* ws = win->getWorkspace();
-  DocumentView* doc = UIContext::instance()->activeView();
+  // the tab whose document is painted (none: the Home tab)
+  WorkspaceView* source = UIContext::instance()->activeView() ? ws->activeView() : nullptr;
   if (!g_view) {
     auto* view = new BrushManagerView();
     if (WorkspaceView* active = ws->activeView()) {
@@ -898,7 +899,7 @@ void BrushManagerView::show()
     else
       ws->addView(view);
   }
-  if (doc) g_view->m_doc = doc;
+  if (source && source != g_view) g_view->m_source = source;
   ws->setActiveView(g_view);
   win->getTabsBar()->selectTab(g_view);
 }
@@ -908,15 +909,18 @@ DocumentView* BrushManagerView::boundDocumentView()
   MainWindow* win = App::instance()->mainWindow();
   if (!win) return nullptr;
   Workspace* ws = win->getWorkspace();
+  // the source can be closed: use it only if it is still in the workspace
   DocumentView* first = nullptr;
+  bool found = false;
   for (WorkspaceView* v : *ws) {
-    if (auto* d = dynamic_cast<DocumentView*>(v)) {
-      if (d == m_doc) return d;
-      if (!first) first = d;
-    }
+    if (v == m_source) { found = true; break; }
+    if (!first) first = dynamic_cast<DocumentView*>(v);
   }
-  m_doc = first;
-  return first;
+  if (!found) m_source = first;
+  if (!m_source) return nullptr;
+  // a 3D view gives its hidden 2D editor (outside the loop: it can change the workspace)
+  auto* doc = dynamic_cast<DocumentView*>(m_source);
+  return doc ? doc : m_source->boundDocumentView();
 }
 
 void BrushManagerView::closeView()

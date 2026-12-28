@@ -13,11 +13,11 @@ mkdir -p Libre3DModeler/usr/bin
 mv ../../desktop/libre3dmodeler.desktop Libre3DModeler/
 cp ../../desktop/icons/hicolor/256x256/apps/libre3dmodeler.png Libre3DModeler/libre3dmodeler.png
 
-mv *.so* Libre3DModeler/usr/lib
-
 # Create AppImage with lib4bin and Sharun
 (
 export ARCH="$(uname -m)" # Just to be double sure
+# lib4bin takes the current folder as sharun when it is not in PATH and coreutils is the Rust one
+export SHARUN="https://github.com/VHSgunzo/sharun/releases/latest/download/sharun-$ARCH"
 cd Libre3DModeler
 wget "https://raw.githubusercontent.com/VHSgunzo/sharun/refs/heads/main/lib4bin" -O ./lib4bin
 chmod +x ./lib4bin

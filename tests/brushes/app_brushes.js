@@ -29,6 +29,8 @@ function checker(img, x0, y0, x1, y1) {
   return { bad: bad, painted: painted };
 }
 
+// a known pencil color: the default one can be the color of the texture
+command.ChangeColor({ change: "set", color: "#000000" });
 step("new sprite", command.NewFile({ width: "32", height: "32", background: "transparent" }) == 1);
 step("Brush Manager opens", command.BrushManager() == 1);
 setTimeout(function () {

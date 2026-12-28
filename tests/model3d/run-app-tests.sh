@@ -87,10 +87,12 @@ echo "$OUT14" | grep -q '^done' && ! echo "$OUT14" | grep -q '^FAILED' || OUT="$
 FAILED close material"
 rm -rf "$TMPD4"
 # close a 3D tab (material bound) and create new files right after
-OUT15=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_close_new.js" 2>&1)
+TMPD6=$(mktemp -d)
+OUT15=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --set "out=$TMPD6" --script "$HERE/app_close_new.js" 2>&1)
 echo "$OUT15" | grep -E '^(ok|FAILED) |^done'
 echo "$OUT15" | grep -q '^done' && ! echo "$OUT15" | grep -q '^FAILED' || OUT="$OUT
 FAILED close then new"
+rm -rf "$TMPD6"
 # close a fresh, never-saved 3D model (no material) and create new files right after
 OUT16=$(cd "$(dirname "$BIN")" && timeout 60 "./$(basename "$BIN")" --batch --script "$HERE/app_close_fresh.js" 2>&1)
 echo "$OUT16" | grep -E '^(ok|FAILED) |^done'

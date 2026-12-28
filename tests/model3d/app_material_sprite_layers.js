@@ -39,6 +39,10 @@ setTimeout(function () {
       step("the new layer is the material's", tex.filename != modelName && tex.layerCount == 2);
       // the base layer hidden: what the model shows at 0,0 is the new layer alone
       tex.layer(0).isVisible = false;
+      // the new layer makes the timeline taller: the panel moved
+      command.Model3DAction({ action: "uvprobe" });
+      q = String(storage.get("uvprobe")).split(",");
+      ox = Number(q[0]); oy = Number(q[1]); z = Number(q[2]);
       app.selectTool("pencil");
       app.mouse("move", sx(0), sy(0), "left");
       setTimeout(function () {

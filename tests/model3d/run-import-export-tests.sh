@@ -57,6 +57,7 @@ for f in model.gltf model.glb model.fbx model.dae model.obj model.mtl model.png 
 done
 grep -q '"animations"\|"images"' "$OUTDIR/plain.glb" && { echo "FAILED plain.glb has no texture"; fail=1; }
 [ "$(echo "$OUT" | grep -c '^Imported')" -ge 6 ] || { echo "FAILED every import reported"; fail=1; }
+echo "$OUT" | grep -q "24 new frame(s) from rig.fbx" || { echo "FAILED the 3D animation gets the frames of the skeleton (25)"; fail=1; }
 rm -rf "$OUTDIR"
 echo "$OUT" | grep -q '^done' && ! echo "$OUT" | grep -q '^FAILED\|^error:' && [ $fail = 0 ] && echo "PASSED" && exit 0
 echo "FAILED"; exit 1

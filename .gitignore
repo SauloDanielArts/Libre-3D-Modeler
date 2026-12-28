@@ -30,3 +30,8 @@ builds/
 # Example models from other projects: keep out of git
 arts/play-store/exemplos/
 arts/play-store/__pycache__/
+
+# The Android release key and its passwords: never in git
+/signing/
+*.jks
+*keystore.properties

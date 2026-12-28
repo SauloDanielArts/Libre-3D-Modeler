@@ -64,6 +64,7 @@ set_source_files_properties(${SRC}/app/file/ase_format.cpp PROPERTIES COMPILE_FL
 set_source_files_properties(${SRC}/app/file/gif_format.cpp PROPERTIES COMPILE_FLAGS "-s USE_GIFLIB=1")
 set_source_files_properties(${SRC}/app/file/jpeg_format.cpp PROPERTIES COMPILE_FLAGS "-s USE_LIBJPEG=1")
 set_source_files_properties(${SRC}/app/file/png_format.cpp PROPERTIES COMPILE_FLAGS "-s USE_LIBPNG=1")
+set_source_files_properties(${SRC}/app/ui/model3d_audio.cpp PROPERTIES COMPILE_FLAGS "-s USE_SDL=2")
 set_source_files_properties(${SRC}/model3d/import.cpp ${SRC}/model3d/export.cpp PROPERTIES COMPILE_FLAGS "-s USE_ZLIB=1")
 set_source_files_properties(${SRC}/app/util/freetype_utils.cpp PROPERTIES COMPILE_FLAGS "-s USE_FREETYPE=1")
 set_source_files_properties(${SRC}/she/common/freetype_font.cpp PROPERTIES COMPILE_FLAGS "-s USE_FREETYPE=1")

@@ -290,6 +290,73 @@ bool askText(const std::string& title, const std::string& label, std::string& va
   return true;
 }
 
+// the columns and rows of a sheet for n frames: 0 is chosen here, and every frame fits
+void fitSheet(int n, int& cols, int& rows)
+{
+  n = std::max(1, n);
+  cols = std::max(0, std::min(n, cols));
+  rows = std::max(0, std::min(n, rows));
+  if (cols == 0) cols = rows > 0 ? (n + rows - 1) / rows : int(std::ceil(std::sqrt(double(n))));
+  rows = std::max(rows, (n + cols - 1) / cols);
+}
+
+// asks for the columns and rows of the sheet; false when cancelled
+bool askSheet(int n, int w, int h, int& cols, int& rows)
+{
+  fitSheet(n, cols, rows);
+  Window win(Window::WithTitleBar, app::m3d::tr("Render Frames to Sprite"));
+  auto* box = new Box(VERTICAL);
+  auto* grid = new Grid(2, false);
+  auto* cEntry = new Entry(5, "%d", cols);
+  auto* rEntry = new Entry(5, "%d", rows);
+  auto* info = new Label("");
+  auto* row = new Box(HORIZONTAL | HOMOGENEOUS);
+  auto* ok = new Button("&OK");
+  auto* cancel = new Button("&Cancel");
+  cEntry->setFocusMagnet(true);
+  ok->setFocusMagnet(true);
+  const auto number = [n](Entry* e) { return std::max(0, std::min(n, std::atoi(e->text().c_str()))); };
+  int userCols = 0, userRows = 0;   // what was typed: the other number follows it, so every frame fits
+  const auto sizeText = [&](int c, int r) {
+    return app::m3d::tr("Frames") + ": " + std::to_string(n) + "   " + app::m3d::tr("Size") + ": " +
+           std::to_string(int64_t(c) * w) + " x " + std::to_string(int64_t(r) * h) + " px";
+  };
+  const auto showSize = [&] { info->setText(sizeText(cols, rows)); };
+  cEntry->Change.connect([&] {
+    if (!(userCols = number(cEntry))) return;
+    cols = userCols;
+    rows = userRows;
+    fitSheet(n, cols, rows);
+    rEntry->setText(std::to_string(rows));
+    showSize();
+  });
+  rEntry->Change.connect([&] {
+    if (!(userRows = number(rEntry))) return;
+    rows = userRows;
+    cols = std::max(userCols, (n + rows - 1) / rows);
+    cEntry->setText(std::to_string(cols));
+    showSize();
+  });
+  ok->Click.connect([&win, ok] { win.closeWindow(ok); });
+  cancel->Click.connect([&win, cancel] { win.closeWindow(cancel); });
+  info->setText(sizeText(n, n));   // the widest text gives the width of the window
+  grid->addChildInCell(new Label(app::m3d::tr("Columns")), 1, 1, 0);
+  grid->addChildInCell(cEntry, 1, 1, 0);
+  grid->addChildInCell(new Label(app::m3d::tr("Rows")), 1, 1, 0);
+  grid->addChildInCell(rEntry, 1, 1, 0);
+  box->addChild(grid);
+  box->addChild(info);
+  row->addChild(ok);
+  row->addChild(cancel);
+  box->addChild(row);
+  win.addChild(box);
+  win.remapWindow();
+  win.centerWindow();
+  showSize();
+  win.openWindowInForeground();
+  return win.closer() == ok;
+}
+
 // the texture size for a new material: presets, the model's own size, or custom
 // (0x0 = the model's size); false = cancelled
 bool askMaterialSize(int modelW, int modelH, int& w, int& h)
@@ -1279,7 +1346,7 @@ std::string Model3dView::renderAnimationVideo(const std::string& path, bool aske
 #endif
 }
 
-void Model3dView::renderTo(const std::string& mode)
+void Model3dView::renderTo(const std::string& mode, int cols, int rows)
 {
   if (m_closing) return;
   if (mode == "animation") {
@@ -1304,7 +1371,8 @@ void Model3dView::renderTo(const std::string& mode)
     return;
   }
   doc::Sprite* spr = m_doc->sprite();
-  const int nf = std::max(1, int(spr->totalFrames()));
+  const bool sheet = mode == "frames";   // every frame of the 3D timeline, in a grid
+  const int nf = std::max(1, sheet ? m_ed.frameCount() : int(spr->totalFrames()));
   const bool current = mode == "image";
   const bool turntable = mode == "turntable";
   std::vector<int> frames;
@@ -1314,6 +1382,21 @@ void Model3dView::renderTo(const std::string& mode)
     frames.assign(24, std::max(1, m_ed.frame()));   // one full orbit, 24 steps of 15 degrees
   else
     for (int f = 1; f <= nf; ++f) frames.push_back(f);
+  if (sheet) {
+    int w = 0, h = 0;
+    m_ed.renderFrame(1, false, nullptr, w, h);   // the size of a frame (the render region may crop it)
+    if (cols <= 0 && rows <= 0 && App::instance() && App::instance()->isGui()) {
+      if (!askSheet(nf, w, h, cols, rows)) return;
+    }
+    else
+      fitSheet(nf, cols, rows);
+    const int64_t sw = int64_t(cols) * w, sh = int64_t(rows) * h;
+    if (sw > 65535 || sh > 65535 || sw * sh > int64_t(16384) * 16384) {
+      m_ed.say("The sprite sheet is too big: use a smaller render size");
+      invalidate();
+      return;
+    }
+  }
   std::set<int> keys;
   if (mode == "keyframes") {
     for (int f : m_ed.renderKeyFrames()) keys.insert(f);
@@ -1346,11 +1429,20 @@ void Model3dView::renderTo(const std::string& mode)
   }
   if (imgs.empty() || W <= 0 || H <= 0) return;
 
-  std::unique_ptr<doc::Sprite> out(doc::Sprite::createBasicSprite(doc::IMAGE_RGB, W, H, 256));
-  out->setTotalFrames(doc::frame_t(imgs.size()));
+  std::unique_ptr<doc::Sprite> out(sheet ? doc::Sprite::createBasicSprite(doc::IMAGE_RGB, W * cols, H * rows, 256)
+                                         : doc::Sprite::createBasicSprite(doc::IMAGE_RGB, W, H, 256));
+  out->setTotalFrames(doc::frame_t(sheet ? 1 : imgs.size()));
   doc::LayerImage* layer = static_cast<doc::LayerImage*>(out->folder()->getFirstLayer());
   layer->setName("Render");
   for (size_t i = 0; i < imgs.size(); ++i) {
+    if (sheet) {
+      // left to right, then top to bottom
+      const doc::ImageRef image = layer->cel(doc::frame_t(0))->imageRef();
+      const int x = int(i) % cols * W, top = int(i) / cols * H;
+      for (int y = 0; y < H; ++y)
+        std::memcpy(image->getPixelAddress(x, top + y), &imgs[i][size_t(y) * W], size_t(W) * 4);
+      continue;
+    }
     doc::ImageRef image;
     if (i == 0)
       image = layer->cel(doc::frame_t(0))->imageRef();
@@ -1367,13 +1459,14 @@ void Model3dView::renderTo(const std::string& mode)
   const size_t dot = name.rfind('.');
   if (dot != std::string::npos && dot > 0) name = name.substr(0, dot);
   const std::string cam = turntable ? std::string("turntable") : m_ed.renderCameraName();
-  name += "-" + (cam.empty() ? std::string("view") : cam) + (current || turntable ? "" : "-anim");
+  name += "-" + (cam.empty() ? std::string("view") : cam) + (current || turntable ? "" : sheet ? "-sheet" : "-anim");
   Document* doc = new Document(out.get());
   out.release();
   doc->setFilename(name);
   doc->setContext(UIContext::instance());
   m_ed.say(std::string(current ? "Captured frame " + std::to_string(frames[0]) : std::to_string(imgs.size()) + " frame(s) rendered") +
-           " through " + (cam.empty() ? std::string("the 3D view") : cam) + " into " + name);
+           " through " + (cam.empty() ? std::string("the 3D view") : cam) + " into " + name +
+           (sheet ? " (" + std::to_string(cols) + " x " + std::to_string(rows) + ")" : ""));
   invalidate();
 }
 

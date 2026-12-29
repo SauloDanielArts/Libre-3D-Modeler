@@ -90,7 +90,8 @@ namespace app {
     void cameraViewClosed(Model3dCameraView* view);
     // renders what the camera sees into a new sprite: "image" (the current
     // frame), "animation" (every frame) or "keyframes" (the keyed frames)
-    void renderTo(const std::string& mode);
+    // cols and rows: the grid of "frames" (0: asks for it)
+    void renderTo(const std::string& mode, int cols = 0, int rows = 0);
     // mp4 (Media Foundation or ffmpeg), avi or .ase; askedOverwrite: the file selector already asked
     std::string renderAnimationVideo(const std::string& path, bool askedOverwrite = false);
     // the audio timeline: a sound file into the model; the mix to a WAV file (path "": ask)

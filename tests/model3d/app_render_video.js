@@ -27,6 +27,24 @@ setTimeout(function () {
     var r2 = String(storage.get("renderanim"));
     console.log("renderanim " + r2);
     step("the timeline also renders as .ase frames", r2.indexOf("aseprite frames") >= 0 && r2.indexOf("3 frame(s)") >= 0);
-    console.log("done");
+    // Render Frames to Sprite: 3 frames in one sheet; 2 rows asked, so 2 columns
+    command.NewModel3D();
+    setTimeout(function () {
+      command.Model3DAction({ action: "tl:newframe" });
+      command.Model3DAction({ action: "tl:newframe" });
+      command.Model3DAction({ action: "rendersheet|0|2" });
+      var s = app.activeSprite, img = app.activeImage;
+      console.log("rendersheet " + s.width + "x" + s.height);
+      var w = s.width / 2, h = s.height / 2;
+      var cell = function (c, r) {
+        for (var y = 0; y < h; y += 2)
+          for (var x = 0; x < w; x += 2)
+            if (img.getPixel(c * w + x, r * h + y)) return 1;
+        return 0;
+      };
+      step("the frames fill a 2 x 2 sheet in order",
+           s.width == 256 && "" + cell(0, 0) + cell(1, 0) + cell(0, 1) + cell(1, 1) == "1110");
+      console.log("done");
+    }, 600);
   }, 600);
 }, 600);

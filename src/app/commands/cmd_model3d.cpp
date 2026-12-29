@@ -1112,6 +1112,13 @@ protected:
         script::setStorage(JSON::Value(out), "renderanim", script::defaultStorageDomain());
         return;
       }
+      // rendersheet|<cols>|<rows>: Render Frames to Sprite with this grid (for tests; the button asks)
+      if (m_action.rfind("rendersheet|", 0) == 0) {
+        int cols = 0, rows = 0;
+        std::sscanf(m_action.c_str() + 12, "%d|%d", &cols, &rows);
+        if (view) view->renderTo("frames", cols, rows);
+        return;
+      }
       // uvlayer:<name>: the layer UV Editing shows (uvlayer: alone, all of them)
       if (m_action.rfind("uvlayer:", 0) == 0) {
         const std::string name = m_action.substr(8);

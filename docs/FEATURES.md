@@ -592,7 +592,7 @@ A panel on the right (**View > 3D Outliner** or the View tab) with the scene as 
 - **View > Duplicate View** opens a second 3D view of the same model, with the same camera
   view; both follow every edit.
 - **Rendering** into a new sprite: the current frame, **every frame** (**Render Frames to Sprite**,
-  in the Camera panel and the Camera Preview: a 2D animation to edit), or only the keyed frames. **Render Animation**
+  in the Camera panel and the Camera Preview: a sprite sheet with the columns and rows you choose), or only the keyed frames. **Render Animation**
   records a **video** of the whole timeline through the render camera (every frame posed as it goes,
   at the animation's own frame rate: 24 fps gives a 24 fps video, not 23.8). The chosen format is honored: MP4 (H.264, faststart — plays on the
   web and uploads to YouTube) is encoded by Windows itself (Media Foundation) and by Android itself (MediaCodec); on Linux it needs

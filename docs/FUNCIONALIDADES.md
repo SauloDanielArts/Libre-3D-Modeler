@@ -575,8 +575,8 @@ Painel à direita (**Ver > 3D Outliner** ou aba View) com a cena em árvore.
 - **Ver > Duplicate View** abre uma segunda visão 3D do mesmo modelo, com a mesma vista; as duas
   acompanham todas as edições.
 - **Render** para um sprite novo: a imagem do quadro atual, **todos os quadros** (**Render Frames
-  to Sprite**, no painel da câmera e na Camera Preview: uma animação 2D para editar) ou só os
-  quadros com keyframes.
+  to Sprite**, no painel da câmera e na Camera Preview: uma folha de sprites com as
+  colunas e linhas que você escolher) ou só os quadros com keyframes.
   O **Render Animation** grava um **vídeo** da timeline inteira pela câmera do render (cada quadro
   posado como vai, na taxa de quadros da própria animação: 24 fps dá um vídeo de 24 fps, e não
   de 23,8). O formato escolhido é respeitado: MP4 (H.264,

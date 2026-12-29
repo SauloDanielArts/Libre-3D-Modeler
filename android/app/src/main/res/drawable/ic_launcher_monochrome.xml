@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icons of Android 13: the outline of the icon, colored by the launcher -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 1.5dp a pixel: the 48dp picture stays in the 66dp circle that no launcher cuts -->
+    <group
+        android:scaleX="1.5"
+        android:scaleY="1.5"
+        android:translateX="30"
+        android:translateY="30">
+        <path
+            android:fillColor="#ffffff"
+            android:pathData="M9,1h22v1h-22zM8,2h1v1h-1zM29,2h2v1h-2zM7,3h1v1h-1zM28,3h1v1h-1zM30,3h1v20h-1zM6,4h1v1h-1zM27,4h1v1h-1zM5,5h1v1h-1zM26,5h1v1h-1zM4,6h1v1h-1zM25,6h1v1h-1zM3,7h1v1h-1zM24,7h1v1h-1zM2,8h1v2h-1zM23,8h1v1h-1zM1,9h1v22h-1zM3,9h20v1h-20zM22,10h1v21h-1zM6,14h2v3h-2zM16,14h2v1h-2zM15,15h1v1h-1zM18,15h1v1h-1zM14,16h1v1h-1zM19,16h1v1h-1zM5,20h1v2h-1zM18,20h1v2h-1zM6,21h12v1h-12zM6,22h5v1h-5zM13,22h5v1h-5zM7,23h3v1h-3zM14,23h3v1h-3zM29,23h1v1h-1zM9,24h6v1h-6zM28,24h1v1h-1zM27,25h1v1h-1zM26,26h1v1h-1zM25,27h1v1h-1zM24,28h1v1h-1zM23,29h1v1h-1zM2,30h20v1h-20z" />
+    </group>
+</vector>

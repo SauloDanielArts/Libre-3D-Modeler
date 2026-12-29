@@ -10,6 +10,11 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 add_definitions(-DEMSCRIPTEN -DHAVE_CONFIG_H)
 set(EMSCRIPTEN on)
 
+# Release builds: the version comes from the workflow, as in the native build
+if(RELEASE_VERSION)
+  add_definitions(-DRELEASE_TAG -DRELEASE_VERSION="${RELEASE_VERSION}")
+endif()
+
 set(USE_SDL2_BACKEND on)
 
 set(LOADPNG_DIR         ${CMAKE_SOURCE_DIR}/../third_party/loadpng)
@@ -64,6 +69,8 @@ set_source_files_properties(${SRC}/app/file/ase_format.cpp PROPERTIES COMPILE_FL
 set_source_files_properties(${SRC}/app/file/gif_format.cpp PROPERTIES COMPILE_FLAGS "-s USE_GIFLIB=1")
 set_source_files_properties(${SRC}/app/file/jpeg_format.cpp PROPERTIES COMPILE_FLAGS "-s USE_LIBJPEG=1")
 set_source_files_properties(${SRC}/app/file/png_format.cpp PROPERTIES COMPILE_FLAGS "-s USE_LIBPNG=1")
+set_source_files_properties(${SRC}/app/ui/model3d_audio.cpp PROPERTIES COMPILE_FLAGS "-s USE_SDL=2")
+set_source_files_properties(${SRC}/model3d/import.cpp ${SRC}/model3d/export.cpp PROPERTIES COMPILE_FLAGS "-s USE_ZLIB=1")
 set_source_files_properties(${SRC}/app/util/freetype_utils.cpp PROPERTIES COMPILE_FLAGS "-s USE_FREETYPE=1")
 set_source_files_properties(${SRC}/she/common/freetype_font.cpp PROPERTIES COMPILE_FLAGS "-s USE_FREETYPE=1")
 set_source_files_properties(${SRC}/she/sdl2/sdl2_display.cpp PROPERTIES COMPILE_FLAGS "-s USE_FREETYPE=1 -s USE_SDL=2")
@@ -202,8 +209,12 @@ set(SRC_FILES
   ${SRC}/app/cmd/set_layer_opacity.cpp
   ${SRC}/app/cmd/set_mask.cpp
   ${SRC}/app/cmd/set_mask_position.cpp
+  ${SRC}/app/cmd/set_material_sprite.cpp
+  ${SRC}/app/cmd/set_model3d.cpp
   ${SRC}/app/cmd/set_palette.cpp
+  ${SRC}/app/cmd/set_pixel.cpp
   ${SRC}/app/cmd/set_pixel_format.cpp
+  ${SRC}/app/cmd/set_sound.cpp
   ${SRC}/app/cmd/set_sprite_size.cpp
   ${SRC}/app/cmd/set_total_frames.cpp
   ${SRC}/app/cmd/set_transparent_color.cpp
@@ -229,6 +240,7 @@ set(SRC_FILES
   ${SRC}/app/commands/cmd_alternate_toolbar.cpp
   ${SRC}/app/commands/cmd_alternate_touchbar.cpp
   ${SRC}/app/commands/cmd_background_from_layer.cpp
+  ${SRC}/app/commands/cmd_brush_manager.cpp
   ${SRC}/app/commands/cmd_cancel.cpp
   ${SRC}/app/commands/cmd_canvas_size.cpp
   ${SRC}/app/commands/cmd_cel_properties.cpp
@@ -278,6 +290,8 @@ set(SRC_FILES
   ${SRC}/app/commands/cmd_mask_by_color.cpp
   ${SRC}/app/commands/cmd_mask_content.cpp
   ${SRC}/app/commands/cmd_merge_down_layer.cpp
+  ${SRC}/app/commands/cmd_model3d.cpp
+  ${SRC}/app/commands/cmd_model3d_run.cpp
   ${SRC}/app/commands/cmd_modify_selection.cpp
   ${SRC}/app/commands/cmd_move_cel.cpp
   ${SRC}/app/commands/cmd_move_mask.cpp
@@ -355,6 +369,7 @@ set(SRC_FILES
   ${SRC}/app/console.cpp
   ${SRC}/app/context.cpp
   ${SRC}/app/context_flags.cpp
+  ${SRC}/app/crash_log.cpp
   ${SRC}/app/crash/backup_observer.cpp
   ${SRC}/app/crash/data_recovery.cpp
   ${SRC}/app/crash/read_document.cpp
@@ -367,6 +382,7 @@ set(SRC_FILES
   ${SRC}/app/document_range_ops.cpp
   ${SRC}/app/document_undo.cpp
   ${SRC}/app/extra_cel.cpp
+  ${SRC}/app/file_association.cpp
   ${SRC}/app/file/ase_format.cpp
   ${SRC}/app/file/bmp_format.cpp
   ${SRC}/app/file/extension_format.cpp
@@ -413,6 +429,8 @@ set(SRC_FILES
   ${SRC}/app/script/api/checkbox_script.cpp
   ${SRC}/app/script/api/colorbutton_script.cpp
   ${SRC}/app/script/api/cel_script.cpp
+  ${SRC}/app/script/api/child_process_script.cpp
+  ${SRC}/app/script/api/child_process_script_wasm.cpp
   ${SRC}/app/script/api/colormode_script.cpp
   ${SRC}/app/script/api/console_script.cpp
   ${SRC}/app/script/api/command_script.cpp
@@ -469,6 +487,7 @@ set(SRC_FILES
   ${SRC}/app/transformation.cpp
   ${SRC}/app/ui/ani_controls.cpp
   ${SRC}/app/ui/app_menuitem.cpp
+  ${SRC}/app/ui/brush_manager_view.cpp
   ${SRC}/app/ui/brush_popup.cpp
   ${SRC}/app/ui/button_set.cpp
   ${SRC}/app/ui/color_bar.cpp
@@ -517,6 +536,12 @@ set(SRC_FILES
   ${SRC}/app/ui/keyboard_shortcuts.cpp
   ${SRC}/app/ui/main_menu_bar.cpp
   ${SRC}/app/ui/main_window.cpp
+  ${SRC}/app/ui/model3d_audio.cpp
+  ${SRC}/app/ui/model3d_camera_view.cpp
+  ${SRC}/app/ui/model3d_outliner_view.cpp
+  ${SRC}/app/ui/model3d_textures.cpp
+  ${SRC}/app/ui/model3d_uv_view.cpp
+  ${SRC}/app/ui/model3d_view.cpp
   ${SRC}/app/ui/notifications.cpp
   ${SRC}/app/ui/palette_listbox.cpp
   ${SRC}/app/ui/palette_popup.cpp
@@ -612,6 +637,7 @@ set(SRC_FILES
   ${SRC}/doc/blend_funcs.cpp
   ${SRC}/doc/blend_mode.cpp
   ${SRC}/doc/brush.cpp
+  ${SRC}/doc/brush_lib.cpp
   ${SRC}/doc/brush_type.cpp
   ${SRC}/doc/cel.cpp
   ${SRC}/doc/cel_data.cpp
@@ -671,6 +697,45 @@ set(SRC_FILES
   ${SRC}/gfx/region.cpp
   ${SRC}/gfx/rgb.cpp
   ${SRC}/main/main.cpp
+  ${SRC}/model3d/anim.cpp
+  ${SRC}/model3d/audio.cpp
+  ${SRC}/model3d/audio_decode.cpp
+  ${SRC}/model3d/camera.cpp
+  ${SRC}/model3d/camera_fx.cpp
+  ${SRC}/model3d/canvas.cpp
+  ${SRC}/model3d/csg.cpp
+  ${SRC}/model3d/editor.cpp
+  ${SRC}/model3d/editor_anim.cpp
+  ${SRC}/model3d/editor_audio.cpp
+  ${SRC}/model3d/editor_camera.cpp
+  ${SRC}/model3d/editor_density.cpp
+  ${SRC}/model3d/editor_fx.cpp
+  ${SRC}/model3d/editor_light.cpp
+  ${SRC}/model3d/editor_material.cpp
+  ${SRC}/model3d/editor_mod.cpp
+  ${SRC}/model3d/editor_objects.cpp
+  ${SRC}/model3d/editor_paint.cpp
+  ${SRC}/model3d/editor_side.cpp
+  ${SRC}/model3d/editor_tools.cpp
+  ${SRC}/model3d/editor_ui.cpp
+  ${SRC}/model3d/editor_uv.cpp
+  ${SRC}/model3d/editor_uvgroups.cpp
+  ${SRC}/model3d/export.cpp
+  ${SRC}/model3d/import.cpp
+  ${SRC}/model3d/light.cpp
+  ${SRC}/model3d/mesh.cpp
+  ${SRC}/model3d/modifiers.cpp
+  ${SRC}/model3d/obj_export.cpp
+  ${SRC}/model3d/ops.cpp
+  ${SRC}/model3d/orientation.cpp
+  ${SRC}/model3d/outliner.cpp
+  ${SRC}/model3d/primitives.cpp
+  ${SRC}/model3d/render.cpp
+  ${SRC}/model3d/serialize.cpp
+  ${SRC}/model3d/texture_ops.cpp
+  ${SRC}/model3d/tools.cpp
+  ${SRC}/model3d/uv.cpp
+  ${SRC}/model3d/video.cpp
   ${SRC}/render/get_sprite_pixel.cpp
   ${SRC}/render/quantization.cpp
   ${SRC}/render/render.cpp

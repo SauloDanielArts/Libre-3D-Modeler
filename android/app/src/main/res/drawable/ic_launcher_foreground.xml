@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pixels of arts/play-store/icon-512.png -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 1.5dp a pixel: the 48dp picture stays in the 66dp circle that no launcher cuts -->
+    <group
+        android:scaleX="1.5"
+        android:scaleY="1.5"
+        android:translateX="30"
+        android:translateY="30">
+        <path
+            android:fillColor="#464a74"
+            android:pathData="M9,1h22v1h-22zM8,2h1v1h-1zM29,2h2v1h-2zM7,3h1v1h-1zM28,3h1v1h-1zM30,3h1v20h-1zM6,4h1v1h-1zM27,4h1v1h-1zM5,5h1v1h-1zM26,5h1v1h-1zM4,6h1v1h-1zM25,6h1v1h-1zM3,7h1v1h-1zM24,7h1v1h-1zM2,8h1v2h-1zM23,8h1v1h-1zM1,9h1v22h-1zM3,9h20v1h-20zM22,10h1v21h-1zM6,14h2v3h-2zM16,14h2v1h-2zM15,15h1v1h-1zM18,15h1v1h-1zM14,16h1v1h-1zM19,16h1v1h-1zM5,20h1v2h-1zM18,20h1v2h-1zM6,21h12v1h-12zM6,22h5v1h-5zM13,22h5v1h-5zM7,23h3v1h-3zM14,23h3v1h-3zM29,23h1v1h-1zM9,24h6v1h-6zM28,24h1v1h-1zM27,25h1v1h-1zM26,26h1v1h-1zM25,27h1v1h-1zM24,28h1v1h-1zM23,29h1v1h-1zM2,30h20v1h-20z" />
+        <path
+            android:fillColor="#e2e6f8"
+            android:pathData="M9,2h20v1h-20zM8,3h20v1h-20zM7,4h20v1h-20zM6,5h20v1h-20zM5,6h20v1h-20zM4,7h20v1h-20zM3,8h20v1h-20zM4,12h2v1h-2zM4,13h1v1h-1z" />
+        <path
+            android:fillColor="#7176a9"
+            android:pathData="M29,3h1v15h-1zM28,4h1v15h-1zM27,5h1v15h-1zM26,6h1v15h-1zM25,7h1v15h-1zM24,8h1v15h-1zM23,9h1v15h-1z" />
+        <path
+            android:fillColor="#ffffff"
+            android:pathData="M2,10h20v2h-20zM2,12h2v7h-2zM6,12h16v2h-16zM5,13h1v7h-1zM4,14h1v5h-1zM8,14h8v1h-8zM18,14h4v1h-4zM8,15h7v1h-7zM16,15h2v6h-2zM19,15h3v1h-3zM8,16h6v5h-6zM15,16h1v5h-1zM18,16h1v4h-1zM20,16h2v3h-2zM6,17h2v4h-2zM14,17h1v4h-1zM19,17h1v2h-1zM2,19h1v9h-1zM21,19h1v9h-1zM3,20h2v8h-2zM19,20h2v8h-2zM5,22h1v6h-1zM18,22h1v6h-1zM6,23h1v5h-1zM17,23h1v5h-1zM7,24h2v4h-2zM15,24h2v4h-2zM9,25h6v3h-6z" />
+        <path
+            android:fillColor="#5c6192"
+            android:pathData="M29,18h1v5h-1zM28,19h1v5h-1zM27,20h1v5h-1zM26,21h1v5h-1zM25,22h1v5h-1zM24,23h1v5h-1zM23,24h1v5h-1z" />
+        <path
+            android:fillColor="#f096aa"
+            android:pathData="M3,19h2v1h-2zM19,19h2v1h-2z" />
+        <path
+            android:fillColor="#e26078"
+            android:pathData="M11,22h2v2h-2zM10,23h1v1h-1zM13,23h1v1h-1z" />
+        <path
+            android:fillColor="#bec3e8"
+            android:pathData="M2,28h20v2h-20z" />
+    </group>
+</vector>

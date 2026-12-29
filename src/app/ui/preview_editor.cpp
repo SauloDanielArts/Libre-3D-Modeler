@@ -397,6 +397,14 @@ void PreviewEditorWindow::updateUsingEditor(Editor* editor)
   }
 }
 
+void PreviewEditorWindow::removeDocument(const Document* document)
+{
+  if (m_docView && m_docView->document() == document) {
+    hideWindow();
+    m_relatedEditor = nullptr;
+  }
+}
+
 void PreviewEditorWindow::uncheckCenterButton()
 {
   if (m_centerButton->isSelected()) {

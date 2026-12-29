@@ -13,7 +13,7 @@ GitHub, sem ajuda de agente. A instalação das ferramentas está no
 | Android | Android SDK, NDK 27, JDK 17 e a chave em `signing/`                    | seção 9                                     |
 | Release | [GitHub CLI](https://cli.github.com/) com `gh auth login`, ou um login do git no GitHub | —                          |
 
-A chave do Android (`signing/libre3dmodeler.jks` e `signing/keystore.properties`) não vai para o
+A chave do Android (`signing/libre3dmodeler.jks` e `signing/libre3dmodeler-keystore.properties`) não vai para o
 Git. Guarde uma cópia: sem ela, o APK novo não instala por cima do antigo.
 
 ## 2. Antes de gerar
@@ -80,6 +80,8 @@ Para apagar uma release antiga: `gh release delete v1.2.2 --cleanup-tag`.
 | Windows | `set RELEASE_VERSION=1.2.3` e `build-windows.bat` (no `cmd`) |
 | Linux   | `wsl bash packaging/linux/build-release.sh 1.2.3` (ou direto num Linux) |
 | Android | `cd android && RELEASE_VERSION=1.2.3 ./build.sh`, depois copie `android/out/*.apk` para `builds/` |
+| Play Store | `cd android && RELEASE_VERSION=1.2.3 ./build.sh bundle` gera `android/out/*.aab`, que é enviado pelo Play Console |
+| Web / Itch.io | o workflow *Web (wasm)* gera o zip em cada tag. No Itch.io: tipo *HTML*, marque *This file will be played in the browser* e *SharedArrayBuffer support* |
 
 Sem `RELEASE_VERSION` (ou sem a versão no Linux), o pacote leva a data no nome e o programa
 mostra a versão de desenvolvimento.

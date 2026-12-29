@@ -1044,7 +1044,7 @@ protected:
         return;
       }
       // texprobe: the materials' texture sprites kept in the document, for tests:
-      // storage.get("texprobe") = "<count>,<w>x<h>,<frames>,<rgba of pixel 0,0>,<frame shown>,<2D tab>,<model frames>,<model layers>,<pose keys>" (of the first)
+      // storage.get("texprobe") = "<count>,<w>x<h>,<frames>,<rgba of pixel 0,0>,<frame shown>,<2D tab>,<model frames>,<model layers>,<pose keys>,<model w>x<h>" (of the first)
       if (m_action == "texprobe") {
         const auto& kept = doc->sprite()->materialSprites();
         std::string out = std::to_string(kept.size());
@@ -1081,6 +1081,8 @@ protected:
           for (const auto& b : anim.bones) poseKeys += int(b.keys.size());
         }
         out += "," + std::to_string(poseKeys);
+        // and the size of the model sprite's canvas
+        out += "," + std::to_string(doc->sprite()->width()) + "x" + std::to_string(doc->sprite()->height());
         std::printf("texprobe %s\n", out.c_str());
         std::fflush(stdout);
         script::setStorage(JSON::Value(out), "texprobe", script::defaultStorageDomain());

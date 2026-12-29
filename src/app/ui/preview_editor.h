@@ -29,6 +29,9 @@ namespace app {
 
     void updateUsingEditor(Editor* editor);
 
+    // The document is about to be removed: stop showing it
+    void removeDocument(const Document* document);
+
     Editor* relatedEditor() const { return m_relatedEditor; }
 
     // EditorObserver impl

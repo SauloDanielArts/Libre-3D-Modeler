@@ -12,7 +12,8 @@ const blacklist = [
 	"usp10.dll", "comctl32.dll", "wsock32.dll", "netapi32.dll", "userenv.dll",
 	"avicap32.dll", "avrt.dll", "psapi.dll", "mswsock.dll", "glu32.dll",
 	"bcrypt.dll", "rpcrt4.dll", "hid.dll", "dbghelp.dll",
-	"d3d11.dll", "dxgi.dll", "dwrite.dll", "ucrtbase.dll", "xmllite.dll"
+	"d3d11.dll", "dxgi.dll", "dwrite.dll", "ucrtbase.dll", "xmllite.dll",
+	"mf.dll", "mfplat.dll", "mfreadwrite.dll", "msvcp_win.dll"
 ];
 // DLLs loaded at run time (LoadLibrary), invisible to objdump: MSYS2's SDL2.dll
 // is sdl2-compat, which loads SDL3.dll when the program starts

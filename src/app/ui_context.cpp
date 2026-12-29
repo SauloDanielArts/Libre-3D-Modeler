@@ -248,6 +248,10 @@ void UIContext::onRemoveDocument(doc::Document* doc)
       workspace->removeView(docView);
       delete docView;
     }
+
+    // The preview may still show this document: its preferences are removed after this call.
+    if (MainWindow* mainWin = App::instance()->mainWindow())
+      mainWin->getPreviewEditor()->removeDocument(static_cast<app::Document*>(doc));
   }
 }
 

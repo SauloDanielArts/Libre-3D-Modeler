@@ -20,8 +20,6 @@ if [ -n "$RELEASE_VERSION" ]; then
   VERSION_ARGS=(-DRELEASE_TAG=ON -DRELEASE_VERSION="$RELEASE_VERSION")
 fi
 
-STRIP="$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip* | head -n 1)"
-
 # 2. The program for each ABI
 for ABI in $ABIS; do
   PREFIX="$CACHE_DIR/prefix/$ABI"
@@ -37,8 +35,8 @@ for ABI in $ABIS; do
     > "$BUILD.log" 2>&1 || { tail -n 40 "$BUILD.log"; exit 1; }
   "$CMAKE" --build "$BUILD" --target libre3dmodeler >> "$BUILD.log" 2>&1 || { grep -E "error|FAILED|undefined" "$BUILD.log" | head -n 40; exit 1; }
   mkdir -p "$OUT"
-  "$STRIP" --strip-unneeded -o "$OUT/libmain.so" "$BUILD/lib/libmain.so"
-  "$STRIP" --strip-unneeded -o "$OUT/libSDL2.so" "$PREFIX/lib/libSDL2.so"
+  # with symbols: Gradle strips them from the package and keeps them for the App Bundle
+  cp "$BUILD/lib/libmain.so" "$PREFIX/lib/libSDL2.so" "$OUT/"
 done
 
 # 3. data/ goes in the APK; the activity copies it to the app's folder

@@ -25,6 +25,12 @@ if (keyFile.exists()) {
     logger.warn("No release key (${keyFile}): the package is signed with the debug key")
 }
 
+def ndkHome = System.getenv('ANDROID_NDK_HOME')
+def ndkProps = new Properties()
+if (ndkHome) {
+    file("${ndkHome}/source.properties").withInputStream { ndkProps.load(it) }
+}
+
 // SDL's Java classes come from the SDL source that scripts/fetch-deps.sh downloads
 def sdlJava = file('../.cache/src/SDL2-2.32.10/android-project/app/src/main/java')
 
@@ -32,6 +38,11 @@ android {
     namespace 'org.libre3dmodeler.android'
     compileSdk 37
     buildToolsVersion '36.0.0'
+    // The NDK of scripts/env.sh. With another version here, Gradle does not strip the libraries.
+    if (ndkHome) {
+        ndkPath ndkHome
+        ndkVersion ndkProps['Pkg.Revision']
+    }
 
     defaultConfig {
         applicationId 'org.libre3dmodeler.android'
@@ -41,6 +52,8 @@ android {
         versionName l3dVersion
         ndk {
             abiFilters 'arm64-v8a', 'x86_64'
+            // the App Bundle carries the function names: Play Console shows them in crash reports
+            debugSymbolLevel 'SYMBOL_TABLE'
         }
     }
 
@@ -73,13 +86,6 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
-    }
-
-    packagingOptions {
-        jniLibs {
-            // the libraries are already stripped by scripts/build-native.sh
-            keepDebugSymbols += ['**/*.so']
-        }
     }
 
     lint {
